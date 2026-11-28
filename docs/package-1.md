@@ -1,6 +1,6 @@
 # Paket 1 — Merkezi veri, eşitleme ve veri koruma
 
-Durum (25 Kasım 2026): kod çalışmaları ve erişilen ortamdaki doğrulamalar tamamlandı. Canlı Supabase şema/yetki hazırlığı da doğrulandı. İki fiziksel cihazdaki uçtan uca kullanıcı kabulü yapılmadığından paket koşulsuz kapanmış sayılmaz. Paket 2’ye geçilmedi. Güncel kanıtlar: [kabul kaydı](package-1-acceptance.md). Aşağıdaki eski bölümler kendi tarihindeki durumu anlatır.
+Durum (25 Kasım 2026): kod çalışmaları ve erişilen ortamdaki doğrulamalar tamamlandı. Canlı Supabase şema/yetki hazırlığı da doğrulandı. İki fiziksel cihazdaki uçtan uca kullanıcı kabulü yapılmadı; kullanıcı bu kontrolü son kurulum sürümüne erteledi. Bu kabul maddesi açık kalır ve Paket 2 geliştirmesini engellemez. Güncel kanıtlar: [kabul kaydı](package-1-acceptance.md). Aşağıdaki eski bölümler kendi tarihindeki durumu anlatır.
 
 ## Tamamlanan ilk bölüm — v0.49.0
 

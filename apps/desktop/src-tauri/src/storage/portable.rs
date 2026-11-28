@@ -224,7 +224,8 @@ pub fn inspect_dialog(root:&Path,password:String)->Result<Option<Preview>,TaskEr
     let password=Zeroizing::new(password);
     let Some(source)=rfd::FileDialog::new().set_title("Metis yedeğini seç").add_filter("Metis yedeği",&["metisportable"]).pick_file() else{return Ok(None)};
     let plain=unseal(&read_bounded(&source)?,password.as_bytes())?;
-    let bundle:Bundle=serde_json::from_slice(&plain).map_err(|_|bad())?;
+    let mut bundle:Bundle=serde_json::from_slice(&plain).map_err(|_|bad())?;
+    for account in &mut bundle.accounts {backup::normalize(account);}
     Ok(Some(install(root,bundle)?))
 }
 pub fn schedule(root:&Path,ticket:&str)->Result<(),TaskError>{

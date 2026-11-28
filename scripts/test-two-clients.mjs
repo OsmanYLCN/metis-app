@@ -45,7 +45,7 @@ try{
  CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT (auth.jwt()->>'sub')::uuid $$;
  INSERT INTO auth.users VALUES('${account}'),('${other}');`);
- for(const f of ['0001_central_tasks.sql','0002_task_reader.sql','0003_task_writer.sql','0004_task_writer_claims.sql','0005_task_writer_lifecycle.sql','0006_change_feed.sql','0007_workspace.sql','0008_domain_records.sql','0009_task_planning.sql'])
+ for(const f of ['0001_central_tasks.sql','0002_task_reader.sql','0003_task_writer.sql','0004_task_writer_claims.sql','0005_task_writer_lifecycle.sql','0006_change_feed.sql','0007_workspace.sql','0008_domain_records.sql','0009_task_planning.sql','0010_work_management.sql'])
   await db.exec(await readFile(resolve('services/api/Database/Migrations',f),'utf8'));
  await db.exec("INSERT INTO metis.installation VALUES(1,'test-project')");
  }

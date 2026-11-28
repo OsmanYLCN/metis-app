@@ -20,7 +20,7 @@ pub fn page(path:&Path,owner:&TaskOwner,today:&str,to:&str,query:&str,kind:&str,
  owner.validate()?;if !date(today)||!date(to)||to<today||query.chars().count()>100||!matches!(kind,"all"|"task"|"event"|"goal")||!matches!(mode,"new"|"all"|"snoozed"|"overdue"){return Err(TaskError::InvalidInput)}
  let(db,_)=connect(path)?;
  let rows=db.query("WITH sources AS (
- SELECT 'task' AS kind,t.id,t.title,a.due_date AS due,'' AS time FROM tasks t JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2 AND t.completed=0 AND a.due_date<=?4
+ SELECT 'task' AS kind,t.id,t.title,a.due_date AS due,'' AS time FROM active_tasks t JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2 AND t.completed=0 AND a.due_date<=?4
  UNION ALL SELECT 'goal',id,title,target_date,'' FROM goals WHERE project_ref=?1 AND user_id=?2 AND state='active' AND target_date<=?4
  UNION ALL SELECT 'event',id,title,event_date,COALESCE(start_time,'') FROM calendar_events WHERE project_ref=?1 AND user_id=?2 AND event_date>=?3 AND event_date<=?4
  ) SELECT s.kind,s.id,s.title,s.due,s.time,COALESCE(n.is_read,0),COALESCE(n.snoozed_until,'') FROM sources s LEFT JOIN notification_state n ON n.project_ref=?1 AND n.user_id=?2 AND n.source_kind=s.kind AND n.source_id=s.id AND n.due_date=s.due WHERE (?5='all' OR s.kind=?5) ORDER BY s.due,s.time,s.title,s.kind,s.id",&[&owner.project_ref,&owner.user_id,today,to,kind])?;

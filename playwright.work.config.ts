@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./tests/login-ui',testMatch:'work-management.spec.ts',workers:1,reporter:'list',use:{baseURL:'http://127.0.0.1:1432',channel:'msedge',viewport:{width:1360,height:960},trace:'off'},webServer:{command:'npm run dev --workspace @personal-os/desktop -- --host 127.0.0.1 --port 1432',url:'http://127.0.0.1:1432',reuseExistingServer:false,timeout:30000,env:{VITE_SUPABASE_URL:'',VITE_SUPABASE_PUBLISHABLE_KEY:''}}});

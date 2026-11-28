@@ -1,10 +1,11 @@
+import {describeWork} from '../work/client';
 import {useEffect,useRef,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
 import {native,syncEvent} from './sync';
 type Entry={entity:string;id:string;reason:string;digest:string;local:Record<string,unknown>|null;cloud:Record<string,unknown>|null;base:Record<string,unknown>|null;canKeepLocal:boolean};
 const names:Record<string,string>={task:'Görev',note:'Not',project:'Proje',goal:'Hedef',event:'Etkinlik',finance:'Finans',budget:'Bütçe'};
-const labels:Record<string,string>={title:'Başlık',body:'İçerik',description:'Açıklama',details:'Açıklama',state:'Durum',pinned:'Sabit',completed:'Tamamlandı',projectId:'Proje',dueDate:'Tarih',priority:'Öncelik',progress:'İlerleme',targetDate:'Hedef tarihi',eventDate:'Etkinlik günü',startTime:'Başlangıç',endTime:'Bitiş',direction:'İşlem türü',category:'Kategori',amountCents:'Tutar (kuruş)',entryDate:'İşlem tarihi',currency:'Para birimi',month:'Ay',limitCents:'Limit (kuruş)'};
-const show=(v:unknown)=>v==null?'—':typeof v==='boolean'?(v?'Evet':'Hayır'):String(v);
+const labels:Record<string,string>={work:'Plan, ilişkiler ve özel alanlar',title:'Başlık',body:'İçerik',description:'Açıklama',details:'Açıklama',state:'Durum',pinned:'Sabit',completed:'Tamamlandı',projectId:'Proje',dueDate:'Tarih',priority:'Öncelik',progress:'İlerleme',targetDate:'Hedef tarihi',eventDate:'Etkinlik günü',startTime:'Başlangıç',endTime:'Bitiş',direction:'İşlem türü',category:'Kategori',amountCents:'Tutar (kuruş)',entryDate:'İşlem tarihi',currency:'Para birimi',month:'Ay',limitCents:'Limit (kuruş)'};
+const show=(v:unknown)=>v==null?'—':typeof v==='boolean'?(v?'Evet':'Hayır'):typeof v==='object'?describeWork(v):String(v);
 export function ConflictPanel({owner}:{owner:TaskOwner}){
  const [items,setItems]=useState<Entry[]>([]),[offset,setOffset]=useState(0),[selected,setSelected]=useState<Entry|null>(null);
  const [choice,setChoice]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');

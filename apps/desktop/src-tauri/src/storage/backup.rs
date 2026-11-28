@@ -22,6 +22,8 @@ const TABLES:&[Table]=&[
  Table{name:"task_outbox",columns:&["sequence","operation_id","task_id","kind","expected_revision","title","state","created_at"],nullable:&[]},
  Table{name:"task_action_outbox",columns:&["operation_id","task_id","kind","expected_revision","completed","state","started","revision"],nullable:&[4,7]},
  Table{name:"cloud_bindings",columns:&["entity","id","revision","snapshot"],nullable:&[]},
+ Table{name:"work_details",columns:&["kind","id","payload","revision","lifecycle","stage","parent_id","updated_at"],nullable:&[]},
+ Table{name:"work_history",columns:&["id","kind","record_id","action","summary","created_at"],nullable:&[]},
 ];
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -62,6 +64,9 @@ pub(super) fn collect(db:&Connection,owner:&TaskOwner)->Result<Snapshot,TaskErro
  let deliveries=db.query("SELECT o.operation_id,COALESCE(d.revision,''),d.started_at FROM outbox_delivery d JOIN task_outbox o ON o.sequence=d.sequence WHERE o.project_ref=?1 AND o.user_id=?2 ORDER BY o.operation_id",&[&owner.project_ref,&owner.user_id])?;
  Ok(Snapshot{format:1,schema:VERSION,project:owner.project_ref.clone(),user:owner.user_id.clone(),created_at:db.scalar("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')")?,tables,deliveries})
 }
+pub(super) fn normalize(s:&mut Snapshot){
+ if s.format==1 && s.schema==14 && s.tables.len()==11 {s.tables.extend([Vec::new(),Vec::new()]);s.schema=15;}
+}
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}
  for(t,rows)in TABLES.iter().zip(&s.tables){if rows.len()>ROW_LIMIT||rows.iter().any(|r|r.len()!=t.columns.len()){return Err(TaskError::InvalidInput)}}
@@ -75,7 +80,8 @@ fn read(path:&Path,owner:&TaskOwner,id:&str)->Result<(Snapshot,u64),TaskError>{
  let plain=crypt_limited(&bytes,context(owner).as_bytes(),false,LIMIT).map_err(|_|err())?;
  let mut snapshot:Snapshot=serde_json::from_slice(plain.bytes()).map_err(|_|err())?;
  // Schema 13 has the same ten business tables, without cloud bindings.
- if snapshot.format==1 && snapshot.schema==13 && snapshot.tables.len()==10 {snapshot.tables.push(Vec::new());snapshot.schema=VERSION;}
+ if snapshot.format==1 && snapshot.schema==13 && snapshot.tables.len()==10 {snapshot.tables.push(Vec::new());snapshot.schema=14;}
+ normalize(&mut snapshot);
  validate(&snapshot,owner)?;Ok((snapshot,size))
 }
 fn write(path:&Path,db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<BackupInfo,TaskError>{
@@ -141,7 +147,7 @@ pub(super) fn safety_copy(path:&Path,db:&Connection,owner:&TaskOwner)->Result<Ba
 fn recovery_schema13_snapshot_remains_readable(){
  let dir=std::env::temp_dir().join(format!("metis-backup13-{}",std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));std::fs::create_dir(&dir).unwrap();
  let path=dir.join("local.sqlite3");let owner=TaskOwner{project_ref:"test-project".into(),user_id:"11111111-1111-4111-8111-111111111111".into()};
- let(db,_)=connect(&path).unwrap();let mut snapshot=collect(&db,&owner).unwrap();snapshot.schema=13;snapshot.tables.pop();let info=write(&path,&db,&owner,&snapshot).unwrap();drop(db);
+ let(db,_)=connect(&path).unwrap();let mut snapshot=collect(&db,&owner).unwrap();snapshot.schema=13;snapshot.tables.truncate(10);let info=write(&path,&db,&owner,&snapshot).unwrap();drop(db);
  let normalized=read(&path,&owner,&info.id).unwrap().0;assert_eq!(normalized.schema,VERSION);assert_eq!(normalized.tables.len(),TABLES.len());assert!(normalized.tables.last().unwrap().is_empty());
  std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -153,6 +159,7 @@ pub(super) fn install(db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<(),Ta
  for t in TABLES.iter().rev(){db.query(&format!("DELETE FROM {} WHERE project_ref=?1 AND user_id=?2",t.name),&[&owner.project_ref,&owner.user_id])?;}
  let mut sequences=HashMap::new();
  for(index,t)in TABLES.iter().enumerate(){
+  if t.name=="work_history"{db.query("DELETE FROM work_history WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?;}
   let skip=if t.name=="task_outbox"{1}else{0};
   let columns=&t.columns[skip..];
   let values=(skip..t.columns.len()).map(|i|if t.nullable.contains(&i){format!("NULLIF(?{},'')",i-skip+3)}else{format!("?{}",i-skip+3)}).collect::<Vec<_>>().join(",");

@@ -50,12 +50,13 @@ fn state(db:&Connection,o:&TaskOwner)->Result<Status,TaskError>{
 }
 pub fn status(path:&Path,o:&TaskOwner)->Result<Status,TaskError>{o.validate()?;state(&open(path)?,o)}
 fn fields(kind:&str)->Result<&'static [&'static str],TaskError>{Ok(match kind{
- "task"=>&["title","completed","projectId","dueDate","priority"],"note"|"project"=>&["title","body","state","pinned"],
+ "task"=>&["title","completed","projectId","dueDate","priority","work"],"project"=>&["title","body","state","pinned","work"],"note"=>&["title","body","state","pinned"],
  "goal"=>&["title","description","state","targetDate","progress"],"event"=>&["title","details","eventDate","startTime","endTime"],
  "finance"=>&["title","direction","category","amountCents","entryDate","currency"],"budget"=>&["month","category","limitCents","currency"],_=>return Err(bad())})}
 pub(super) fn canonical(kind:&str,p:&Value)->Result<Value,TaskError>{
  if !p.is_object(){return Err(bad())}let mut result=serde_json::Map::new();
  for &key in fields(kind)? {
+  if key=="work"{let v=p.get(key).cloned().unwrap_or_else(super::work::empty);super::work::parse(kind,&v)?;result.insert(key.into(),v);continue;}
   let default=if kind=="task"&&key=="priority"{json!(0)}else{Value::Null};
   let v=if kind=="task"&&matches!(key,"priority"|"projectId"|"dueDate"){p.get(key).unwrap_or(&default)}else{p.get(key).ok_or_else(bad)?};
   let v=if matches!(key,"completed"|"pinned"){json!(v.as_bool().ok_or_else(bad)?)}
@@ -101,6 +102,7 @@ pub(super) fn local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value)
  let rows=if kind=="budget"{db.query(sql,&[&o.project_ref,&o.user_id,cloud["month"].as_str().ok_or_else(bad)?,cloud["category"].as_str().ok_or_else(bad)?])?}else{db.query(sql,&[&o.project_ref,&o.user_id,key])?};
  let Some(row)=rows.first()else{return Ok(None)};let mut p=serde_json::Map::new();
  for(&field,value)in fields(kind)?.iter().zip(row){let v=if matches!(field,"completed"|"pinned"){json!(value=="1")}else if matches!(field,"priority"|"progress"|"amountCents"|"limitCents"){json!(value.parse::<i64>().map_err(|_|bad())?)}else if value.is_empty()&&matches!(field,"projectId"|"dueDate"|"targetDate"|"startTime"|"endTime"){Value::Null}else{json!(value)};p.insert(field.into(),v);}
+ if matches!(kind,"task"|"project"){p.insert("work".into(),super::work::value(db,o,kind,key)?);}
  Ok(Some(canonical(kind,&Value::Object(p))?))
 }
 pub fn compare(path:&Path,o:&TaskOwner,offset:u32)->Result<Comparison,TaskError>{
@@ -297,7 +299,7 @@ mod tests {
   assert_eq!(sync::scan(&path,&o,0).unwrap().queued,1);
   let plan=sync::pending(&path,&o).unwrap().remove(0);
   assert_eq!(plan.entity,"taskPlan");assert_eq!(plan.expected_revision,1);
-  assert_eq!(plan.payload,json!({"projectId":null,"dueDate":"2026-12-01","priority":2}));
+  assert_eq!(plan.payload,json!({"projectId":null,"dueDate":"2026-12-01","priority":2,"work":super::super::work::empty()}));
   let remote=json!({"id":key,"title":"Cloud task","completed":false,"projectId":null,"dueDate":null,"priority":0,"revision":2,"deletedAt":null});
   stage(&path,&o,"",Page{contract_version:1,items:vec![Change{position:"1".into(),entity:"task".into(),entity_id:key.clone(),revision:2,deleted:false,snapshot:remote}],next_cursor:format!("{}.{}.1","a".repeat(32),o.user_id.replace('-', "")),has_more:false}).unwrap();
   let compared=compare(&path,&o,0).unwrap().items.remove(0);
@@ -378,7 +380,7 @@ mod tests {
 }
 
 pub(super) fn digest(v:&Value)->Result<String,TaskError>{use sha2::{Digest,Sha256};Ok(format!("{:x}",Sha256::digest(serde_json::to_vec(v).map_err(|_|bad())?)))}
-fn valid_day(s:&str)->bool{
+pub(super) fn valid_day(s:&str)->bool{
  let b=s.as_bytes();if b.len()!=10||s.starts_with("0000")||!b.iter().enumerate().all(|(i,c)|if i==4||i==7{*c==b'-'}else{c.is_ascii_digit()}){return false}
  let y=s[..4].parse::<u32>().unwrap_or(0);let m=s[5..7].parse::<u32>().unwrap_or(0);let d=s[8..].parse::<u32>().unwrap_or(0);
  let max=match m{1|3|5|7|8|10|12=>31,4|6|9|11=>30,2 if y%4==0&&(y%100!=0||y%400==0)=>29,2=>28,_=>0};d>0&&d<=max
@@ -457,6 +459,7 @@ pub(super) fn write_local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&
   db.query(&format!("INSERT INTO {table}(project_ref,user_id{identity},{}) VALUES(?1,?2{},{placeholders})",cols.join(","),if kind=="budget"{""}else{",?3"}),&insert_params)?;
  }
  if kind=="task"&&!deleted{db.query("INSERT INTO task_attributes(task_id,project_ref,user_id,project_id,due_date,priority) VALUES(?1,?2,?3,NULLIF(?4,''),NULLIF(?5,''),?6) ON CONFLICT(task_id) DO UPDATE SET project_id=excluded.project_id,due_date=excluded.due_date,priority=excluded.priority",&[key,&o.project_ref,&o.user_id,&text("projectId"),&text("dueDate"),&text("priority")])?;}
- let after=local(&db,o,kind,key,&cloud)?;if if deleted{after.is_some()}else{after.as_ref()!=Some(cloud)}{return Err(TaskError::Conflict)}
+ if matches!(kind,"task"|"project")&&!deleted{super::work::put(db,o,kind,key,&normalized["work"],false)?;}
+ let after=local(&db,o,kind,key,&cloud)?;if if deleted{after.is_some()}else{after.as_ref()!=Some(&normalized)}{return Err(TaskError::Conflict)}
  Ok(())
 }

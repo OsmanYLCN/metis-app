@@ -264,7 +264,7 @@ fn main() {
             app.manage(DeviceStorage{path,_lock:lock});
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![portable_export, portable_inspect, portable_activate, merge_receive, merge_run, merge_conflicts, merge_resolve, task_reject, sync_status, sync_enable, sync_pending, sync_scan, recovery_begin, recovery_preview, recovery_apply, recovery_finish, outbound_removed, outbound_delete, outbound_reject, outbound_discard, outbound_list, outbound_prepare, outbound_ack, inbox_apply, inbox_status, inbox_stage, inbox_compare, delivery_status, backup_create, backup_list, backup_preview, backup_restore, notifications_page, finance_get, finance_save, finance_categories, events_overlaps, tasks_get, workspace_summary, goals_summary, goals_page, goals_get, events_get, workspace_get, workspace_search, workspace_list, workspace_create, workspace_save, workspace_delete, outbox_count, outbox_statuses, outbox_pending, outbox_pending_for_task, outbox_begin, outbox_acknowledge, task_actions_pending, task_action_prepare, task_action_begin, task_action_acknowledge, local_storage_status, session_vault_read, session_vault_write, session_vault_clear, tasks_list, tasks_create, tasks_set_completed, tasks_rename, tasks_delete, tasks_set_planning, tasks_scheduled, project_progress, goals_list, goals_create, goals_save, goals_delete, finance_page, finance_list, finance_totals, finance_create, finance_delete, events_list, events_create, events_save, events_delete, notifications_list, notifications_set, budgets_list, budgets_set])
+        .invoke_handler(tauri::generate_handler![work_create_child, work_get, work_save, work_catalog, portable_export, portable_inspect, portable_activate, merge_receive, merge_run, merge_conflicts, merge_resolve, task_reject, sync_status, sync_enable, sync_pending, sync_scan, recovery_begin, recovery_preview, recovery_apply, recovery_finish, outbound_removed, outbound_delete, outbound_reject, outbound_discard, outbound_list, outbound_prepare, outbound_ack, inbox_apply, inbox_status, inbox_stage, inbox_compare, delivery_status, backup_create, backup_list, backup_preview, backup_restore, notifications_page, finance_get, finance_save, finance_categories, events_overlaps, tasks_get, workspace_summary, goals_summary, goals_page, goals_get, events_get, workspace_get, workspace_search, workspace_list, workspace_create, workspace_save, workspace_delete, outbox_count, outbox_statuses, outbox_pending, outbox_pending_for_task, outbox_begin, outbox_acknowledge, task_actions_pending, task_action_prepare, task_action_begin, task_action_acknowledge, local_storage_status, session_vault_read, session_vault_write, session_vault_clear, tasks_list, tasks_create, tasks_set_completed, tasks_rename, tasks_delete, tasks_set_planning, tasks_scheduled, project_progress, goals_list, goals_create, goals_save, goals_delete, finance_page, finance_list, finance_totals, finance_create, finance_delete, events_list, events_create, events_save, events_delete, notifications_list, notifications_set, budgets_list, budgets_set])
         .run(tauri::generate_context!())
         .expect("Metis could not start");
 }
@@ -359,4 +359,22 @@ async fn outbox_begin(app: tauri::AppHandle, owner: TaskOwner, sequence: i64) ->
 async fn outbox_acknowledge(app: tauri::AppHandle, owner: TaskOwner, operation_id: String, task_id: String, revision: i64, outcome: String) -> Result<(), TaskError> {
     let path = data_path(&app)?;
     tauri::async_runtime::spawn_blocking(move || storage::outbox::acknowledge(&path, &owner, &operation_id, &task_id, revision, &outcome)).await.map_err(|_| TaskError::from(storage::StorageError::Unavailable))?
+}
+
+#[tauri::command]
+async fn work_get(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String)->Result<storage::work::Detail,TaskError>{
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::work::get(&path,&owner,&kind,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?
+}
+#[tauri::command]
+async fn work_save(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String,digest:String,work:serde_json::Value)->Result<(),TaskError>{
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::work::save(&path,&owner,&kind,&id,&digest,&work)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?
+}
+#[tauri::command]
+async fn work_catalog(app:tauri::AppHandle,owner:TaskOwner,filter:storage::work::Filter)->Result<storage::work::Catalog,TaskError>{
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::work::catalog(&path,&owner,&filter)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?
+}
+
+#[tauri::command]
+async fn work_create_child(app:tauri::AppHandle,owner:TaskOwner,parent:String,id:String,title:String)->Result<(),TaskError>{
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::work::create_child(&path,&owner,&parent,&id,&title)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?
 }

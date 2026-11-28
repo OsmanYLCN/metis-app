@@ -23,7 +23,7 @@ pub(super) fn list_page(path:&Path,o:&TaskOwner,offset:u32,include_pending:bool)
   let pending_rows=cache.query("SELECT state,action FROM outbound WHERE project=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,&r[0],&id])?;let pending=!pending_rows.is_empty();let rejected=pending_rows.first().is_some_and(|r|r[0]=="rejected");
   let bound=db.query("SELECT snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,binding_kind(&r[0]),&id])?;
   let baseline=bound.first().map(|b|serde_json::from_str::<Value>(&b[0]).map_err(|_|TaskError::InvalidInput)).transpose()?;
-  let dirty=match baseline {Some(b)=>!b["deletedAt"].is_null()||project_payload(&r[0],&b)?!=payload,None=>if r[0]=="taskPlan"{payload!=json!({"projectId":null,"dueDate":null,"priority":0})}else{true}};
+  let dirty=match baseline {Some(b)=>!b["deletedAt"].is_null()||project_payload(&r[0],&b)?!=payload,None=>if r[0]=="taskPlan"{payload!=json!({"projectId":null,"dueDate":null,"priority":0,"work":super::work::empty()})}else{true}};
   let title=if r[0]=="taskPlan"{inbox::local(&db,o,"task",&id,&json!({}))?.and_then(|p|p["title"].as_str().map(str::to_owned)).unwrap_or_default()}else{payload.get("title").or_else(||payload.get("category")).and_then(Value::as_str).unwrap_or("").into()};
   items.push(Candidate{entity:r[0].clone(),id,title,digest:inbox::digest(&payload)?,month:r[2].clone(),category:r[3].clone(),dirty,pending,rejected,pending_action:pending_rows.first().map(|r|r[1].clone()).unwrap_or_default()});
  }
@@ -37,11 +37,13 @@ pub fn prepare(path:&Path,o:&TaskOwner,entity:&str,id:&str,expected_digest:&str,
  let rows=cache.query("SELECT entity,id,operation,expected,payload,action,state FROM outbound WHERE project=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,entity,id])?;
  if let Some(row)=rows.first(){if row[6]=="rejected"{return Err(TaskError::Conflict)}let op=unpack(row)?;tx.commit()?;ct.commit()?;return Ok(op)}
  super::merge::ensure_clear(&cache,o,entity,id)?;
- let payload=inbox::local(&db,o,entity,id,&json!({"month":month,"category":category}))?.ok_or(TaskError::NotFound)?;
+ let mut payload=inbox::local(&db,o,entity,id,&json!({"month":month,"category":category}))?.ok_or(TaskError::NotFound)?;
  if inbox::digest(&payload)?!=expected_digest{return Err(TaskError::Conflict)}if !inbox::import_valid(entity,&payload){return Err(TaskError::InvalidInput)}
  let binding=db.query("SELECT revision,snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,entity,id])?;
  let expected=if let Some(b)=binding.first(){let s:Value=serde_json::from_str(&b[1]).map_err(|_|TaskError::InvalidInput)?;if !s["deletedAt"].is_null(){return Err(TaskError::Conflict)}b[0].parse::<i64>().map_err(|_|TaskError::InvalidInput)?}else{0};
  if expected>=9007199254740991{return Err(TaskError::InvalidInput)}
+ // Bootstrap new projects before their cross-record links, so mutually linked new projects can sync.
+ if entity=="project"{if expected==0{payload["work"]["links"]=json!([]);}else{super::work::cloud_refs(&db,o,"project",&payload["work"])?;}}
  let op=cache.scalar("SELECT lower(hex(randomblob(16)))")?;let encoded=payload.to_string();
  cache.query("INSERT INTO outbound(project,user_id,entity,id,operation,expected,payload,action) VALUES(?1,?2,?3,?4,?5,?6,?7,CASE WHEN ?6='0' THEN 'create' ELSE 'update' END)",&[&o.project_ref,&o.user_id,entity,id,&op,&expected.to_string(),&encoded])?;
  tx.commit()?;ct.commit()?;Ok(Operation{entity:entity.into(),id:id.into(),operation_id:op,action:if expected==0{"create"}else{"update"}.into(),expected_revision:expected,payload})
@@ -55,7 +57,7 @@ pub fn acknowledge(path:&Path,o:&TaskOwner,entity:&str,id:&str,operation:&str,re
  let old=db.query("SELECT revision FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,bound_kind,id])?;
  let current=if entity=="taskPlan"{super::outbox::latest_revision(&db,o,id)?.unwrap_or(0)}else{old.first().map(|r|r[0].parse::<i64>()).transpose().map_err(|_|TaskError::InvalidInput)?.unwrap_or(0)};
  if current!=op.expected_revision&&current!=revision{return Err(TaskError::Conflict)}
- let mut snapshot=if entity=="taskPlan"{let mut s=task_snapshot(&db,o,id)?;for k in ["projectId","dueDate","priority"]{s[k]=op.payload[k].clone();}s}else if op.action=="delete"{let r=db.query("SELECT snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,entity,id])?;serde_json::from_str(&r.first().ok_or(TaskError::NotFound)?[0]).map_err(|_|TaskError::InvalidInput)?}else{op.payload};snapshot["id"]=json!(id);snapshot["revision"]=json!(revision);snapshot["deletedAt"]=if op.action=="delete"{json!(db.scalar("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')")?)}else{Value::Null};
+ let mut snapshot=if entity=="taskPlan"{let mut s=task_snapshot(&db,o,id)?;for k in ["projectId","dueDate","priority","work"]{if let Some(v)=op.payload.get(k){s[k]=v.clone();}}s}else if op.action=="delete"{let r=db.query("SELECT snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,entity,id])?;serde_json::from_str(&r.first().ok_or(TaskError::NotFound)?[0]).map_err(|_|TaskError::InvalidInput)?}else{op.payload};snapshot["id"]=json!(id);snapshot["revision"]=json!(revision);snapshot["deletedAt"]=if op.action=="delete"{json!(db.scalar("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')")?)}else{Value::Null};
  db.query("INSERT INTO cloud_bindings VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(project_ref,user_id,entity,id) DO UPDATE SET revision=excluded.revision,snapshot=excluded.snapshot",&[&o.project_ref,&o.user_id,bound_kind,id,&revision.to_string(),&snapshot.to_string()])?;
  // Binding first; an interrupted cache deletion replays the same operation and receipt.
  tx.commit()?;cache.query("DELETE FROM outbound WHERE project=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,entity,id])?;ct.commit()?;Ok(())
@@ -98,7 +100,7 @@ pub fn discard_rejected(path:&Path,o:&TaskOwner,entity:&str,id:&str)->Result<(),
 // Task planning shares the task's cloud revision; it never creates a second task.
 pub(super) fn binding_kind(kind:&str)->&str {if kind=="taskPlan"{"task"}else{kind}}
 pub(super) fn project_payload(kind:&str,p:&Value)->Result<Value,TaskError>{
- if kind=="taskPlan"{Ok(json!({"projectId":p.get("projectId").cloned().unwrap_or(Value::Null),"dueDate":p.get("dueDate").cloned().unwrap_or(Value::Null),"priority":p.get("priority").cloned().unwrap_or(json!(0))}))}else{inbox::canonical(kind,p)}
+ if kind=="taskPlan"{Ok(json!({"projectId":p.get("projectId").cloned().unwrap_or(Value::Null),"dueDate":p.get("dueDate").cloned().unwrap_or(Value::Null),"priority":p.get("priority").cloned().unwrap_or(json!(0)),"work":p.get("work").cloned().unwrap_or_else(super::work::empty)}))}else{inbox::canonical(kind,p)}
 }
 fn payload(db:&super::sqlite::Connection,o:&TaskOwner,kind:&str,id:&str,hint:&Value)->Result<Option<Value>,TaskError>{
  inbox::local(db,o,binding_kind(kind),id,hint)?.map(|p|project_payload(kind,&p)).transpose()
@@ -125,6 +127,7 @@ fn prepare_plan(path:&Path,o:&TaskOwner,id:&str,digest:&str)->Result<Operation,T
   let s:Value=serde_json::from_str(&rows.first().ok_or(TaskError::Conflict)?[0]).map_err(|_|TaskError::InvalidInput)?;
   if !s["deletedAt"].is_null(){return Err(TaskError::Conflict)}
  }
+ super::work::cloud_refs(&db,o,"task",&p["work"])?;
  let op=cache.scalar("SELECT lower(hex(randomblob(16)))")?;
  cache.query("INSERT INTO outbound(project,user_id,entity,id,operation,expected,payload,action) VALUES(?1,?2,'taskPlan',?3,?4,?5,?6,'update')",&[&o.project_ref,&o.user_id,id,&op,&expected.to_string(),&p.to_string()])?;
  tx.commit()?;ct.commit()?;Ok(Operation{entity:"taskPlan".into(),id:id.into(),operation_id:op,action:"update".into(),expected_revision:expected,payload:p})

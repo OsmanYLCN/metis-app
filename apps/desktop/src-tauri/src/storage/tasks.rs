@@ -72,7 +72,7 @@ pub fn list_filtered(path:&Path,owner:&TaskOwner,offset:u32,project:Option<&str>
  if f.query.chars().count()>200||!matches!(f.status.as_str(),"all"|"open"|"done")||!matches!(f.date.as_str(),"all"|"none"|"today"|"week"|"overdue")||!matches!(f.priority.as_str(),"all"|"high"|"critical")||!matches!(f.sort.as_str(),"due"|"priority"|"newest")||f.today.len()!=10||f.week.len()!=10{return Err(TaskError::InvalidInput)}
  let order=match f.sort.as_str(){"due"=>"a.due_date IS NULL,a.due_date,COALESCE(a.priority,0) DESC,t.id", "priority"=>"COALESCE(a.priority,0) DESC,a.due_date IS NULL,a.due_date,t.id",_=>"t.created_at DESC,t.id DESC"};
  let(db,_)=connect(path)?;
- let sql=format!("{TASK_SELECT} WHERE t.project_ref=?1 AND t.user_id=?2 AND (?3='' OR (?3='none' AND a.project_id IS NULL) OR a.project_id=?3) AND (?4='all' OR (?4='open' AND t.completed=0) OR (?4='done' AND t.completed=1)) AND (?5='all' OR (?5='high' AND a.priority>=2) OR (?5='critical' AND a.priority=3)) AND (?6='all' OR (?6='none' AND a.due_date IS NULL) OR (?6='today' AND a.due_date=?7) OR (?6='week' AND a.due_date>=?7 AND a.due_date<=?8) OR (?6='overdue' AND t.completed=0 AND a.due_date<?7)) ORDER BY {order}");
+ let sql=format!("{TASK_SELECT} WHERE t.id IN (SELECT id FROM active_tasks) AND t.project_ref=?1 AND t.user_id=?2 AND (?3='' OR (?3='none' AND a.project_id IS NULL) OR a.project_id=?3) AND (?4='all' OR (?4='open' AND t.completed=0) OR (?4='done' AND t.completed=1)) AND (?5='all' OR (?5='high' AND a.priority>=2) OR (?5='critical' AND a.priority=3)) AND (?6='all' OR (?6='none' AND a.due_date IS NULL) OR (?6='today' AND a.due_date=?7) OR (?6='week' AND a.due_date>=?7 AND a.due_date<=?8) OR (?6='overdue' AND t.completed=0 AND a.due_date<?7)) ORDER BY {order}");
  let fold=|text:&str|text.replace('I',"ı").replace('İ',"i").to_lowercase();let query=fold(f.query.trim());
  let mut found=Vec::new();let mut skipped=0;
  let sql=if query.is_empty(){format!("{sql} LIMIT 101 OFFSET {offset}")}else{sql};
@@ -176,13 +176,13 @@ pub fn scheduled(path: &Path, owner: &TaskOwner, from: &str, to: &str) -> Result
     owner.validate()?;
     if !valid_date(from) || !valid_date(to) || from > to { return Err(TaskError::InvalidInput); }
     let (db, _) = connect(path)?;
-    db.query(&format!("{TASK_SELECT} WHERE t.project_ref=?1 AND t.user_id=?2 AND a.due_date>=?3 AND a.due_date<=?4 ORDER BY a.due_date ASC,a.priority DESC,t.created_at ASC LIMIT 500"),
+    db.query(&format!("{TASK_SELECT} WHERE t.id IN (SELECT id FROM active_tasks) AND t.project_ref=?1 AND t.user_id=?2 AND a.due_date>=?3 AND a.due_date<=?4 ORDER BY a.due_date ASC,a.priority DESC,t.created_at ASC LIMIT 500"),
         &[&owner.project_ref,&owner.user_id,from,to])?.into_iter().map(decode).collect()
 }
 
 pub fn project_progress(path:&Path,owner:&TaskOwner,today:&str)->Result<Vec<ProjectProgress>,TaskError>{
     owner.validate()?; if !valid_date(today){return Err(TaskError::InvalidInput)} let(db,_)=connect(path)?;
-    db.query("SELECT a.project_id,CAST(count(*) AS TEXT),CAST(sum(t.completed) AS TEXT),CAST(sum(CASE WHEN t.completed=0 AND a.due_date IS NOT NULL AND a.due_date<?3 THEN 1 ELSE 0 END) AS TEXT) FROM task_attributes a JOIN tasks t ON t.id=a.task_id WHERE a.project_ref=?1 AND a.user_id=?2 AND a.project_id IS NOT NULL GROUP BY a.project_id ORDER BY a.project_id",&[&owner.project_ref,&owner.user_id,today])?.into_iter().map(|row|{
+    db.query("SELECT a.project_id,CAST(count(*) AS TEXT),CAST(sum(t.completed) AS TEXT),CAST(sum(CASE WHEN t.completed=0 AND a.due_date IS NOT NULL AND a.due_date<?3 THEN 1 ELSE 0 END) AS TEXT) FROM task_attributes a JOIN active_tasks t ON t.id=a.task_id WHERE a.project_ref=?1 AND a.user_id=?2 AND a.project_id IS NOT NULL GROUP BY a.project_id ORDER BY a.project_id",&[&owner.project_ref,&owner.user_id,today])?.into_iter().map(|row|{
         if row.len()!=4||!valid_id(&row[0]){return Err(StorageError::InvalidSchema.into())}
         let total=row[1].parse().map_err(|_|StorageError::InvalidSchema)?;let completed=row[2].parse().map_err(|_|StorageError::InvalidSchema)?;let overdue=row[3].parse().map_err(|_|StorageError::InvalidSchema)?;
         Ok(ProjectProgress{project_id:row[0].clone(),total,completed,overdue})
@@ -219,8 +219,8 @@ pub struct WorkspaceSummary {
 pub fn summary(path:&Path,owner:&TaskOwner,today:&str,week:&str)->Result<WorkspaceSummary,TaskError>{
  owner.validate()?;if !valid_date(today)||!valid_date(week)||week<today{return Err(TaskError::InvalidInput)}
  let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;
- let rows=db.query("SELECT COUNT(*),COALESCE(SUM(t.completed),0),COALESCE(SUM(t.completed=0 AND a.due_date<?3),0),COALESCE(SUM(t.completed=0 AND a.due_date=?3),0),COALESCE(SUM(t.completed=0 AND a.due_date>=?3 AND a.due_date<=?4),0),COALESCE(SUM(t.completed=0 AND a.due_date IS NULL),0) FROM tasks t LEFT JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2",&[&owner.project_ref,&owner.user_id,today,week])?;
- let projects=db.query("SELECT COALESCE(SUM(state='active'),0),COALESCE(SUM(state='paused'),0),COALESCE(SUM(state='done'),0) FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind='project'",&[&owner.project_ref,&owner.user_id])?;
+ let rows=db.query("SELECT COUNT(*),COALESCE(SUM(t.completed),0),COALESCE(SUM(t.completed=0 AND a.due_date<?3),0),COALESCE(SUM(t.completed=0 AND a.due_date=?3),0),COALESCE(SUM(t.completed=0 AND a.due_date>=?3 AND a.due_date<=?4),0),COALESCE(SUM(t.completed=0 AND a.due_date IS NULL),0) FROM active_tasks t LEFT JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2",&[&owner.project_ref,&owner.user_id,today,week])?;
+ let projects=db.query("SELECT COALESCE(SUM(state='active'),0),COALESCE(SUM(state='paused'),0),COALESCE(SUM(state='done'),0) FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind='project'",&[&owner.project_ref,&owner.user_id])?;
  let events=db.query("SELECT COUNT(*) FROM calendar_events WHERE project_ref=?1 AND user_id=?2 AND event_date=?3",&[&owner.project_ref,&owner.user_id,today])?;
  let n=|rows:&Vec<Vec<String>>,i:usize|->Result<u64,TaskError>{rows.first().and_then(|r|r.get(i)).ok_or(StorageError::InvalidSchema)?.parse().map_err(|_|StorageError::InvalidSchema.into())};
  let result=WorkspaceSummary{total:n(&rows,0)?,completed:n(&rows,1)?,overdue:n(&rows,2)?,today:n(&rows,3)?,upcoming:n(&rows,4)?,unscheduled:n(&rows,5)?,active_projects:n(&projects,0)?,paused_projects:n(&projects,1)?,done_projects:n(&projects,2)?,today_events:n(&events,0)?};

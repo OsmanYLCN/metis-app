@@ -13,10 +13,10 @@ pub(super) fn combine(kind:&str,base:&Option<Value>,local:&Option<Value>,remote:
  let (Some(b),Some(l),Some(r))=(base,local,remote)else{return Err("deleteEdit".into())};
  let groups:Vec<Vec<&str>>=match kind{
   "note"=>vec![vec!["title"],vec!["body"],vec!["pinned"],vec!["state"]],
-  "project"=>vec![vec!["title"],vec!["body"],vec!["state"],vec!["pinned"]],
+  "project"=>vec![vec!["title"],vec!["body"],vec!["state"],vec!["pinned"],vec!["work"]],
   "goal"=>vec![vec!["title"],vec!["description"],vec!["state","progress"],vec!["targetDate"]],
   "event"=>vec![vec!["title"],vec!["details"],vec!["eventDate","startTime","endTime"]],
-  "task"=>vec![vec!["title"],vec!["completed"],vec!["projectId","dueDate","priority"]],
+  "task"=>vec![vec!["title"],vec!["completed"],vec!["projectId","dueDate","priority"],vec!["work"]],
   _=>return Err("relatedFields".into())
  };
  let mut result=r.clone();

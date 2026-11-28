@@ -1,3 +1,6 @@
+import {WorkBoard} from '../work/WorkBoard';
+import {WorkEditor} from '../work/WorkEditor';
+import {lifecycle} from '../work/client';
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { FolderKanban, Plus, Search, StickyNote, Trash2 } from 'lucide-react';
 import { loginStore } from '../identity/login';
@@ -9,6 +12,7 @@ import { ProjectTasks } from './ProjectTasks';
 
 const blank = (): EntryDraft => ({ title: '', body: '', state: 'active', pinned: false });
 const fromEntry = (entry: Entry): EntryDraft => ({ title: entry.title, body: entry.body, state: entry.state, pinned: entry.pinned });
+const hasWorkDraft=()=>!!document.querySelector('.work-editor[data-workspace-dirty="true"]');
 const message = (error: unknown) => error instanceof Error ? error.message : 'İşlem tamamlanamadı. Tekrar dene.';
 
 export function WorkspaceView({ kind, onAccount, onTasks, onOpenTask, startNew = false, initialId = '' }: { kind: EntryKind; startNew?: boolean; initialId?: string; onAccount: () => void; onOpenTask: (taskId:string)=>void; onTasks: (projectId: string) => void }) {
@@ -23,6 +27,7 @@ export function WorkspaceView({ kind, onAccount, onTasks, onOpenTask, startNew =
 
 function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: { kind: EntryKind; owner: TaskOwner; startNew: boolean; initialId: string; onOpenTask: (taskId:string)=>void; onTasks: (projectId: string) => void }) {
   const notes = kind === 'note';
+  const [portfolio,setPortfolio]=useState(false);
   const [items, setItems] = useState<Entry[]>([]);
   const [search, setSearch] = useState('');
   const [hasMore, setHasMore] = useState(false);
@@ -64,7 +69,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
   }, [kind, owner.projectRef, owner.userId, search, filter, sort]);
   function open(entry: Entry | 'new') {
     if(busy)return;
-    if (dirty) { setError('Önce açık kaydı kaydet veya vazgeç.'); return; }
+    if (dirty||hasWorkDraft()) { setError('Önce açık kaydı kaydet veya vazgeç.'); return; }
     setEditing(entry); setDraft(entry === 'new' ? blank() : fromEntry(entry)); setPreview(false);
     setConfirmDelete(false); setError(''); setNotice('');
     if (entry === 'new') newId.current = crypto.randomUUID().replaceAll('-', '');
@@ -127,9 +132,9 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
     if (!editing || editing === 'new' || busy || !confirmDelete) return;
     setBusy(true); setError('');
     try {
-      await deleteEntry(owner, editing);
+      if(notes)await deleteEntry(owner,editing);else await lifecycle(owner,'project',editing.id,'trashed');
       setItems(previous => previous.filter(item => item.id !== editing.id));
-      setNotice(notes ? 'Not silindi.' : 'Proje silindi.');
+      setNotice(notes ? 'Not silindi.' : 'Proje çöp kutusuna taşındı. Portföy ekranından geri getirebilirsin.');
       setEditing(null); setDraft(blank()); setConfirmDelete(false);
     } catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
@@ -138,12 +143,13 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
   return <section className="workspace-board" data-workspace-dirty={dirty} aria-label={notes ? 'Notlar çalışma alanı' : 'Projeler çalışma alanı'} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); event.currentTarget.querySelector<HTMLFormElement>('form.workspace-editor')?.requestSubmit(); } }}>
     <div className="workspace-toolbar"><div><h2>{notes ? 'Fikirlerin için bir alan' : 'Üzerinde çalıştıkların'}</h2><p>{notes ? 'Yaz, düzenle ve önemli notları sabitle.' : 'Projelerini tanımla, durumlarını güncelle ve ilerlemeyi takip et.'}</p></div>
       <button className="primary-button" disabled={busy} onClick={() => open('new')}><Plus size={16} /> {notes ? 'Yeni not' : 'Yeni proje'}</button></div>
-    <p className="workspace-local-note">Bu kayıtlar yalnızca bu cihazda tutulur. Bulut eşitlemesi henüz yok.</p>
+    <p className="workspace-local-note">Kayıtların bu cihazda saklanır. Bulut alma ve gönderimini Veri ve eşitleme ekranından yönetebilirsin.</p>
     <div className="workspace-quick-links">{notes ? <><button className="secondary-button" disabled={busy} onClick={()=>template('daily')}>Günlük plan şablonu</button><button className="secondary-button" disabled={busy} onClick={()=>template('meeting')}>Toplantı şablonu</button></> : <button className="secondary-button" disabled={busy} onClick={()=>template('project')}>Proje planı şablonu</button>}<span className="section-description">Ctrl+S ile kaydet</span></div>
     {targetError&&<p className="workspace-error" role="alert">{targetError}</p>}
     {notice && <p className="workspace-notice" role="status">{notice}</p>}
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    <div className="workspace-columns">
+    {!notes&&<div className="work-tabs"><button className="secondary-button" aria-pressed={!portfolio} onClick={()=>{if(!hasWorkDraft()||window.confirm('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?'))setPortfolio(false)}}>Proje listesi</button><button className="secondary-button" aria-pressed={portfolio} onClick={()=>{if(!dirty&&!hasWorkDraft())setPortfolio(true);else setError('Önce açık kaydı kaydet veya vazgeç.')}}>Portföy · Arşiv · Çöp kutusu</button></div>}
+    {!notes&&portfolio?<WorkBoard owner={owner} kind="project" onOpen={id=>{if(hasWorkDraft()){setError('Önce ayrıntıları kaydet veya vazgeç.');return;}void getEntry(owner,'project',id).then(entry=>{open(entry);setPortfolio(false)}).catch(e=>setError(message(e)))}}/>:<div className="workspace-columns">
       <div className="workspace-list-panel">
         <label className="workspace-search"><Search size={17} /><span className="sr-only">{notes ? 'Notlarda ara' : 'Projelerde ara'}</span><input aria-label={notes ? 'Notlarda ara' : 'Projelerde ara'} value={search} maxLength={100} placeholder={notes ? 'Notlarda ara' : 'Projelerde ara'} onChange={event => setSearch(event.target.value)} /></label>
         <div className="workspace-list-head"><span>{loading ? 'Yükleniyor…' : `${items.length} ${notes ? 'not' : 'proje'}`}</span><button className="text-button" onClick={() => void load()} disabled={loading}>Yenile</button></div>
@@ -162,7 +168,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
       <div className="workspace-editor-panel">
         {!editing ? <div className="workspace-editor-empty">{notes ? <StickyNote size={31} /> : <FolderKanban size={31} />}<h3>{notes ? 'Bir not seç veya yeni bir not yaz.' : 'Bir proje seç veya yenisini oluştur.'}</h3><p>Yazdıkların kaydettiğinde bu cihazda kalıcı olur.</p></div>
           : <form onSubmit={save} className="workspace-editor">
-            <div className="workspace-editor-head"><span>{editing === 'new' ? notes ? 'YENİ NOT' : 'YENİ PROJE' : `SON GÜNCELLEME · ${new Date(editing.updatedAt).toLocaleString('tr-TR')}`}{dirty ? ' · KAYDEDİLMEDİ' : ''}</span><button type="button" className="text-button" disabled={busy} onClick={()=>{if(!dirty||window.confirm('Kaydedilmemiş değişiklikler silinsin mi?'))discard()}}>{dirty ? 'Vazgeç' : 'Kapat'}</button></div>
+            <div className="workspace-editor-head"><span>{editing === 'new' ? notes ? 'YENİ NOT' : 'YENİ PROJE' : `SON GÜNCELLEME · ${new Date(editing.updatedAt).toLocaleString('tr-TR')}`}{dirty ? ' · KAYDEDİLMEDİ' : ''}</span><button type="button" className="text-button" disabled={busy} onClick={()=>{if((!dirty&&!hasWorkDraft())||window.confirm('Kaydedilmemiş değişiklikler silinsin mi?'))discard()}}>{dirty ? 'Vazgeç' : 'Kapat'}</button></div>
             <div className="workspace-quick-links">{editing!=='new'&&<button type="button" className="secondary-button" disabled={busy} onClick={duplicate}>Kopyasını oluştur</button>}</div><label htmlFor="workspace-title">{notes ? 'Not başlığı' : 'Proje adı'}</label>
             <input id="workspace-title" autoFocus value={draft.title} maxLength={200} disabled={busy} placeholder={notes ? 'Başlıksız not' : 'Projene bir ad ver'} onChange={event => setDraft({ ...draft, title: event.target.value })} />
             <div className="workspace-body-heading"><label htmlFor="workspace-body">{notes ? 'İçerik' : 'Açıklama'}</label>{notes&&<button type="button" className="text-button" aria-pressed={preview} onClick={()=>setPreview(value=>!value)}>{preview?'Düzenle':'Önizle'}</button>}</div>
@@ -175,9 +181,10 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
             <div className="workspace-editor-actions">{editing !== 'new' && <button className="text-button workspace-delete" type="button" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 size={15} /> Sil</button>}
               <button className="primary-button" type="submit" disabled={busy || !draft.title.trim()}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
             {!notes&&editing!=='new'&&<ProjectTasks key={editing.id} owner={owner} projectId={editing.id} onTasks={()=>onTasks(editing.id)} onOpenTask={onOpenTask}/>}
-            {confirmDelete && editing !== 'new' && <div className="workspace-confirm"><p><strong>{editing.title}</strong> kalıcı olarak silinsin mi?</p><div><button type="button" className="secondary-button" disabled={busy} onClick={() => setConfirmDelete(false)}>İptal</button><button type="button" className="primary-button" disabled={busy} onClick={() => void remove()}>Evet, sil</button></div></div>}
+            {confirmDelete && editing !== 'new' && <div className="workspace-confirm"><p><strong>{editing.title}</strong> {notes?'kalıcı olarak silinsin mi?':'çöp kutusuna taşınsın mı? Bağlı görevler korunur.'}</p><div><button type="button" className="secondary-button" disabled={busy} onClick={() => setConfirmDelete(false)}>İptal</button><button type="button" className="primary-button" disabled={busy} onClick={() => void remove()}>Evet, sil</button></div></div>}
           </form>}
+        {!notes&&editing&&editing!=='new'&&<WorkEditor key={editing.id} owner={owner} kind="project" id={editing.id} onSaved={()=>void load()}/>}
       </div>
-    </div>
+    </div>}
   </section>;
 }

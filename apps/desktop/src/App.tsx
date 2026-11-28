@@ -59,6 +59,7 @@ export function App() {
   const pageTitle = useRef<HTMLHeadingElement>(null);
   const current = modules.find((module) => module.name === selected)!;
 
+  useEffect(()=>{const handler=(event:Event)=>{const d=(event as CustomEvent).detail;if(!d||typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id))return;const target:Record<string,string>={task:'Tasks:record:',project:'Projects:record:',note:'Notes:record:',goal:'Goals:record:',event:'Calendar:record:',finance:'Finance:record:'};if(target[d.kind])navigate(target[d.kind]+d.id)};window.addEventListener('metis-open-record',handler);return()=>window.removeEventListener('metis-open-record',handler)});
   async function refresh() {
     request.current?.abort();
     const controller = new AbortController();

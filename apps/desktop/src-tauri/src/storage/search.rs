@@ -17,9 +17,9 @@ pub fn search(path:&Path,owner:&TaskOwner,query:&str,kind:&str,offset:u32)->Resu
  if needle.is_empty(){return Ok(SearchPage{items:vec![],total:0,has_more:false})}
  let(db,_)=connect(path)?;
  let sources=[
- ("task","Tasks","SELECT id,title,'',updated_at FROM tasks WHERE project_ref=?1 AND user_id=?2"),
- ("note","Notes","SELECT id,title,body,updated_at FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind='note'"),
- ("project","Projects","SELECT id,title,body,updated_at FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind='project'"),
+ ("task","Tasks","SELECT id,title,'',updated_at FROM active_tasks WHERE project_ref=?1 AND user_id=?2"),
+ ("note","Notes","SELECT id,title,body,updated_at FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind='note'"),
+ ("project","Projects","SELECT id,title,body,updated_at FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind='project'"),
  ("goal","Goals","SELECT id,title,description,updated_at FROM goals WHERE project_ref=?1 AND user_id=?2"),
  ("event","Calendar","SELECT id,title,details,event_date FROM calendar_events WHERE project_ref=?1 AND user_id=?2"),
  ("finance","Finance","SELECT id,title,category,entry_date FROM finance_entries WHERE project_ref=?1 AND user_id=?2")];

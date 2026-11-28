@@ -18,6 +18,8 @@ using Microsoft.IdentityModel.Tokens;
 using PersonalOS.Api.Modules.Identity;
 using PersonalOS.Api.Modules.Tasks;
 
+if (args.Contains("--check-work-contract")) { WorkContractChecks.Run(); return; }
+
 if (args.Contains("--check-live-package1")) { Environment.ExitCode=await LiveReadinessChecks.Run(); return; }
 
 // Real authentication + HTTP pipeline in memory. Only the remote JWKS transport is fake.

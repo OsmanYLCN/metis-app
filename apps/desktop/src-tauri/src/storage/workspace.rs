@@ -48,7 +48,7 @@ pub fn list_filtered(path:&Path,owner:&TaskOwner,kind:&str,query:&str,offset:u32
         || offset>10000 { return Err(TaskError::InvalidInput); }
     let (db,_) = connect(path)?;
     let order=match sort{"title"=>"title COLLATE NOCASE,id","created"=>"created_at DESC,id DESC",_=>"pinned DESC,updated_at DESC,id DESC"};
-    let sql=format!("SELECT {FIELDS} FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind=?3 AND (?4='' OR title LIKE '%'||?4||'%' OR body LIKE '%'||?4||'%') AND (?6='all' OR (?6='pinned' AND pinned=1) OR state=?6) ORDER BY {order} LIMIT 101 OFFSET ?5");
+    let sql=format!("SELECT {FIELDS} FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind=?3 AND (?4='' OR title LIKE '%'||?4||'%' OR body LIKE '%'||?4||'%') AND (?6='all' OR (?6='pinned' AND pinned=1) OR state=?6) ORDER BY {order} LIMIT 101 OFFSET ?5");
     let rows=db.query(&sql,&[&owner.project_ref,&owner.user_id,kind,query,&offset.to_string(),filter])?;
     let has_more=rows.len()>100;
     Ok(EntryPage { items:rows.into_iter().take(100).map(|row|decode(&row)).collect::<Result<_,_>>()?,has_more })

@@ -13,6 +13,7 @@ pub mod inbox;
 pub mod outbound;
 pub mod sync;
 pub mod merge;
+pub mod work;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -23,8 +24,9 @@ use sha2::{Digest, Sha256};
 use sqlite::{Connection, Transaction};
 use std::{fs, path::Path};
 
-const VERSION: u32 = 14;
+const VERSION: u32 = 15;
 const APPLICATION_ID: &str = "1347375921"; // POS1; identifies this database, not a user.
+const WORK_MIGRATION: &str = include_str!("../../migrations/0015_work_management.sql");
 const MIGRATION: &str = include_str!("../../migrations/0001_local_foundation.sql");
 const TASK_MIGRATION: &str = include_str!("../../migrations/0002_local_tasks.sql");
 const OUTBOX_MIGRATION: &str = include_str!("../../migrations/0003_local_outbox.sql");
@@ -193,6 +195,11 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     if old_version<14 {connection.execute(BINDING_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(14,'cloud_bindings','{binding_checksum}'); PRAGMA user_version=14;")).map_err(|_|StorageError::MigrationFailed)?;}
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=14 AND name='cloud_bindings'")?!=binding_checksum{return Err(StorageError::InvalidSchema)}
     connection.query("SELECT project_ref,user_id,entity,id,revision,snapshot FROM cloud_bindings LIMIT 0",&[])?;
+    let work_checksum=format!("{:x}",Sha256::digest(WORK_MIGRATION.replace("\r\n","\n").as_bytes()));
+    if old_version<15 {connection.execute(WORK_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(15,'work_management','{work_checksum}'); PRAGMA user_version=15;")).map_err(|_|StorageError::MigrationFailed)?;}
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=15 AND name='work_management'")?!=work_checksum{return Err(StorageError::InvalidSchema)}
+    connection.query("SELECT payload,revision,lifecycle,stage,parent_id FROM work_details LIMIT 0",&[])?;
+    connection.query("SELECT kind,record_id,action,summary FROM work_history LIMIT 0",&[])?;
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

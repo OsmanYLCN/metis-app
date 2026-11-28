@@ -12,7 +12,7 @@ public sealed record WorkspaceOperation(string OperationId, string Action, long 
 public sealed record WorkspaceReceipt(string Outcome, long? Revision);
 public static class WorkspaceModule
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow, MaxDepth=8 };
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow, MaxDepth=12 };
     public static IServiceCollection AddWorkspace(this IServiceCollection services) => services.AddSingleton<WorkspaceWriter>();
     public static IEndpointRouteBuilder MapWorkspace(this IEndpointRouteBuilder endpoints)
     {
@@ -30,6 +30,9 @@ public static class WorkspaceModule
         var props=op.Payload.EnumerateObject().ToArray();
         if(op.Action=="delete") return props.Length==0;
         if(DomainPayload.IsKind(kind)) return DomainPayload.Valid(kind,op.Payload);
+        if(op.Payload.TryGetProperty("work",out var work)&&(kind!="project"||!WorkPayload.Valid("project",work)))return false;
+        if(props.Length!=props.Select(p=>p.Name).Distinct().Count())return false;
+        props=props.Where(p=>p.Name!="work").ToArray();
         if(props.Length!=4 || props.Select(p=>p.Name).Distinct().Count()!=4
             || props.Any(p=>p.Name is not ("title" or "body" or "state" or "pinned"))) return false;
         if(op.Payload.GetProperty("title").ValueKind!=JsonValueKind.String || op.Payload.GetProperty("body").ValueKind!=JsonValueKind.String
@@ -120,6 +123,10 @@ public sealed class WorkspaceWriter : IAsyncDisposable
             {
                 guard.Parameters.AddWithValue(NpgsqlDbType.Text,project);
                 if(await guard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
+            }
+            if(op.Payload.TryGetProperty("work",out _)) {
+                await using var workGuard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=10 AND name='work_management')",connection,tx);
+                if(await workGuard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
             }
             await using(var claims=new NpgsqlCommand("SELECT set_config('request.jwt.claims',$1,true)",connection,tx))
             {

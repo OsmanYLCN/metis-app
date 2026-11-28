@@ -1,12 +1,16 @@
+import {WorkBoard} from '../work/WorkBoard';
+import {WorkEditor} from '../work/WorkEditor';
+import {lifecycle} from '../work/client';
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CheckCheck, Copy, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { loginStore } from '../identity/login';
 import { loginSettings } from '../identity/config';
-import { getTask, beginLocalDelivery, beginTaskAction, cloudStatuses, completeTask, confirmLocalDelivery, confirmTaskAction, createTask, deleteTask, listTasks, pendingCount, prepareTaskAction, renameTask, setTaskPlanning, type CloudStatus, type Task, type TaskOwner, type TaskPriority } from './client';
+import { getTask, beginLocalDelivery, beginTaskAction, cloudStatuses, completeTask, confirmLocalDelivery, confirmTaskAction, createTask, listTasks, pendingCount, prepareTaskAction, renameTask, setTaskPlanning, type CloudStatus, type Task, type TaskOwner, type TaskPriority } from './client';
 import { syncPendingTasks } from './sync';
 import { listEntries, type Entry } from '../workspace/client';
 
 export function TasksView({ onAccount, intent = '', onList }: { onAccount: () => void; intent?: string; onList:()=>void }) {
+  const [view,setView]=useState<'list'|'plan'>('list');
   const session = useSyncExternalStore(loginStore.subscribe, loginStore.getSnapshot);
   if (!globalThis.window?.__TAURI__) return <section className="empty-state">
     <CheckCheck size={32} /><h2>Görevlerin Windows uygulamasında.</h2>
@@ -20,7 +24,9 @@ export function TasksView({ onAccount, intent = '', onList }: { onAccount: () =>
   const projectRef = new URL(loginSettings.config.url).hostname.split('.')[0];
   const userId = session.userId.toLowerCase();
   // Unmount on logout/account changes: stale async replies and drafts cannot cross accounts.
-  return <TaskList key={`${projectRef}:${userId}`} owner={{ projectRef, userId }} intent={intent} onList={onList} />;
+  const owner={projectRef,userId};
+  const switchView=(v:'list'|'plan')=>{if(!document.querySelector('[data-workspace-dirty="true"]')||window.confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'))setView(v)};
+  return <><div className="work-tabs"><button className="secondary-button" aria-pressed={view==='list'} onClick={()=>switchView('list')}>Görev listesi</button><button className="secondary-button" aria-pressed={view==='plan'} onClick={()=>switchView('plan')}>Planlama · Arşiv · Çöp kutusu</button></div>{view==='plan'?<WorkBoard key={`${projectRef}:${userId}:plan`} owner={owner} kind="task" projectId={intent.startsWith('project:')?intent.slice(8):''}/>:<TaskList key={`${projectRef}:${userId}`} owner={owner} intent={intent} onList={onList}/>}</>;
 }
 
 function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string; onList:()=>void }) {
@@ -28,6 +34,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   const initialDate=/^new-date:\d{4}-\d{2}-\d{2}$/.test(intent)?intent.slice(9):'';
   const [targetMode,setTargetMode]=useState(!!targetId);
   const [items, setItems] = useState<Task[]>([]);
+  const [detailId,setDetailId]=useState(targetId);
   const [cloud, setCloud] = useState<Record<string, CloudStatus>>({});
   const [hasMore, setHasMore] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -139,12 +146,10 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
         setNotice(cloud[saved.id]?.phase === 'sent' && trimmed !== action.task.title ? 'Görev planı kaydedildi; başlık buluta gönderilecek.' : 'Görev planı kaydedildi.');
         if (trimmed !== action.task.title) scheduleAutoSync();
       } else {
-        if (cloud[action.task.id]?.phase === 'sent' || cloud[action.task.id]?.phase === 'pendingDelete')
-          await sendAction(action.task, 'delete', null, attempt);
-        else await deleteTask(owner, action.task);
+        await lifecycle(owner,'task',action.task.id,'trashed');
         if (attempt !== request.current) return;
         setItems(previous => previous.filter(item => item.id !== action.task.id));
-        setNotice(cloud[action.task.id]?.phase === 'sent' ? 'Görev buluttan ve bu cihazdan silindi.' : 'Görev bu cihazdan silindi.');
+        setNotice('Görev çöp kutusuna taşındı. Planlama ekranından geri getirebilirsin.');
       }
       closeAction();
     } catch (failure) { if (attempt === request.current) setActionError(message(failure)); }
@@ -274,7 +279,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     : (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.priority - a.priority);
   return <section className="panel tasks-panel" aria-label="Yerel görevler" aria-busy={busy} data-workspace-dirty={dirtyAction||dirtyNew}>
     <div className="section-heading"><div><h2>{targetMode?'Görev detayı':'Bir sonraki küçük adımın'}</h2>
-      <p className="section-description">Görevlerin bu cihazda saklanır. Açık oturumda bekleyen değişiklikler buluta gönderilir; buluttan indirme henüz yok.</p></div>
+      <p className="section-description">Görevlerin bu cihazda saklanır. Bulut alma ve gönderimini Veri ve eşitleme ekranından yönetebilirsin.</p></div>
       <button className="text-button" disabled={busy || !!action} onClick={() => void load()}><RefreshCw size={15} /> Listeyi yenile</button></div>
     <p role="status">{queued === null ? 'Bekleyen kayıt sayısı henüz alınamadı.' : `${queued} yerel değişiklik bekliyor.`}
       {' '}<button className="text-button" disabled={busy || !!action || queued === 0} onClick={() => { autoBlocked.current = false; void runSync(false); }}>Şimdi buluta gönder</button></p>
@@ -308,7 +313,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
           : cloud[task.id]?.phase === 'pendingCreate' ? 'Gönderim bekliyor'
             : cloud[task.id]?.phase === 'conflict' ? 'Bulut çatışması'
             : 'Yalnızca bu cihazda'}</span>
-      <div className="task-row-actions"><button className="icon-button" disabled={busy||!!action} aria-label={`${task.title}: kopyala`} title="Yeni taslak olarak kopyala" onClick={()=>copyTask(task)}><Copy size={16}/></button>
+      <div className="task-row-actions"><button className="text-button" disabled={busy||!!action} onClick={()=>{if(!document.querySelector('.work-editor[data-workspace-dirty="true"]')||window.confirm('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?'))setDetailId(task.id)}}>Ayrıntılar</button><button className="icon-button" disabled={busy||!!action} aria-label={`${task.title}: kopyala`} title="Yeni taslak olarak kopyala" onClick={()=>copyTask(task)}><Copy size={16}/></button>
         {!task.completed && (cloud[task.id]?.phase === 'pendingCreate' || cloud[task.id]?.phase === 'pendingRename')
           && <button className="text-button" disabled={busy || !!action} onClick={() => void sendOne(task)}>{cloud[task.id]?.phase === 'pendingRename' ? 'Değişikliği gönder' : 'Buluta gönder'}</button>}
         {['pendingComplete', 'pendingDelete'].includes(cloud[task.id]?.phase ?? '')
@@ -323,15 +328,16 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
           <input id="task-edit-title" autoFocus value={action.draft} maxLength={200} disabled={busy}
             onChange={event => setAction({ ...action, draft: event.target.value })} />
           <div className="task-planning-fields"><label>Proje<select value={action.projectId} onChange={event => setAction({ ...action, projectId: event.target.value })}><option value="">Projesiz</option>{action.projectId&&!projects.some(p=>p.id===action.projectId)&&<option value={action.projectId}>Bağlı proje</option>}{projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label><label>Son tarih<input type="date" value={action.dueDate} onChange={event => setAction({ ...action, dueDate: event.target.value })} /></label><label>Öncelik<select value={action.priority} onChange={event => setAction({ ...action, priority: Number(event.target.value) as TaskPriority })}><option value={0}>Normal</option><option value={1}>Düşük</option><option value={2}>Yüksek</option><option value={3}>Kritik</option></select></label></div></>
-          : <><h3>Bu görev silinsin mi?</h3><p className="task-delete-title">{action.task.title}</p><p>Bu cihazdaki kayıt kalıcı olarak silinecek. Bu işlem geri alınamaz.</p></>}
+          : <><h3>Bu görev silinsin mi?</h3><p className="task-delete-title">{action.task.title}</p><p>Kayıt çöp kutusuna taşınacak. Planlama ekranından geri getirebilirsin.</p></>}
         {actionError && <p className="task-message" role="alert">{actionError}</p>}
         <div className="task-editor-actions">
           <button className="secondary-button" type="button" autoFocus={action.kind === 'delete'} disabled={busy} onClick={cancelAction}>İptal</button>
-          <button className="primary-button" type="submit" disabled={busy || (action.kind === 'edit' && !action.draft.trim())}>{action.kind === 'edit' ? 'Değişikliği kaydet' : 'Görevi kalıcı sil'}</button>
+          <button className="primary-button" type="submit" disabled={busy || (action.kind === 'edit' && !action.draft.trim())}>{action.kind === 'edit' ? 'Değişikliği kaydet' : 'Çöp kutusuna taşı'}</button>
         </div>
       </form>}
     </li>)}</ul>
     {hasMore && <button className="text-button" disabled={busy || !!action} onClick={() => void load(items.length)}>Daha fazla göster</button>}
+    {detailId&&<WorkEditor key={detailId} owner={owner} kind="task" id={detailId} onSaved={()=>void load()}/>}
   </section>;
 }
 function message(failure: unknown) { return failure instanceof Error ? failure.message : 'İşlem tamamlanamadı. Tekrar dene.'; }

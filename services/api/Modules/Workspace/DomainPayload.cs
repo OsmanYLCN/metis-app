@@ -35,7 +35,9 @@ public static class DomainPayload
     public static bool Planning(JsonElement p)
     {
         if(p.ValueKind!=JsonValueKind.Object) return false;
-        var fields=p.EnumerateObject().ToArray();
+        if(p.TryGetProperty("work",out var work)&&!WorkPayload.Valid("task",work))return false;
+        var fields=p.EnumerateObject().Where(v=>v.Name!="work").ToArray();
+        if(p.EnumerateObject().Count()!=p.EnumerateObject().Select(v=>v.Name).Distinct().Count())return false;
         if(fields.Length!=3 || fields.Select(v=>v.Name).Distinct().Count()!=3
             || fields.Any(v=>v.Name is not ("projectId" or "dueDate" or "priority"))) return false;
         var project=String(p,"projectId");

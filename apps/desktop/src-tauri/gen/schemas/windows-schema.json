@@ -663,6 +663,30 @@
           "markdownDescription": "Enables the tasks_set_planning command without any pre-configured scope."
         },
         {
+          "description": "Enables the work_catalog command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-work-catalog",
+          "markdownDescription": "Enables the work_catalog command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the work_create_child command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-work-create-child",
+          "markdownDescription": "Enables the work_create_child command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the work_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-work-get",
+          "markdownDescription": "Enables the work_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the work_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-work-save",
+          "markdownDescription": "Enables the work_save command without any pre-configured scope."
+        },
+        {
           "description": "Enables the workspace_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-workspace-create",
@@ -1189,6 +1213,30 @@
           "type": "string",
           "const": "deny-tasks-set-planning",
           "markdownDescription": "Denies the tasks_set_planning command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the work_catalog command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-work-catalog",
+          "markdownDescription": "Denies the work_catalog command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the work_create_child command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-work-create-child",
+          "markdownDescription": "Denies the work_create_child command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the work_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-work-get",
+          "markdownDescription": "Denies the work_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the work_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-work-save",
+          "markdownDescription": "Denies the work_save command without any pre-configured scope."
         },
         {
           "description": "Denies the workspace_create command without any pre-configured scope.",
