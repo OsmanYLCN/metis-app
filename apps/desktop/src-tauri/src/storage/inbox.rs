@@ -51,11 +51,12 @@ fn state(db:&Connection,o:&TaskOwner)->Result<Status,TaskError>{
 pub fn status(path:&Path,o:&TaskOwner)->Result<Status,TaskError>{o.validate()?;state(&open(path)?,o)}
 fn fields(kind:&str)->Result<&'static [&'static str],TaskError>{Ok(match kind{
  "task"=>&["title","completed","projectId","dueDate","priority","work"],"project"=>&["title","body","state","pinned","work"],"note"=>&["title","body","state","pinned"],
- "goal"=>&["title","description","state","targetDate","progress"],"event"=>&["title","details","eventDate","startTime","endTime"],
+ "goal"=>&["title","description","state","targetDate","progress","plan"],"event"=>&["title","details","eventDate","startTime","endTime","plan"],
  "finance"=>&["title","direction","category","amountCents","entryDate","currency"],"budget"=>&["month","category","limitCents","currency"],_=>return Err(bad())})}
 pub(super) fn canonical(kind:&str,p:&Value)->Result<Value,TaskError>{
  if !p.is_object(){return Err(bad())}let mut result=serde_json::Map::new();
  for &key in fields(kind)? {
+  if key=="plan"{let v=p.get(key).cloned().unwrap_or_else(||super::planning::empty(kind));super::planning::valid(kind,&v)?;result.insert(key.into(),v);continue;}
   if key=="work"{let v=p.get(key).cloned().unwrap_or_else(super::work::empty);super::work::parse(kind,&v)?;result.insert(key.into(),v);continue;}
   let default=if kind=="task"&&key=="priority"{json!(0)}else{Value::Null};
   let v=if kind=="task"&&matches!(key,"priority"|"projectId"|"dueDate"){p.get(key).unwrap_or(&default)}else{p.get(key).ok_or_else(bad)?};
@@ -103,6 +104,7 @@ pub(super) fn local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value)
  let Some(row)=rows.first()else{return Ok(None)};let mut p=serde_json::Map::new();
  for(&field,value)in fields(kind)?.iter().zip(row){let v=if matches!(field,"completed"|"pinned"){json!(value=="1")}else if matches!(field,"priority"|"progress"|"amountCents"|"limitCents"){json!(value.parse::<i64>().map_err(|_|bad())?)}else if value.is_empty()&&matches!(field,"projectId"|"dueDate"|"targetDate"|"startTime"|"endTime"){Value::Null}else{json!(value)};p.insert(field.into(),v);}
  if matches!(kind,"task"|"project"){p.insert("work".into(),super::work::value(db,o,kind,key)?);}
+ if matches!(kind,"goal"|"event"){p.insert("plan".into(),super::planning::value(db,o,kind,key)?);}
  Ok(Some(canonical(kind,&Value::Object(p))?))
 }
 pub fn compare(path:&Path,o:&TaskOwner,offset:u32)->Result<Comparison,TaskError>{
@@ -387,6 +389,7 @@ pub(super) fn valid_day(s:&str)->bool{
 }
 fn valid_clock(s:&str)->bool{let b=s.as_bytes();b.len()==5&&b[2]==b':'&&[0,1,3,4].iter().all(|&i|b[i].is_ascii_digit())&&s[..2].parse::<u8>().is_ok_and(|h|h<24)&&s[3..].parse::<u8>().is_ok_and(|m|m<60)}
 pub(super) fn import_valid(kind:&str,p:&Value)->bool{
+ if matches!(kind,"goal"|"event") {let plan=p.get("plan").cloned().unwrap_or_else(||super::planning::empty(kind));if super::planning::valid(kind,&plan).is_err(){return false}if kind=="event"&&super::planning::valid_event(&plan,p["eventDate"].as_str().unwrap_or(""),p["startTime"].as_str(),p["endTime"].as_str()).is_err(){return false}}
  for &field in fields(kind).unwrap_or(&[]){if let Some(s)=p[field].as_str(){let multi=matches!(field,"body"|"description"|"details");let max=match field{"body"=>20000,"description"=>10000,"details"=>5000,"category"=>60,_=>200};if s.chars().count()>max||s.chars().any(|c|c.is_control()&&!(multi&&matches!(c,'\n'|'\r'|'\t'))){return false}if matches!(field,"title"|"category")&&(s.is_empty()||s.trim()!=s){return false}if matches!(field,"dueDate"|"targetDate"|"eventDate"|"entryDate")&&!valid_day(s){return false}}}
  match kind{
  "note"=>p["state"]=="active", "project"=>matches!(p["state"].as_str(),Some("active"|"paused"|"done"))&&p["pinned"]==false,
@@ -460,6 +463,7 @@ pub(super) fn write_local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&
  }
  if kind=="task"&&!deleted{db.query("INSERT INTO task_attributes(task_id,project_ref,user_id,project_id,due_date,priority) VALUES(?1,?2,?3,NULLIF(?4,''),NULLIF(?5,''),?6) ON CONFLICT(task_id) DO UPDATE SET project_id=excluded.project_id,due_date=excluded.due_date,priority=excluded.priority",&[key,&o.project_ref,&o.user_id,&text("projectId"),&text("dueDate"),&text("priority")])?;}
  if matches!(kind,"task"|"project")&&!deleted{super::work::put(db,o,kind,key,&normalized["work"],false)?;}
+ if matches!(kind,"goal"|"event")&&!deleted{super::planning::put(db,o,kind,key,&normalized["plan"],false)?;}
  let after=local(&db,o,kind,key,&cloud)?;if if deleted{after.is_some()}else{after.as_ref()!=Some(&normalized)}{return Err(TaskError::Conflict)}
  Ok(())
 }

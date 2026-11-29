@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.50.0 · SQLite şema 15 · **Paket 2 görev/proje geliştirmeleri hazır; canlı bulut için 0010 SQL kurulumu gerekli.**
+Windows masaüstü v0.51.0 · SQLite şema 16 · **Paket 3 / 1: takvim tekrarları ve kaynaklardan hesaplanan hedef ilerlemesi hazır. Bulut için 0011 SQL kurulumu gerekli.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -12,7 +12,7 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | --- | --- | --- |
 | Görevler | Oluşturma/düzenleme/tamamlama, proje/tarih/öncelik, pano, alt görev, bağımlılık, etiket, özel alan, arşiv/çöp kutusu ve yerel değişiklik geçmişi | Create/rename/complete/delete gönderimi ve kalıcı işlem kuyruğu var. Sunucuda değişiklik okuma ve masaüstünde ayrı bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var. Proje/tarih/öncelik merkezi modelde; masaüstü plan gönderimi ortak revision zincirine bağlı; otomatik gönderim isteğe bağlı. |
 | Notlar, projeler | Gerçek kayıtlar, arama, önizleme; projelerde portföy, görev ilerlemesi, kilometre taşları, özel alan/etiket/ilişkiler, arşiv/çöp kutusu | Merkezi yazma API’si ve değişiklik günlüğü hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
-| Takvim, hedefler | Gerçek kayıtlar ve planlama ekranları | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
+| Takvim, hedefler | Tekrarlar, saat dilimi, tek tarih istisnaları, zaman blokları; görev/proje kaynaklı hedef yüzdesi | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Finans, bütçeler | TRY kayıtları, düzenleme, bütçe ve aylık analiz | Merkezi doğrulamalı yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Bildirimler | Uygulama içi hatırlatmalar, erteleme ve filtreler | Sistem bildirimi / arka plan servisi yok |
 | Genel Bakış, analiz, arama | Yerel kayıtlardan hesaplanır | Bağımsız merkezi veri kaynağı değil |
@@ -21,9 +21,13 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
 
+## Paket 3: planlama — 1/2
+
+[0011 SQL kurulumu, kullanım ve kalan bölüm](docs/package-3.md). Takvimde tekrar/saat dilimi/tek tarih istisnaları ve göreve bağlı zaman blokları; hedeflerde görev veya projeden hesaplanan ilerleme, yedek ve eşitleme desteği eklendi. Alışkanlıklar, rutinler ve tekrarlayan görevler ikinci bölümde yapılacak.
+
 ## Paket 2: görev ve proje yönetimi
 
-[0010 SQL kurulumu, kullanım, doğrulamalar ve sınırlar](docs/package-2.md). Gelişmiş ayrıntılar mevcut görev/proje kaydının bulut sürümünü paylaşır; yerel ve taşınabilir yedeklere dahildir. Paket 3’e otomatik geçilmez.
+[0010 SQL kurulumu, kullanım, doğrulamalar ve sınırlar](docs/package-2.md). Gelişmiş ayrıntılar mevcut görev/proje kaydının bulut sürümünü paylaşır; yerel ve taşınabilir yedeklere dahildir. Paket 2 tamamlandı; sonraki çalışmanın durumu yukarıdadır.
 
 ## Paket 1: veri koruma ve eşitleme
 

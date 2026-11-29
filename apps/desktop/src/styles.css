@@ -351,3 +351,9 @@ footer > span:first-child { display: flex; align-items: center; gap: 6px; }
 .work-history time,.work-history span { color:var(--muted); }
 .work-history span { grid-column:2; overflow-wrap:anywhere; }
 @media(max-width:900px) { .work-two { grid-template-columns:1fr; } .work-custom,.work-milestone { grid-template-columns:1fr 1fr; } .work-board,.work-editor { padding:18px; } }
+
+.calendar-zone { display:grid; gap:8px; max-width:340px; color:var(--muted); font-size:14px; margin-bottom:18px; }
+.calendar-zone select { width:100%; padding:10px 12px; color:var(--text); background:var(--page); border:1px solid var(--border-strong); border-radius:8px; font:inherit; }
+.calendar-event-form .work-fields { padding-block:16px; border-block:1px solid var(--border); }
+.calendar-agenda > .work-fields { margin-top:24px; padding-top:18px; border-top:1px solid var(--border); }
+.calendar-agenda .work-fields legend { font-size:15px; font-weight:600; margin-bottom:12px; }

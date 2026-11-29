@@ -17,7 +17,9 @@ public static class DomainPayload
             "budget" => ["month","category","limitCents","currency"], _ => []
         };
         if(fields.Length==0 || p.ValueKind!=JsonValueKind.Object) return false;
-        var properties=p.EnumerateObject().ToArray();
+        if(p.TryGetProperty("plan",out var plan) && (kind is not ("goal" or "event") || !CalendarGoalPlan.Valid(kind,plan,p)))return false;
+        if(p.EnumerateObject().Count()!=p.EnumerateObject().Select(v=>v.Name).Distinct().Count())return false;
+        var properties=p.EnumerateObject().Where(v=>v.Name!="plan").ToArray();
         if(properties.Length!=fields.Length || properties.Select(v=>v.Name).Distinct().Count()!=fields.Length
             || properties.Any(v=>!fields.Contains(v.Name))) return false;
         if(kind!="budget" && !Text(p.GetProperty("title"),200,false)) return false;

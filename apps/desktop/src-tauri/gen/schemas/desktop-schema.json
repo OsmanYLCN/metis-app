@@ -219,6 +219,12 @@
           "markdownDescription": "Enables the delivery_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the events_commit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-events-commit",
+          "markdownDescription": "Enables the events_commit command without any pre-configured scope."
+        },
+        {
           "description": "Enables the events_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-events-create",
@@ -241,6 +247,12 @@
           "type": "string",
           "const": "allow-events-list",
           "markdownDescription": "Enables the events_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the events_occurrences command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-events-occurrences",
+          "markdownDescription": "Enables the events_occurrences command without any pre-configured scope."
         },
         {
           "description": "Enables the events_overlaps command without any pre-configured scope.",
@@ -301,6 +313,18 @@
           "type": "string",
           "const": "allow-finance-totals",
           "markdownDescription": "Enables the finance_totals command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the goal_plan_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-goal-plan-get",
+          "markdownDescription": "Enables the goal_plan_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the goal_plan_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-goal-plan-save",
+          "markdownDescription": "Enables the goal_plan_save command without any pre-configured scope."
         },
         {
           "description": "Enables the goals_create command without any pre-configured scope.",
@@ -771,6 +795,12 @@
           "markdownDescription": "Denies the delivery_status command without any pre-configured scope."
         },
         {
+          "description": "Denies the events_commit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-events-commit",
+          "markdownDescription": "Denies the events_commit command without any pre-configured scope."
+        },
+        {
           "description": "Denies the events_create command without any pre-configured scope.",
           "type": "string",
           "const": "deny-events-create",
@@ -793,6 +823,12 @@
           "type": "string",
           "const": "deny-events-list",
           "markdownDescription": "Denies the events_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the events_occurrences command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-events-occurrences",
+          "markdownDescription": "Denies the events_occurrences command without any pre-configured scope."
         },
         {
           "description": "Denies the events_overlaps command without any pre-configured scope.",
@@ -853,6 +889,18 @@
           "type": "string",
           "const": "deny-finance-totals",
           "markdownDescription": "Denies the finance_totals command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the goal_plan_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-goal-plan-get",
+          "markdownDescription": "Denies the goal_plan_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the goal_plan_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-goal-plan-save",
+          "markdownDescription": "Denies the goal_plan_save command without any pre-configured scope."
         },
         {
           "description": "Denies the goals_create command without any pre-configured scope.",

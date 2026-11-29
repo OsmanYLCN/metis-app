@@ -24,6 +24,7 @@ const TABLES:&[Table]=&[
  Table{name:"cloud_bindings",columns:&["entity","id","revision","snapshot"],nullable:&[]},
  Table{name:"work_details",columns:&["kind","id","payload","revision","lifecycle","stage","parent_id","updated_at"],nullable:&[]},
  Table{name:"work_history",columns:&["id","kind","record_id","action","summary","created_at"],nullable:&[]},
+ Table{name:"planning_details",columns:&["kind","id","payload"],nullable:&[]},
 ];
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +67,7 @@ pub(super) fn collect(db:&Connection,owner:&TaskOwner)->Result<Snapshot,TaskErro
 }
 pub(super) fn normalize(s:&mut Snapshot){
  if s.format==1 && s.schema==14 && s.tables.len()==11 {s.tables.extend([Vec::new(),Vec::new()]);s.schema=15;}
+ if s.format==1 && s.schema==15 && s.tables.len()==13 {s.tables.push(Vec::new());s.schema=16;}
 }
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}
@@ -170,6 +172,11 @@ pub(super) fn install(db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<(),Ta
   }
  }
  for row in &s.deliveries{let sequence=sequences.get(&row[0]).ok_or_else(err)?;db.query("INSERT INTO outbox_delivery(sequence,revision,started_at) VALUES(?1,NULLIF(?2,''),?3)",&[sequence,&row[1],&row[2]])?;}
+ for row in db.query("SELECT kind,id,payload FROM planning_details WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{
+ let plan:serde_json::Value=serde_json::from_str(&row[2]).map_err(|_|err())?;super::planning::valid(&row[0],&plan)?;
+ let payload=super::inbox::local(db,owner,&row[0],&row[1],&serde_json::json!({}))?.ok_or_else(err)?;
+ if !super::inbox::import_valid(&row[0],&payload){return Err(err())}
+ }
  if !db.query("PRAGMA foreign_key_check",&[])?.is_empty(){return Err(err())}
  if !db.query("SELECT a.task_id FROM task_attributes a JOIN tasks t ON t.id=a.task_id WHERE a.project_ref<>t.project_ref OR a.user_id<>t.user_id LIMIT 1",&[])?.is_empty(){return Err(err())}
  Ok(())

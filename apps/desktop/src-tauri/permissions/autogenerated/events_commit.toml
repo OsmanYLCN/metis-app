@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-events-commit"
+description = "Enables the events_commit command without any pre-configured scope."
+commands.allow = ["events_commit"]
+
+[[permission]]
+identifier = "deny-events-commit"
+description = "Denies the events_commit command without any pre-configured scope."
+commands.deny = ["events_commit"]

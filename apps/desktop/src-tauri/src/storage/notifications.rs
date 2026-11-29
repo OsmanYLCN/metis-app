@@ -19,11 +19,21 @@ pub struct ReminderPage {pub items:Vec<Reminder>,pub total:usize,pub unread:usiz
 pub fn page(path:&Path,owner:&TaskOwner,today:&str,to:&str,query:&str,kind:&str,mode:&str,offset:u32)->Result<ReminderPage,TaskError>{
  owner.validate()?;if !date(today)||!date(to)||to<today||query.chars().count()>100||!matches!(kind,"all"|"task"|"event"|"goal")||!matches!(mode,"new"|"all"|"snoozed"|"overdue"){return Err(TaskError::InvalidInput)}
  let(db,_)=connect(path)?;
- let rows=db.query("WITH sources AS (
+ let mut rows=db.query("WITH sources AS (
  SELECT 'task' AS kind,t.id,t.title,a.due_date AS due,'' AS time FROM active_tasks t JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2 AND t.completed=0 AND a.due_date<=?4
  UNION ALL SELECT 'goal',id,title,target_date,'' FROM goals WHERE project_ref=?1 AND user_id=?2 AND state='active' AND target_date<=?4
- UNION ALL SELECT 'event',id,title,event_date,COALESCE(start_time,'') FROM calendar_events WHERE project_ref=?1 AND user_id=?2 AND event_date>=?3 AND event_date<=?4
+
  ) SELECT s.kind,s.id,s.title,s.due,s.time,COALESCE(n.is_read,0),COALESCE(n.snoozed_until,'') FROM sources s LEFT JOIN notification_state n ON n.project_ref=?1 AND n.user_id=?2 AND n.source_kind=s.kind AND n.source_id=s.id AND n.due_date=s.due WHERE (?5='all' OR s.kind=?5) ORDER BY s.due,s.time,s.title,s.kind,s.id",&[&owner.project_ref,&owner.user_id,today,to,kind])?;
+
+ if matches!(kind,"all"|"event"){
+ let page=super::planning::occurrences_db(&db,owner,today,to,&super::planning::device_zone())?;if page.truncated{return Err(TaskError::InvalidInput)}
+ let states=db.query("SELECT source_id,due_date,is_read,COALESCE(snoozed_until,'') FROM notification_state WHERE project_ref=?1 AND user_id=?2 AND source_kind='event'",&[&owner.project_ref,&owner.user_id])?;
+ let mut seen=std::collections::HashSet::new();
+ for e in page.items{if !seen.insert((e.id.clone(),e.event_date.clone())){continue}
+ let state=states.iter().find(|s|s[0]==e.id&&s[1]==e.event_date);
+ rows.push(vec!["event".into(),e.id,e.title,e.event_date,e.start_time.unwrap_or_default(),state.map(|s|s[2].clone()).unwrap_or("0".into()),state.map(|s|s[3].clone()).unwrap_or_default()]);}
+ rows.sort_by(|a,b|a[3].cmp(&b[3]).then(a[4].cmp(&b[4])).then(a[2].cmp(&b[2])).then(a[0].cmp(&b[0])).then(a[1].cmp(&b[1])));
+ }
  let fold=|s:&str|s.replace('I',"ı").replace('İ',"i").to_lowercase();let needle=fold(query.trim());let mut items=Vec::new();let mut unread=0;
  for r in rows{
   if r.len()!=7||!valid(&r[0],&r[1],&r[3],(!r[6].is_empty()).then_some(r[6].as_str()))||!matches!(r[5].as_str(),"0"|"1"){return Err(StorageError::InvalidSchema.into())}

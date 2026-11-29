@@ -44,6 +44,11 @@ pub fn prepare(path:&Path,o:&TaskOwner,entity:&str,id:&str,expected_digest:&str,
  if expected>=9007199254740991{return Err(TaskError::InvalidInput)}
  // Bootstrap new projects before their cross-record links, so mutually linked new projects can sync.
  if entity=="project"{if expected==0{payload["work"]["links"]=json!([]);}else{super::work::cloud_refs(&db,o,"project",&payload["work"])?;}}
+ if matches!(entity,"goal"|"event"){
+ if expected==0{if entity=="event"{payload["plan"]["taskId"]=Value::Null}else{payload["plan"]=super::planning::empty("goal")}}
+ else{let prior:Value=serde_json::from_str(&binding[0][1]).map_err(|_|TaskError::InvalidInput)?;let prior=inbox::canonical(entity,&prior)?;let old=super::planning::references(entity,&prior["plan"])?;
+ for(k,i)in super::planning::references(entity,&payload["plan"])?{if old.contains(&(k,i.clone())){continue}let mut work=super::work::empty();work["links"]=json!([{"kind":k,"id":i}]);super::work::cloud_refs(&db,o,"project",&work)?;}}
+ }
  let op=cache.scalar("SELECT lower(hex(randomblob(16)))")?;let encoded=payload.to_string();
  cache.query("INSERT INTO outbound(project,user_id,entity,id,operation,expected,payload,action) VALUES(?1,?2,?3,?4,?5,?6,?7,CASE WHEN ?6='0' THEN 'create' ELSE 'update' END)",&[&o.project_ref,&o.user_id,entity,id,&op,&expected.to_string(),&encoded])?;
  tx.commit()?;ct.commit()?;Ok(Operation{entity:entity.into(),id:id.into(),operation_id:op,action:if expected==0{"create"}else{"update"}.into(),expected_revision:expected,payload})

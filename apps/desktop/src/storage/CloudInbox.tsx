@@ -1,3 +1,4 @@
+import {describePlan} from '../planning/client';
 import {describeWork} from '../work/client';
 import { useEffect, useRef, useState } from 'react';
 import { loginStore } from '../identity/login';
@@ -8,8 +9,8 @@ type Difference = { entity: string; id: string; title: string; state: string; lo
 type Comparison = { items: Difference[]; total: number; hasMore: boolean };
 const kinds: Record<string,string> = { task:'Görev', note:'Not', project:'Proje', goal:'Hedef', event:'Etkinlik', finance:'Finans', budget:'Bütçe' };
 const states: Record<string,string> = { same:'Aynı', different:'Farklı — karar gerekli', onlyCloud:'Yalnızca bulutta', cloudDeleted:'Bulutta silinmiş, bu cihazda duruyor', absentBoth:'İki tarafta da silinmiş / yok' };
-const labels: Record<string,string> = { work:'Plan, ilişkiler ve özel alanlar',title:'Başlık',body:'İçerik',description:'Açıklama',details:'Açıklama',state:'Durum',pinned:'Sabitlenmiş',completed:'Tamamlandı',projectId:'Proje kimliği',dueDate:'Son tarih',priority:'Öncelik',targetDate:'Hedef tarihi',progress:'İlerleme',eventDate:'Etkinlik tarihi',startTime:'Başlangıç',endTime:'Bitiş',direction:'Gelir / gider',category:'Kategori',amountCents:'Tutar (kuruş)',entryDate:'Kayıt tarihi',currency:'Para birimi',month:'Ay',limitCents:'Limit (kuruş)' };
-const show = (value:unknown) => value == null ? '—' : typeof value === 'boolean' ? value ? 'Evet':'Hayır' : typeof value==='object' ? describeWork(value) : String(value);
+const labels: Record<string,string> = { plan:'Tekrar / ilerleme kaynağı',work:'Plan, ilişkiler ve özel alanlar',title:'Başlık',body:'İçerik',description:'Açıklama',details:'Açıklama',state:'Durum',pinned:'Sabitlenmiş',completed:'Tamamlandı',projectId:'Proje kimliği',dueDate:'Son tarih',priority:'Öncelik',targetDate:'Hedef tarihi',progress:'İlerleme',eventDate:'Etkinlik tarihi',startTime:'Başlangıç',endTime:'Bitiş',direction:'Gelir / gider',category:'Kategori',amountCents:'Tutar (kuruş)',entryDate:'Kayıt tarihi',currency:'Para birimi',month:'Ay',limitCents:'Limit (kuruş)' };
+const show = (value:unknown) => value == null ? '—' : typeof value === 'boolean' ? value ? 'Evet':'Hayır' : typeof value==='object' ? ('recurrence' in value||'mode' in value?describePlan(value):describeWork(value)) : String(value);
 async function call<T>(name:string,args:Record<string,unknown>) { return await window.__TAURI__!.core.invoke(name,args) as T; }
 export function CloudInbox({owner}:{owner:TaskOwner}) {
  const [status,setStatus]=useState<Status|null>(null),[comparison,setComparison]=useState<Comparison|null>(null);

@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -29,6 +29,8 @@
     "check:central": "dotnet run --project tests/api/PersonalOS.Api.Tests.csproj --configuration Release -- --check-live-package1",
     "test:real-postgres": "dotnet build PersonalOS.slnx --configuration Release --no-restore -m:1 && node scripts/test-real-postgres.mjs",
     "test:work-management": "node scripts/test-work-management.mjs",
+    "test:planning": "node scripts/test-planning.mjs",
+    "test:planning-ui": "playwright test --config playwright.planning.config.ts",
     "test:work-ui": "playwright test --config playwright.work.config.ts",
     "test:two-clients": "node scripts/test-two-clients.mjs",
     "test:workspace": "dotnet build PersonalOS.slnx --configuration Release --no-restore -m:1 && node scripts/test-workspace.mjs",

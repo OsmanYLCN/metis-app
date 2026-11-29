@@ -1,6 +1,6 @@
 import type { TaskOwner } from '../tasks/client';
 export type GoalState='active'|'paused'|'done';
-export type Goal={id:string;title:string;description:string;state:GoalState;targetDate:string|null;progress:number;revision:number;createdAt:string;updatedAt:string};
+export type Goal={id:string;title:string;description:string;state:GoalState;targetDate:string|null;progress:number;revision:number;createdAt:string;updatedAt:string;source?:{mode:string;percent:number;total:number;completed:number;missing:number}};
 export type GoalDraft=Pick<Goal,'title'|'description'|'state'|'targetDate'|'progress'>;
 const object=(value:unknown):value is Record<string,unknown>=>typeof value==='object'&&value!==null;
 function parse(value:unknown):Goal{if(!object(value)||!/^[a-f0-9]{32}$/.test(String(value.id))||typeof value.title!=='string'||!value.title.trim()||[...value.title].length>200||typeof value.description!=='string'||[...value.description].length>10000||!['active','paused','done'].includes(String(value.state))||!(value.targetDate===null||(typeof value.targetDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value.targetDate)))||!Number.isSafeInteger(value.progress)||Number(value.progress)<0||Number(value.progress)>100||!Number.isSafeInteger(value.revision)||Number(value.revision)<1||typeof value.createdAt!=='string'||!Number.isFinite(Date.parse(value.createdAt))||typeof value.updatedAt!=='string'||!Number.isFinite(Date.parse(value.updatedAt)))throw new Error('Hedef kaydı okunamadı.');return value as Goal}
