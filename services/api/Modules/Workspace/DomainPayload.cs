@@ -7,10 +7,10 @@ namespace PersonalOS.Api.Modules.Workspace;
 // Explicit domain contracts; JSON is a storage envelope, not arbitrary user data.
 public static class DomainPayload
 {
-    public static bool IsKind(string kind) => kind is "goal" or "event" or "finance" or "budget" or "practice" or "checkin" or "account" or "transfer";
+    public static bool IsKind(string kind) => kind is "goal" or "event" or "finance" or "budget" or "practice" or "checkin" or "account" or "transfer" or "installment";
     public static bool Valid(string kind,JsonElement p)
     {
-        if(kind is "account" or "transfer")return MoneyPayload.Valid(kind,p);
+        if(kind is "account" or "transfer" or "installment")return MoneyPayload.Valid(kind,p);
         if(kind=="finance" && p.ValueKind==JsonValueKind.Object && p.TryGetProperty("book",out var book)){
             if(p.EnumerateObject().Count()!=p.EnumerateObject().Select(v=>v.Name).Distinct().Count() || !MoneyPayload.Book(book))return false;
             var node=System.Text.Json.Nodes.JsonNode.Parse(p.GetRawText())!.AsObject();node.Remove("book");return Valid(kind,JsonSerializer.SerializeToElement(node));

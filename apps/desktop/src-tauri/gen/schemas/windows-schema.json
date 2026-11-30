@@ -459,6 +459,12 @@
           "markdownDescription": "Enables the merge_run command without any pre-configured scope."
         },
         {
+          "description": "Enables the money_cards command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-money-cards",
+          "markdownDescription": "Enables the money_cards command without any pre-configured scope."
+        },
+        {
           "description": "Enables the money_get command without any pre-configured scope.",
           "type": "string",
           "const": "allow-money-get",
@@ -1087,6 +1093,12 @@
           "type": "string",
           "const": "deny-merge-run",
           "markdownDescription": "Denies the merge_run command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the money_cards command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-money-cards",
+          "markdownDescription": "Denies the money_cards command without any pre-configured scope."
         },
         {
           "description": "Denies the money_get command without any pre-configured scope.",

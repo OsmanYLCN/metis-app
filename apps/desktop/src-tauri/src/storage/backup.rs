@@ -75,6 +75,7 @@ pub(super) fn normalize(s:&mut Snapshot){
  if s.format==1 && s.schema==15 && s.tables.len()==13 {s.tables.push(Vec::new());s.schema=16;}
  if s.format==1&&s.schema==16&&s.tables.len()==14{s.tables.extend([Vec::new(),Vec::new()]);s.schema=17;}
  if s.format==1&&s.schema==17&&s.tables.len()==16{s.tables.extend([Vec::new(),Vec::new(),Vec::new()]);s.schema=18;}
+ if s.format==1&&s.schema==18&&s.tables.len()==19{s.schema=19;}
 }
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}

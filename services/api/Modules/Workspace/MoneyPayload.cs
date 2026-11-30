@@ -12,7 +12,21 @@ public static class MoneyPayload
  static bool Date(string? s)=>s is {Length:10}&&DateOnly.TryParseExact(s,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out _);
  public static bool Book(JsonElement p)=>Shape(p,"accountId","memo","voided","reason")&&(p.GetProperty("accountId").ValueKind==JsonValueKind.Null||Id(S(p,"accountId")))&&Text(S(p,"memo"),2000,true)&&Text(S(p,"reason"),500,true)&&Bool(p,"voided");
  public static bool Valid(string kind,JsonElement p){
-  if(kind=="account")return Shape(p,"title","kind","currency","openingCents","openingDate","archived")&&Text(S(p,"title"),100)&&S(p,"kind") is "bank" or "cash"&&S(p,"currency")=="TRY"&&Num(p,"openingCents",-999999999999,999999999999)&&Date(S(p,"openingDate"))&&Bool(p,"archived");
+  if(kind=="account"){
+   if(p.ValueKind!=JsonValueKind.Object||!p.TryGetProperty("kind",out _))return false;
+   if(p.TryGetProperty("card",out var card)){
+    var node=System.Text.Json.Nodes.JsonNode.Parse(p.GetRawText())!.AsObject();node.Remove("card");
+    if(S(p,"kind")!="credit")return card.ValueKind==JsonValueKind.Null&&Valid("account",JsonSerializer.SerializeToElement(node));
+    if(!Shape(p,"title","kind","currency","openingCents","openingDate","archived","card")||!Shape(card,"limitCents","closingDay","dueDays")||!Num(card,"limitCents",1,999999999999)||!Num(card,"closingDay",1,31)||!Num(card,"dueDays",1,60))return false;
+    node["kind"]="bank";return Valid("account",JsonSerializer.SerializeToElement(node));
+   }
+   return Shape(p,"title","kind","currency","openingCents","openingDate","archived")&&Text(S(p,"title"),100)&&S(p,"kind") is "bank" or "cash"&&S(p,"currency")=="TRY"&&Num(p,"openingCents",-999999999999,999999999999)&&Date(S(p,"openingDate"))&&Bool(p,"archived");
+  }
+  if(kind=="installment"){
+   if(!Shape(p,"title","accountId","category","amountCents","entryDate","firstDate","count","currency","memo","voided","reason")||!Text(S(p,"title"),200)||!Text(S(p,"category"),60)||!Id(S(p,"accountId"))||!Num(p,"amountCents",1,999999999999)||!Num(p,"count",1,120)||!Date(S(p,"entryDate"))||!Date(S(p,"firstDate"))||S(p,"currency")!="TRY"||!Text(S(p,"memo"),2000,true)||!Text(S(p,"reason"),500,true)||!Bool(p,"voided"))return false;
+   var d=DateOnly.ParseExact(S(p,"firstDate")!,"yyyy-MM-dd",CultureInfo.InvariantCulture);var count=p.GetProperty("count").GetInt32();
+   return string.CompareOrdinal(S(p,"firstDate"),S(p,"entryDate"))>=0&&p.GetProperty("amountCents").GetInt64()>=count&&(long)d.Year*12+d.Month+count-1<=9999L*12+12;
+  }
   return kind=="transfer"&&Shape(p,"title","fromAccountId","toAccountId","amountCents","entryDate","currency","memo","voided","reason")&&Text(S(p,"title"),200)&&Id(S(p,"fromAccountId"))&&Id(S(p,"toAccountId"))&&S(p,"fromAccountId")!=S(p,"toAccountId")&&S(p,"currency")=="TRY"&&Num(p,"amountCents",1,999999999999)&&Date(S(p,"entryDate"))&&Text(S(p,"memo"),2000,true)&&Text(S(p,"reason"),500,true)&&Bool(p,"voided");
  }
 }

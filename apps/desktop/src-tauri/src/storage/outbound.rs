@@ -6,7 +6,7 @@ pub struct Candidate{pub entity:String,pub id:String,pub title:String,pub digest
 #[derive(Serialize,Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 pub struct Operation{pub entity:String,pub id:String,pub operation_id:String,pub action:String,pub expected_revision:i64,pub payload:Value}
-fn kind(s:&str)->bool{matches!(s,"note"|"project"|"goal"|"event"|"finance"|"budget"|"taskPlan"|"practice"|"checkin"|"account"|"transfer")}
+fn kind(s:&str)->bool{matches!(s,"note"|"project"|"goal"|"event"|"finance"|"budget"|"taskPlan"|"practice"|"checkin"|"account"|"transfer"|"installment")}
 pub(super) fn unpack(r:&[String])->Result<Operation,TaskError>{let revision=r[3].parse().map_err(|_|TaskError::InvalidInput)?;Ok(Operation{entity:r[0].clone(),id:r[1].clone(),operation_id:r[2].clone(),action:r[5].clone(),expected_revision:revision,payload:serde_json::from_str(&r[4]).map_err(|_|TaskError::InvalidInput)?})}
 pub fn list(path:&Path,o:&TaskOwner,offset:u32)->Result<Vec<Candidate>,TaskError>{list_page(path,o,offset,true)}
 pub(super) fn list_page(path:&Path,o:&TaskOwner,offset:u32,include_pending:bool)->Result<Vec<Candidate>,TaskError>{

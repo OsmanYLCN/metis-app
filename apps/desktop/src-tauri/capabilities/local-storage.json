@@ -111,6 +111,7 @@
     "allow-cadence-get",
     "allow-money-get",
     "allow-money-save",
-    "allow-money-page"
+    "allow-money-page",
+    "allow-money-cards"
   ]
 }

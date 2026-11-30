@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.53.0 · SQLite şema 18 · **Paket 4 / 1 hazır: finans hesapları, transferler, hesap bağlantılı hareketler ve düzeltme geçmişi. Bulut için 0012 sonrasında 0013 SQL kurulumu gerekli.**
+Windows masaüstü v0.54.0 · SQLite şema 19 · **Paket 4 geliştirmesi tamamlandı: finans hesapları, transferler, kredi kartları, taksit, hesaplanan ekstre ve ödeme takibi. Bulut için sırasıyla 0013 ve 0014 SQL gerekli.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -14,7 +14,7 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | Notlar, projeler | Gerçek kayıtlar, arama, önizleme; projelerde portföy, görev ilerlemesi, kilometre taşları, özel alan/etiket/ilişkiler, arşiv/çöp kutusu | Merkezi yazma API’si ve değişiklik günlüğü hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Takvim, hedefler | Tekrarlar, saat dilimi, tek tarih istisnaları, zaman blokları; görev/proje kaynaklı hedef yüzdesi | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Alışkanlıklar, rutinler | Günlük sayaç/adım işaretleme, geçmiş ve seri; tekrar programı, hedef bağlantısı, elle veya uygulama açıkken isteğe bağlı görev üretimi | Plan ve gün/adım bazlı eşitleme, çakışma çözümü ve yedek desteği; 0012 kurulumu gerekli |
-| Finans, bütçeler | TRY nakit/banka hesapları, hesaplı gelir/gider, transfer, bakiye, gerekçeli düzeltme/iptal, geçmiş, bütçe ve aylık analiz | Hesap/transfer ve finans ayrıntıları için 0013 gerekli; merkezi doğrulama, eşitleme, çakışma ve yedek desteği var. Kart/taksit/ekstre ikinci bölümde |
+| Finans, bütçeler | TRY nakit/banka/kredi kartı hesapları, gelir/gider, transfer, taksit planı, hesaplanan ekstre, kısmi/tam ödeme, düzeltme geçmişi, bütçe ve aylık analiz | Hesap/transfer için 0013, kart/taksit için 0014 gerekli; merkezi doğrulama, eşitleme, çakışma ve yedek desteği var |
 | Bildirimler | Uygulama içi hatırlatmalar, erteleme ve filtreler | Sistem bildirimi / arka plan servisi yok |
 | Genel Bakış, analiz, arama | Yerel kayıtlardan hesaplanır | Bağımsız merkezi veri kaynağı değil |
 | Veri ve eşitleme | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | İsteğe bağlı alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
@@ -22,9 +22,9 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
 
-## Paket 4: finans — 1/2
+## Paket 4: finans — geliştirme tamamlandı
 
-[0013 SQL kurulumu, kullanım ve kalan bölüm](docs/package-4.md). Eski finans kayıtları kimlikleriyle korunur; hesap bağlantıları eklenebilir. Transferler gelir/gideri artırmaz. Kredi kartı, taksit, ekstre ve ödeme takibi ikinci bölümde yapılacak. [Kabul edilen tüm paketler](docs/delivery-plan.md).
+[0013–0014 SQL kurulumu, kullanım ve sınırlar](docs/package-4.md). Eski finans kayıtları kimlikleriyle korunur. Kart ödemeleri transferdir; tekrar gider yazılmaz. Taksitler aylık raporlara kendi tarihlerinde girer, toplam alışveriş kart limitini baştan kullanır. Ekstre kullanıcı kayıtlarından hesaplanır; banka entegrasyonu, faiz/asgari ödeme hesabı yoktur. [Kabul edilen tüm paketler](docs/delivery-plan.md).
 
 ## Paket 3: planlama — tamamlandı
 

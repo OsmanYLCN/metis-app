@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -38,6 +38,7 @@
     "test:postgres-writer": "dotnet build PersonalOS.slnx --configuration Release --no-restore -m:1 && node scripts/test-postgres-writer.mjs",
     "test:cadence": "node scripts/test-cadence.mjs",
     "test:cadence-ui": "playwright test --config playwright.cadence.config.ts",
+    "test:cards": "node scripts/test-cards.mjs",
     "test:money": "node scripts/test-money.mjs",
     "test:money-ui": "playwright test --config playwright.money.config.ts"
   },
