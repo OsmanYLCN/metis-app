@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.51.0 · SQLite şema 16 · **Paket 3 / 1: takvim tekrarları ve kaynaklardan hesaplanan hedef ilerlemesi hazır. Bulut için 0011 SQL kurulumu gerekli.**
+Windows masaüstü v0.52.0 · SQLite şema 17 · **Paket 3 geliştirmesi tamamlandı: takvim, hedefler, alışkanlıklar, rutinler ve tekrarlayan görevler. Yeni bölümün bulut desteği için 0011 sonrasında 0012 SQL kurulumu gerekli.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -13,6 +13,7 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | Görevler | Oluşturma/düzenleme/tamamlama, proje/tarih/öncelik, pano, alt görev, bağımlılık, etiket, özel alan, arşiv/çöp kutusu ve yerel değişiklik geçmişi | Create/rename/complete/delete gönderimi ve kalıcı işlem kuyruğu var. Sunucuda değişiklik okuma ve masaüstünde ayrı bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var. Proje/tarih/öncelik merkezi modelde; masaüstü plan gönderimi ortak revision zincirine bağlı; otomatik gönderim isteğe bağlı. |
 | Notlar, projeler | Gerçek kayıtlar, arama, önizleme; projelerde portföy, görev ilerlemesi, kilometre taşları, özel alan/etiket/ilişkiler, arşiv/çöp kutusu | Merkezi yazma API’si ve değişiklik günlüğü hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Takvim, hedefler | Tekrarlar, saat dilimi, tek tarih istisnaları, zaman blokları; görev/proje kaynaklı hedef yüzdesi | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
+| Alışkanlıklar, rutinler | Günlük sayaç/adım işaretleme, geçmiş ve seri; tekrar programı, hedef bağlantısı, elle veya uygulama açıkken isteğe bağlı görev üretimi | Plan ve gün/adım bazlı eşitleme, çakışma çözümü ve yedek desteği; 0012 kurulumu gerekli |
 | Finans, bütçeler | TRY kayıtları, düzenleme, bütçe ve aylık analiz | Merkezi doğrulamalı yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Bildirimler | Uygulama içi hatırlatmalar, erteleme ve filtreler | Sistem bildirimi / arka plan servisi yok |
 | Genel Bakış, analiz, arama | Yerel kayıtlardan hesaplanır | Bağımsız merkezi veri kaynağı değil |
@@ -21,9 +22,9 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
 
-## Paket 3: planlama — 1/2
+## Paket 3: planlama — tamamlandı
 
-[0011 SQL kurulumu, kullanım ve kalan bölüm](docs/package-3.md). Takvimde tekrar/saat dilimi/tek tarih istisnaları ve göreve bağlı zaman blokları; hedeflerde görev veya projeden hesaplanan ilerleme, yedek ve eşitleme desteği eklendi. Alışkanlıklar, rutinler ve tekrarlayan görevler ikinci bölümde yapılacak.
+[0011–0012 SQL kurulumu, kullanım ve sınırlar](docs/package-3.md). Takvim ve hedef planlamasına alışkanlık/rutin takibi, tekrarlayan görev üretimi, hedef katkıları, Genel Bakış/takvim özetleri ve yedek/eşitleme desteği eklendi. Canlı 0012 kurulumu ve ertelenmiş iki fiziksel cihaz kabulü bu çalışma tarafından yapılmadı.
 
 ## Paket 2: görev ve proje yönetimi
 

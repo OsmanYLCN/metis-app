@@ -50,11 +50,18 @@ fn state(db:&Connection,o:&TaskOwner)->Result<Status,TaskError>{
 }
 pub fn status(path:&Path,o:&TaskOwner)->Result<Status,TaskError>{o.validate()?;state(&open(path)?,o)}
 fn fields(kind:&str)->Result<&'static [&'static str],TaskError>{Ok(match kind{
+ "practice"=>&["title","details","mode","startDate","timeZone","recurrence","steps","target","unit","goalId","projectId","paused"],
+ "checkin"=>&["title","ruleId","day","stepId","value","target"],
  "task"=>&["title","completed","projectId","dueDate","priority","work"],"project"=>&["title","body","state","pinned","work"],"note"=>&["title","body","state","pinned"],
  "goal"=>&["title","description","state","targetDate","progress","plan"],"event"=>&["title","details","eventDate","startTime","endTime","plan"],
  "finance"=>&["title","direction","category","amountCents","entryDate","currency"],"budget"=>&["month","category","limitCents","currency"],_=>return Err(bad())})}
 pub(super) fn canonical(kind:&str,p:&Value)->Result<Value,TaskError>{
- if !p.is_object(){return Err(bad())}let mut result=serde_json::Map::new();
+ if !p.is_object(){return Err(bad())}
+ if matches!(kind,"practice"|"checkin"){
+ let fields=if kind=="practice"{vec!["title","details","mode","startDate","timeZone","recurrence","steps","target","unit","goalId","projectId","paused"]}else{vec!["title","ruleId","day","stepId","value","target"]};
+ let mut out=serde_json::Map::new();for k in fields{out.insert(k.into(),p.get(k).cloned().ok_or_else(bad)?);}let v=Value::Object(out);super::cadence::validate(kind,&v)?;return Ok(v)
+ }
+ let mut result=serde_json::Map::new();
  for &key in fields(kind)? {
   if key=="plan"{let v=p.get(key).cloned().unwrap_or_else(||super::planning::empty(kind));super::planning::valid(kind,&v)?;result.insert(key.into(),v);continue;}
   if key=="work"{let v=p.get(key).cloned().unwrap_or_else(super::work::empty);super::work::parse(kind,&v)?;result.insert(key.into(),v);continue;}
@@ -92,6 +99,7 @@ pub fn stage(path:&Path,o:&TaskOwner,expected:&str,page:Page)->Result<Status,Tas
  let result=state(&db,o)?;tx.commit()?;Ok(result)
 }
 pub(super) fn local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value)->Result<Option<Value>,TaskError>{
+ if matches!(kind,"practice"|"checkin"){return super::cadence::local(db,o,kind,key)}
  let sql=match kind{
  "task"=>"SELECT t.title,t.completed,COALESCE(a.project_id,''),COALESCE(a.due_date,''),COALESCE(a.priority,0) FROM tasks t LEFT JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2 AND t.id=?3",
  "note"=>"SELECT title,body,state,pinned FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND kind='note'",
@@ -389,6 +397,7 @@ pub(super) fn valid_day(s:&str)->bool{
 }
 fn valid_clock(s:&str)->bool{let b=s.as_bytes();b.len()==5&&b[2]==b':'&&[0,1,3,4].iter().all(|&i|b[i].is_ascii_digit())&&s[..2].parse::<u8>().is_ok_and(|h|h<24)&&s[3..].parse::<u8>().is_ok_and(|m|m<60)}
 pub(super) fn import_valid(kind:&str,p:&Value)->bool{
+ if matches!(kind,"practice"|"checkin"){return super::cadence::validate(kind,p).is_ok()}
  if matches!(kind,"goal"|"event") {let plan=p.get("plan").cloned().unwrap_or_else(||super::planning::empty(kind));if super::planning::valid(kind,&plan).is_err(){return false}if kind=="event"&&super::planning::valid_event(&plan,p["eventDate"].as_str().unwrap_or(""),p["startTime"].as_str(),p["endTime"].as_str()).is_err(){return false}}
  for &field in fields(kind).unwrap_or(&[]){if let Some(s)=p[field].as_str(){let multi=matches!(field,"body"|"description"|"details");let max=match field{"body"=>20000,"description"=>10000,"details"=>5000,"category"=>60,_=>200};if s.chars().count()>max||s.chars().any(|c|c.is_control()&&!(multi&&matches!(c,'\n'|'\r'|'\t'))){return false}if matches!(field,"title"|"category")&&(s.is_empty()||s.trim()!=s){return false}if matches!(field,"dueDate"|"targetDate"|"eventDate"|"entryDate")&&!valid_day(s){return false}}}
  match kind{
@@ -440,6 +449,7 @@ pub(super) fn apply_record(path:&Path,db:&Connection,cache:&Connection,o:&TaskOw
 
 pub(super) fn write_local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value,deleted:bool,exists:bool)->Result<(),TaskError>{
  let normalized=canonical(kind,cloud)?;if !import_valid(kind,&normalized){return Err(bad())}
+ if matches!(kind,"practice"|"checkin"){return super::cadence::write(db,o,kind,key,&normalized,deleted)}
  if kind=="task"&&!deleted{if let Some(project)=cloud["projectId"].as_str(){if db.query("SELECT id FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND kind='project'",&[&o.project_ref,&o.user_id,project])?.is_empty(){return Err(TaskError::Conflict)}}}
  if kind=="project"&&deleted&&!db.query("SELECT task_id FROM task_attributes WHERE project_ref=?1 AND user_id=?2 AND project_id=?3",&[&o.project_ref,&o.user_id,key])?.is_empty(){return Err(TaskError::Conflict)}
  let(table,cols)=match kind{

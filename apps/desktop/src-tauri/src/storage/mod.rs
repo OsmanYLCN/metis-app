@@ -15,6 +15,7 @@ pub mod sync;
 pub mod merge;
 pub mod work;
 pub mod planning;
+pub mod cadence;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -25,8 +26,9 @@ use sha2::{Digest, Sha256};
 use sqlite::{Connection, Transaction};
 use std::{fs, path::Path};
 
-const VERSION: u32 = 16;
+const VERSION: u32 = 17;
 const APPLICATION_ID: &str = "1347375921"; // POS1; identifies this database, not a user.
+const CADENCE_MIGRATION: &str = include_str!("../../migrations/0017_cadence.sql");
 const PLANNING_MIGRATION: &str = include_str!("../../migrations/0016_planning.sql");
 const WORK_MIGRATION: &str = include_str!("../../migrations/0015_work_management.sql");
 const MIGRATION: &str = include_str!("../../migrations/0001_local_foundation.sql");
@@ -206,6 +208,10 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     if old_version<16 {connection.execute(PLANNING_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(16,'planning','{planning_checksum}'); PRAGMA user_version=16;")).map_err(|_|StorageError::MigrationFailed)?;}
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=16 AND name='planning'")?!=planning_checksum{return Err(StorageError::InvalidSchema)}
     connection.query("SELECT project_ref,user_id,kind,id,payload FROM planning_details LIMIT 0",&[])?;
+    let cadence_checksum=format!("{:x}",Sha256::digest(CADENCE_MIGRATION.replace("\r\n","\n").as_bytes()));
+    if old_version<17 {connection.execute(CADENCE_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(17,'cadence','{cadence_checksum}'); PRAGMA user_version=17;")).map_err(|_|StorageError::MigrationFailed)?;}
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=17 AND name='cadence'")?!=cadence_checksum{return Err(StorageError::InvalidSchema)}
+    connection.query("SELECT project_ref,user_id,kind,id,payload,revision FROM cadence_records LIMIT 0",&[])?;
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

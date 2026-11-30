@@ -14,6 +14,8 @@ pub(super) fn combine(kind:&str,base:&Option<Value>,local:&Option<Value>,remote:
  let groups:Vec<Vec<&str>>=match kind{
   "note"=>vec![vec!["title"],vec!["body"],vec!["pinned"],vec!["state"]],
   "project"=>vec![vec!["title"],vec!["body"],vec!["state"],vec!["pinned"],vec!["work"]],
+  "practice"=>vec![vec!["title"],vec!["details"],vec!["mode","startDate","timeZone","recurrence","steps","target","unit"],vec!["goalId"],vec!["projectId"],vec!["paused"]],
+  "checkin"=>vec![vec!["title","ruleId","day","stepId","value","target"]],
   "goal"=>vec![vec!["title"],vec!["description"],vec!["state","progress","plan"],vec!["targetDate"]],
   "event"=>vec![vec!["title"],vec!["details"],vec!["eventDate","startTime","endTime","plan"]],
   "task"=>vec![vec!["title"],vec!["completed"],vec!["projectId","dueDate","priority"],vec!["work"]],

@@ -7,9 +7,10 @@ namespace PersonalOS.Api.Modules.Workspace;
 // Explicit domain contracts; JSON is a storage envelope, not arbitrary user data.
 public static class DomainPayload
 {
-    public static bool IsKind(string kind) => kind is "goal" or "event" or "finance" or "budget";
+    public static bool IsKind(string kind) => kind is "goal" or "event" or "finance" or "budget" or "practice" or "checkin";
     public static bool Valid(string kind,JsonElement p)
     {
+        if(kind is "practice" or "checkin")return CadencePayload.Valid(kind,p);
         string[] fields=kind switch {
             "goal" => ["title","description","state","targetDate","progress"],
             "event" => ["title","details","eventDate","startTime","endTime"],

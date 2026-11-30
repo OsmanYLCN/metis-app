@@ -102,6 +102,12 @@
     "allow-events-commit",
     "allow-events-occurrences",
     "allow-goal-plan-get",
-    "allow-goal-plan-save"
+    "allow-goal-plan-save",
+    "allow-cadence-list",
+    "allow-cadence-save",
+    "allow-cadence-check",
+    "allow-cadence-generate",
+    "allow-cadence-auto",
+    "allow-cadence-get"
   ]
 }

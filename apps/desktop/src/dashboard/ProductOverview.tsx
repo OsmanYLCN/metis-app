@@ -1,3 +1,4 @@
+import {CadenceDay} from '../cadence/CadenceDay';
 import { workspaceSummary, summaryDates, type WorkspaceSummary } from '../workspace/summary';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ArrowRight, CalendarClock, CheckCheck, FolderKanban, RefreshCw, Target } from 'lucide-react';
@@ -41,7 +42,7 @@ function Board({ owner, navigate }: { owner: TaskOwner; navigate: (name: string)
   const todayTasks=tasks;
   const todayEvents=events;
   const activeGoals = goals?.upcoming ?? [];
-  return <section className="product-overview" aria-busy={loading}>
+  return <section className="product-overview" aria-busy={loading}><CadenceDay owner={owner} day={summaryDates().today}/ >
     <div className="section-heading"><h2>Çalışma alanım</h2><button className="text-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={14}/> Yenile</button></div>
     {error && <p className="workspace-error" role="alert">{error}</p>}
     {loading && !tasks.length && !error ? <p className="section-description">Planların okunuyor…</p> : !error && <>

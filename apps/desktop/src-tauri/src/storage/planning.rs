@@ -65,7 +65,7 @@ pub(super) fn progress(db:&Connection,o:&TaskOwner,key:&str,manual:u8)->Result<P
 // Expand calendar dates, not fixed 24-hour durations. Missing month-days are skipped.
 fn days(a:Date,b:Date)->Result<i64,TaskError>{Ok(a.until(b).map_err(|_|bad())?.get_days()as i64)}
 fn weekday(d:Date)->u8{d.weekday().to_monday_one_offset()as u8}
-fn dates(start:Date,r:&Recurrence,from:Date,to:Date)->Result<Vec<Date>,TaskError>{
+pub(super) fn dates(start:Date,r:&Recurrence,from:Date,to:Date)->Result<Vec<Date>,TaskError>{
  let mut result=Vec::new();let mut ordinal=0u32;let limit=r.count.map(u32::from).unwrap_or(u32::MAX);let until=r.until.as_ref().map(|d|day(d)).transpose()?.unwrap_or(to).min(to);if until<start||to<from{return Ok(result)}
  let mut accept=|d:Date|{if d<start||d>until{return false}ordinal+=1;if ordinal<=limit&&d>=from{result.push(d)}ordinal>=limit};
  match r.frequency.as_str(){
@@ -78,7 +78,7 @@ fn dates(start:Date,r:&Recurrence,from:Date,to:Date)->Result<Vec<Date>,TaskError
  Ok(result)
 }
 fn accept_with(out:&mut Vec<Date>,ordinal:&mut u32,limit:u32,start:Date,from:Date,until:Date,d:Date)->bool{if d<start||d>until{return false}*ordinal+=1;if *ordinal<=limit&&d>=from{out.push(d)}*ordinal>=limit}
-fn is_occurrence(start:Date,r:&Recurrence,d:Date)->Result<bool,TaskError>{Ok(!dates(start,r,d,d)?.is_empty())}
+pub(super) fn is_occurrence(start:Date,r:&Recurrence,d:Date)->Result<bool,TaskError>{Ok(!dates(start,r,d,d)?.is_empty())}
 #[derive(Serialize)]
 #[serde(rename_all="camelCase")]
 pub struct Occurrence{pub id:String,pub title:String,pub details:String,pub event_date:String,pub start_time:Option<String>,pub end_time:Option<String>,pub end_date:String,pub revision:i64,pub created_at:String,pub updated_at:String,pub occurrence_date:String,pub series_date:String,pub plan:Value,pub adjusted:bool,pub starts_at:Option<String>,pub ends_at:Option<String>}
@@ -154,7 +154,7 @@ mod tests{
   let snapshot=crate::storage::backup::collect(&db,&o).unwrap();
   let tx=Transaction::begin(&db).unwrap();crate::storage::backup::install(&db,&o,&snapshot).unwrap();tx.commit().unwrap();
   assert_eq!(goals::get_record(&path,&o,&key).unwrap().source.percent,50);
-  let mut old=snapshot;old.tables.pop();old.schema=15;crate::storage::backup::normalize(&mut old);crate::storage::backup::validate(&old,&o).unwrap();
+  let mut old=snapshot;old.tables.truncate(13);old.schema=15;crate::storage::backup::normalize(&mut old);crate::storage::backup::validate(&old,&o).unwrap();
   let digest=inbox::digest(&payload).unwrap();
   let op=crate::storage::outbound::prepare(&path,&o,"goal",&key,&digest,"","").unwrap();assert_eq!(op.payload["plan"],empty("goal"));
   crate::storage::outbound::acknowledge(&path,&o,"goal",&key,&op.operation_id,1).unwrap();

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readLocalStorage, storageMessage } from './localStorage';
 
-const info = { engine: 'sqlite', schemaVersion: 16, migrationCount: 16,
+const info = { engine: 'sqlite', schemaVersion: 17, migrationCount: 17,
   storageId: '0123456789abcdef0123456789abcdef', createdAt: '2026-11-04T08:00:00.000Z' };
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });

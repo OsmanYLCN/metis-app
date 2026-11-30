@@ -1,0 +1,7 @@
+import {useEffect,useState} from 'react';import type {TaskOwner} from '../tasks/client';import {list,type Page} from './client';import {openRecord} from '../work/client';
+export function CadenceDay({owner,day}:{owner:TaskOwner;day:string}){
+ const [data,setData]=useState<Page|null>(null),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-cadence-changed',wake);window.addEventListener('metis-workspace-updated',wake);return()=>{window.removeEventListener('metis-workspace-updated',wake);window.removeEventListener('metis-cadence-changed',wake)}},[]);
+ useEffect(()=>{let live=true;setError('');setData(null);list(owner,day,'','all',0,null,true).then(v=>{if(live)setData(v)}).catch(()=>{if(live)setError('Günün alışkanlıkları yüklenemedi.')});return()=>{live=false}},[owner.projectRef,owner.userId,day,refresh]);
+ return <section className="panel cadence-card"><h3>Günün alışkanlıkları ve rutinleri</h3>{error&&<p role="alert">{error}</p>}{data?.items.slice(0,5).map(v=><div className="work-actions" key={v.id}><button className="text-button" onClick={()=>openRecord({kind:'practice',id:v.id})}>{v.payload.title}</button><span>{v.payload.mode==='task'?(v.task?.completed?'Tamamlandı':v.task?'Görev hazır':'Görev bekliyor'):v.history.at(-1)?.done?'✓ Tamamlandı':'Sırada'}</span></div>)}{data&&!data.total&&<p>Bu gün için programlanmış alışkanlık veya rutin yok.</p>}{data&&data.total>5&&<small>İlk 5 plan gösteriliyor · Toplam {data.total}</small>}</section>
+}

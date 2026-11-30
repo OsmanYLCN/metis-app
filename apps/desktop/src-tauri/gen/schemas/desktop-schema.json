@@ -213,6 +213,42 @@
           "markdownDescription": "Enables the budgets_set command without any pre-configured scope."
         },
         {
+          "description": "Enables the cadence_auto command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cadence-auto",
+          "markdownDescription": "Enables the cadence_auto command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cadence_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cadence-check",
+          "markdownDescription": "Enables the cadence_check command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cadence_generate command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cadence-generate",
+          "markdownDescription": "Enables the cadence_generate command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cadence_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cadence-get",
+          "markdownDescription": "Enables the cadence_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cadence_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cadence-list",
+          "markdownDescription": "Enables the cadence_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cadence_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cadence-save",
+          "markdownDescription": "Enables the cadence_save command without any pre-configured scope."
+        },
+        {
           "description": "Enables the delivery_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-delivery-status",
@@ -787,6 +823,42 @@
           "type": "string",
           "const": "deny-budgets-set",
           "markdownDescription": "Denies the budgets_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cadence_auto command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cadence-auto",
+          "markdownDescription": "Denies the cadence_auto command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cadence_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cadence-check",
+          "markdownDescription": "Denies the cadence_check command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cadence_generate command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cadence-generate",
+          "markdownDescription": "Denies the cadence_generate command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cadence_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cadence-get",
+          "markdownDescription": "Denies the cadence_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cadence_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cadence-list",
+          "markdownDescription": "Denies the cadence_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cadence_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cadence-save",
+          "markdownDescription": "Denies the cadence_save command without any pre-configured scope."
         },
         {
           "description": "Denies the delivery_status command without any pre-configured scope.",
