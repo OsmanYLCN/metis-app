@@ -12,7 +12,7 @@ export function BudgetPanel({ owner, month, onMonthChange }: { owner: TaskOwner;
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
 
-  useEffect(() => { const changed = () => setRefresh(n => n + 1); window.addEventListener('metis:finance-changed', changed); return () => window.removeEventListener('metis:finance-changed', changed); }, []);
+  useEffect(() => { const changed = () => setRefresh(n => n + 1); window.addEventListener('metis:finance-changed', changed); window.addEventListener('metis-workspace-updated', changed); return () => {window.removeEventListener('metis:finance-changed', changed); window.removeEventListener('metis-workspace-updated', changed);}; }, []);
   useEffect(() => {
     let active = true;
     setBusy(true);

@@ -6,14 +6,14 @@ pub struct Candidate{pub entity:String,pub id:String,pub title:String,pub digest
 #[derive(Serialize,Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
 pub struct Operation{pub entity:String,pub id:String,pub operation_id:String,pub action:String,pub expected_revision:i64,pub payload:Value}
-fn kind(s:&str)->bool{matches!(s,"note"|"project"|"goal"|"event"|"finance"|"budget"|"taskPlan"|"practice"|"checkin")}
+fn kind(s:&str)->bool{matches!(s,"note"|"project"|"goal"|"event"|"finance"|"budget"|"taskPlan"|"practice"|"checkin"|"account"|"transfer")}
 pub(super) fn unpack(r:&[String])->Result<Operation,TaskError>{let revision=r[3].parse().map_err(|_|TaskError::InvalidInput)?;Ok(Operation{entity:r[0].clone(),id:r[1].clone(),operation_id:r[2].clone(),action:r[5].clone(),expected_revision:revision,payload:serde_json::from_str(&r[4]).map_err(|_|TaskError::InvalidInput)?})}
 pub fn list(path:&Path,o:&TaskOwner,offset:u32)->Result<Vec<Candidate>,TaskError>{list_page(path,o,offset,true)}
 pub(super) fn list_page(path:&Path,o:&TaskOwner,offset:u32,include_pending:bool)->Result<Vec<Candidate>,TaskError>{
  o.validate()?;if offset>100000{return Err(TaskError::InvalidInput)}let cache=inbox::open(path)?;let ct=Transaction::begin(&cache)?;let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;
  let mut items=Vec::new();
  // SQL pagination across all local modules, no fixed-size source previews.
- let rows=db.query("SELECT kind,id,month,category FROM (SELECT kind,id,'' AS month,'' AS category FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'taskPlan',id,'','' FROM tasks WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT kind,id,'','' FROM cadence_records WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'goal',id,'','' FROM goals WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'event',id,'','' FROM calendar_events WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'finance',id,'','' FROM finance_entries WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'budget','',month,category FROM finance_budgets WHERE project_ref=?1 AND user_id=?2) ORDER BY kind,id,month,category LIMIT 50 OFFSET ?3",&[&o.project_ref,&o.user_id,&offset.to_string()])?;
+ let rows=db.query("SELECT kind,id,month,category FROM (SELECT kind,id,'' AS month,'' AS category FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'taskPlan',id,'','' FROM tasks WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT kind,id,'','' FROM money_records WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT kind,id,'','' FROM cadence_records WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'goal',id,'','' FROM goals WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'event',id,'','' FROM calendar_events WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'finance',id,'','' FROM finance_entries WHERE project_ref=?1 AND user_id=?2 UNION ALL SELECT 'budget','',month,category FROM finance_budgets WHERE project_ref=?1 AND user_id=?2) ORDER BY kind,id,month,category LIMIT 50 OFFSET ?3",&[&o.project_ref,&o.user_id,&offset.to_string()])?;
  let bindings=db.query("SELECT id,snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity='budget'",&[&o.project_ref,&o.user_id])?;
  for r in rows{let mut id=r[1].clone();if r[0]=="budget"{
    id=inbox::digest(&json!(["budget-v1",o.project_ref,o.user_id,r[2],r[3]]))?[..32].into();
@@ -48,6 +48,10 @@ pub fn prepare(path:&Path,o:&TaskOwner,entity:&str,id:&str,expected_digest:&str,
  if expected==0{if entity=="event"{payload["plan"]["taskId"]=Value::Null}else{payload["plan"]=super::planning::empty("goal")}}
  else{let prior:Value=serde_json::from_str(&binding[0][1]).map_err(|_|TaskError::InvalidInput)?;let prior=inbox::canonical(entity,&prior)?;let old=super::planning::references(entity,&prior["plan"])?;
  for(k,i)in super::planning::references(entity,&payload["plan"])?{if old.contains(&(k,i.clone())){continue}let mut work=super::work::empty();work["links"]=json!([{"kind":k,"id":i}]);super::work::cloud_refs(&db,o,"project",&work)?;}}
+ }
+ for account in super::money::refs(entity,&payload){
+ let r=db.query("SELECT snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity='account' AND id=?3",&[&o.project_ref,&o.user_id,&account])?;
+ let p:Value=serde_json::from_str(&r.first().ok_or(TaskError::Conflict)?[0]).map_err(|_|TaskError::InvalidInput)?;if !p["deletedAt"].is_null(){return Err(TaskError::Conflict)}
  }
  if entity=="practice"{
   let refs=[("goal","goalId"),("project","projectId")];

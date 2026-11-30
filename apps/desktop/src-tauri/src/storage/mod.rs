@@ -16,6 +16,7 @@ pub mod merge;
 pub mod work;
 pub mod planning;
 pub mod cadence;
+pub mod money;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -26,8 +27,9 @@ use sha2::{Digest, Sha256};
 use sqlite::{Connection, Transaction};
 use std::{fs, path::Path};
 
-const VERSION: u32 = 17;
+const VERSION: u32 = 18;
 const APPLICATION_ID: &str = "1347375921"; // POS1; identifies this database, not a user.
+const MONEY_MIGRATION: &str = include_str!("../../migrations/0018_money.sql");
 const CADENCE_MIGRATION: &str = include_str!("../../migrations/0017_cadence.sql");
 const PLANNING_MIGRATION: &str = include_str!("../../migrations/0016_planning.sql");
 const WORK_MIGRATION: &str = include_str!("../../migrations/0015_work_management.sql");
@@ -212,6 +214,9 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     if old_version<17 {connection.execute(CADENCE_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(17,'cadence','{cadence_checksum}'); PRAGMA user_version=17;")).map_err(|_|StorageError::MigrationFailed)?;}
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=17 AND name='cadence'")?!=cadence_checksum{return Err(StorageError::InvalidSchema)}
     connection.query("SELECT project_ref,user_id,kind,id,payload,revision FROM cadence_records LIMIT 0",&[])?;
+    let money_checksum=format!("{:x}",Sha256::digest(MONEY_MIGRATION.replace("\r\n","\n").as_bytes()));
+    if old_version<18 {connection.execute(MONEY_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(18,'money','{money_checksum}'); PRAGMA user_version=18;")).map_err(|_|StorageError::MigrationFailed)?;}
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=18 AND name='money'")?!=money_checksum{return Err(StorageError::InvalidSchema)}
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

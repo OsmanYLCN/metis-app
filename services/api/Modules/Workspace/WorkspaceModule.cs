@@ -124,6 +124,10 @@ public sealed class WorkspaceWriter : IAsyncDisposable
                 guard.Parameters.AddWithValue(NpgsqlDbType.Text,project);
                 if(await guard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
             }
+            if(kind is "account" or "transfer" || op.Payload.TryGetProperty("book",out _)) {
+                await using var moneyGuard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=13 AND name='money')",connection,tx);
+                if(await moneyGuard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
+            }
             if(kind is "practice" or "checkin") {
                 await using var cadenceGuard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=12 AND name='cadence')",connection,tx);
                 if(await cadenceGuard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();

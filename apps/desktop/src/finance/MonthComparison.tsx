@@ -13,7 +13,7 @@ export function MonthComparison({ owner, month }: { owner: TaskOwner; month: str
   const [data, setData] = useState<Summary[] | null>(null);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  useEffect(() => { const reload = () => setRefresh(n => n + 1); window.addEventListener('metis:finance-changed', reload); return () => window.removeEventListener('metis:finance-changed', reload); }, []);
+  useEffect(() => { const reload = () => setRefresh(n => n + 1); window.addEventListener('metis:finance-changed', reload); window.addEventListener('metis-workspace-updated', reload); return () => {window.removeEventListener('metis:finance-changed', reload); window.removeEventListener('metis-workspace-updated', reload);}; }, []);
   useEffect(() => {
     let active = true; setData(null); setError('');
     Promise.all([adjacentMonth(month, -1), month].map(key => financeTotals(owner, key).then(rows => rows.reduce((sum, row) => ({ ...sum, [row.kind]: sum[row.kind] + row.amountCents, count: sum.count + row.count }), { income: 0, expense: 0, count: 0 }))))

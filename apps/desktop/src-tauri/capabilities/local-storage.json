@@ -108,6 +108,9 @@
     "allow-cadence-check",
     "allow-cadence-generate",
     "allow-cadence-auto",
-    "allow-cadence-get"
+    "allow-cadence-get",
+    "allow-money-get",
+    "allow-money-save",
+    "allow-money-page"
   ]
 }

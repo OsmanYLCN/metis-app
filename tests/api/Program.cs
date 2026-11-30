@@ -18,6 +18,7 @@ using Microsoft.IdentityModel.Tokens;
 using PersonalOS.Api.Modules.Identity;
 using PersonalOS.Api.Modules.Tasks;
 
+if (args.Contains("--check-money-contract")) { MoneyContractChecks.Run(); return; }
 if (args.Contains("--check-cadence-contract")) { CadenceContractChecks.Run(); return; }
 
 if (args.Contains("--check-planning-contract")) { PlanningContractChecks.Run(); return; }

@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.52.0",
+  "version": "0.53.0",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -37,7 +37,9 @@
     "test:change-feed": "dotnet build PersonalOS.slnx --configuration Release --no-restore -m:1 && node scripts/test-change-feed.mjs",
     "test:postgres-writer": "dotnet build PersonalOS.slnx --configuration Release --no-restore -m:1 && node scripts/test-postgres-writer.mjs",
     "test:cadence": "node scripts/test-cadence.mjs",
-    "test:cadence-ui": "playwright test --config playwright.cadence.config.ts"
+    "test:cadence-ui": "playwright test --config playwright.cadence.config.ts",
+    "test:money": "node scripts/test-money.mjs",
+    "test:money-ui": "playwright test --config playwright.money.config.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.15",

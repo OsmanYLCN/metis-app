@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-money-get"
+description = "Enables the money_get command without any pre-configured scope."
+commands.allow = ["money_get"]
+
+[[permission]]
+identifier = "deny-money-get"
+description = "Denies the money_get command without any pre-configured scope."
+commands.deny = ["money_get"]

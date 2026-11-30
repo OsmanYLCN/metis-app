@@ -27,6 +27,9 @@ const TABLES:&[Table]=&[
  Table{name:"planning_details",columns:&["kind","id","payload"],nullable:&[]},
  Table{name:"cadence_records",columns:&["kind","id","source_id","day","payload","revision","created_at","updated_at"],nullable:&[]},
  Table{name:"cadence_generated",columns:&["rule_id","day","task_id"],nullable:&[]},
+ Table{name:"money_records",columns:&["kind","id","payload"],nullable:&[]},
+ Table{name:"money_details",columns:&["id","payload"],nullable:&[]},
+ Table{name:"money_history",columns:&["id","kind","record_id","before_payload","after_payload","created_at"],nullable:&[]},
 ];
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,6 +74,7 @@ pub(super) fn normalize(s:&mut Snapshot){
  if s.format==1 && s.schema==14 && s.tables.len()==11 {s.tables.extend([Vec::new(),Vec::new()]);s.schema=15;}
  if s.format==1 && s.schema==15 && s.tables.len()==13 {s.tables.push(Vec::new());s.schema=16;}
  if s.format==1&&s.schema==16&&s.tables.len()==14{s.tables.extend([Vec::new(),Vec::new()]);s.schema=17;}
+ if s.format==1&&s.schema==17&&s.tables.len()==16{s.tables.extend([Vec::new(),Vec::new(),Vec::new()]);s.schema=18;}
 }
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}
@@ -183,6 +187,8 @@ pub(super) fn install(db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<(),Ta
  }
  for row in db.query("SELECT kind,id,payload FROM cadence_records WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&row[2]).map_err(|_|err())?;super::cadence::validate(&row[0],&p)?;super::cadence::identity(owner,&row[0],&row[1],&p)?;
  db.query("UPDATE cadence_records SET source_id=?5,day=?6 WHERE project_ref=?1 AND user_id=?2 AND kind=?3 AND id=?4",&[&owner.project_ref,&owner.user_id,&row[0],&row[1],p["ruleId"].as_str().unwrap_or(""),p["day"].as_str().unwrap_or("")])?;}
+ for r in db.query("SELECT kind,payload FROM money_records WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[1]).map_err(|_|err())?;if !super::money::valid(&r[0],&p){return Err(err())}}
+ for r in db.query("SELECT payload FROM money_details WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[0]).map_err(|_|err())?;if !super::money::valid_book(&p){return Err(err())}}
  if !db.query("PRAGMA foreign_key_check",&[])?.is_empty(){return Err(err())}
  if !db.query("SELECT a.task_id FROM task_attributes a JOIN tasks t ON t.id=a.task_id WHERE a.project_ref<>t.project_ref OR a.user_id<>t.user_id LIMIT 1",&[])?.is_empty(){return Err(err())}
  Ok(())

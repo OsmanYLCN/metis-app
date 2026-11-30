@@ -459,6 +459,24 @@
           "markdownDescription": "Enables the merge_run command without any pre-configured scope."
         },
         {
+          "description": "Enables the money_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-money-get",
+          "markdownDescription": "Enables the money_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the money_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-money-page",
+          "markdownDescription": "Enables the money_page command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the money_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-money-save",
+          "markdownDescription": "Enables the money_save command without any pre-configured scope."
+        },
+        {
           "description": "Enables the notifications_list command without any pre-configured scope.",
           "type": "string",
           "const": "allow-notifications-list",
@@ -1069,6 +1087,24 @@
           "type": "string",
           "const": "deny-merge-run",
           "markdownDescription": "Denies the merge_run command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the money_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-money-get",
+          "markdownDescription": "Denies the money_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the money_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-money-page",
+          "markdownDescription": "Denies the money_page command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the money_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-money-save",
+          "markdownDescription": "Denies the money_save command without any pre-configured scope."
         },
         {
           "description": "Denies the notifications_list command without any pre-configured scope.",
