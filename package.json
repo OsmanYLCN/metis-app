@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.55.0",
+  "version": "0.56.0",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -42,7 +42,9 @@
     "test:notes-ui": "playwright test --config playwright.notes.config.ts",
     "test:cards": "node scripts/test-cards.mjs",
     "test:money": "node scripts/test-money.mjs",
-    "test:money-ui": "playwright test --config playwright.money.config.ts"
+    "test:money-ui": "playwright test --config playwright.money.config.ts",
+    "test:files": "node scripts/test-files.mjs",
+    "test:files-ui": "playwright test --config playwright.files.config.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.15",

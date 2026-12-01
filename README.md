@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.55.0 · SQLite şema 20 · **Paket 5 / 1 hazır: gelişmiş not kütüphanesi, Markdown editörü, koleksiyon/etiket, sürüm geri alma ve içe/dışa aktarma. Not eşitlemesi için 0015 SQL gerekli.**
+Windows masaüstü v0.56.0 · SQLite şema 21 · **Paket 5 geliştirmesi hazır: gelişmiş notlar, dosya kütüphanesi, klasör/not ekleri ve sürdürülebilir özel aktarım. 0015–0016 SQL gerekli; canlı R2 kurulumu ve kabulü bekliyor.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -18,13 +18,14 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | Bildirimler | Uygulama içi hatırlatmalar, erteleme ve filtreler | Sistem bildirimi / arka plan servisi yok |
 | Genel Bakış, analiz, arama | Yerel kayıtlardan hesaplanır | Bağımsız merkezi veri kaynağı değil |
 | Veri ve eşitleme | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | İsteğe bağlı alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
-| Dosyalar, Otomasyonlar, Asistan | Gezinme iskeleti | Uygulanmadı |
+| Dosyalar | Klasörler, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
+| Otomasyonlar, Asistan | Gezinme iskeleti | Uygulanmadı |
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
 
-## Paket 5: notlar ve dosyalar — 1/2
+## Paket 5: notlar ve dosyalar — geliştirme tamamlandı
 
-[0015 SQL kurulumu, kullanım ve ikinci bölüm](docs/package-5.md). Notlar mevcut kimlikleriyle korunur; koleksiyon/etiket/durum metinle aynı bulut sürümüne bağlanır. Sürüm geçmişi bu cihazda gözlenen son 50 durumu tutar ve yedeklere dahildir. Dosya kütüphanesi, ikili ekler ve özel R2 aktarımı ikinci bölümde yapılacak; şu an yalnızca Markdown/metin dosyası içe/dışa aktarımı var.
+[0015–0016 kurulumu, kullanım ve doğrulamalar](docs/package-5.md). [Dosyaları kullanma ve isteğe bağlı R2 kurulumu](docs/file-storage.md). Not koleksiyonları/etiketleri, Markdown, yerel sürüm geçmişi; dosya kütüphanesi, klasörler, not ekleri ve kesilen aktarımı sürdürme hazır. Dosya içeriği metadata eşitlemesinden ayrı, elle yüklenir/indirilir. R2 varsayılan kapalı; ücretsiz yerel demo yalnızca Development ortamında. Canlı R2 ve iki cihaz kabulü henüz yapılmadı. Yedek boyut sınırları dosya rehberinde açıklanmıştır.
 
 ## Paket 4: finans — geliştirme tamamlandı
 

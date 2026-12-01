@@ -38,7 +38,7 @@ export class LoginStore {
     const token=this.accessToken, generation=this.generation;
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
     if(!active())throw new LoginError('Oturum değişti. Tekrar giriş yap.');
-    if(!['note','project','goal','event','finance','budget','taskPlan','practice','checkin','account','transfer','installment'].includes(op.entity)||!/^[a-f0-9]{32}$/.test(op.id)||!/^[a-f0-9]{32}$/.test(op.operationId)||!['create','update','delete'].includes(op.action)||!Number.isSafeInteger(op.expectedRevision)||op.expectedRevision<0)throw new LoginError('Gönderim doğrulanamadı.');
+    if(!['note','project','goal','event','finance','budget','taskPlan','practice','checkin','account','transfer','installment','file','folder'].includes(op.entity)||!/^[a-f0-9]{32}$/.test(op.id)||!/^[a-f0-9]{32}$/.test(op.operationId)||!['create','update','delete'].includes(op.action)||!Number.isSafeInteger(op.expectedRevision)||op.expectedRevision<0)throw new LoginError('Gönderim doğrulanamadı.');
     try {
       const response=await fetch(`${API_URL}/api/v1/workspace/${op.entity}/${op.id}/operations`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({operationId:op.operationId,action:op.action,expectedRevision:op.expectedRevision,payload:op.payload}),signal:AbortSignal.any([signal,AbortSignal.timeout(20000)]),credentials:'omit',cache:'no-store',redirect:'error'});
       if(!active())throw new LoginError('Oturum değişti. Gönderim kaydı korundu.');
@@ -53,6 +53,18 @@ export class LoginStore {
       if(!active()||!isObject(result)||result.operationId!==op.operationId||result.id!==op.id||result.kind!==op.entity||result.revision!==op.expectedRevision+1||typeof result.replay!=='boolean')throw new LoginError('Gönderim yanıtı doğrulanamadı. Aynı işlemle tekrar dene.');
       return result.revision as number;
     }catch(e){throw e instanceof LoginError?e:new LoginError('Bağlantı kesildi. Gönderim kaydı korundu; aynı düğmeyle yeniden dene.');}
+  }
+  async fileRequest(owner:{projectRef:string;userId:string},path:string,signal:AbortSignal,bytes?:Uint8Array):Promise<Uint8Array|{configured:boolean;demo:boolean}> {
+    const token=this.accessToken,generation=this.generation;
+    const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
+    if(!active()||!(path==='status'||/^[a-f0-9]{32}\/chunks\/[0-9]{1,2}$/.test(path)))throw new LoginError('Oturum veya dosya isteği değişti.');
+    const response=await fetch(`${API_URL}/api/v1/files/${path}`,{method:bytes?'POST':'GET',headers:bytes?{Authorization:`Bearer ${token}`,'Content-Type':'application/octet-stream'}:{Authorization:`Bearer ${token}`},body:bytes?new Uint8Array(bytes).buffer:undefined,signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),credentials:'omit',cache:'no-store',redirect:'error'});
+    if(!active())throw new LoginError('Oturum değişti; aktarım durduruldu.');
+    if(!response.ok)throw new LoginError(response.status===404?'Buluttaki dosya veya parça bulunamadı. Önce kaynak cihazdan yüklemeyi tamamla.':response.status===503?'Dosya bulutuna erişilemiyor. API, 0016 SQL ve R2 ayarlarını kontrol et.':'Dosya aktarımı reddedildi; eşitlemeyi ve dosya durumunu kontrol et.');
+    if(path==='status'){const v=await response.json();if(!active()||typeof v.configured!=='boolean'||typeof v.demo!=='boolean')throw new LoginError('Dosya durumu doğrulanamadı.');return v;}
+    if(bytes){const v=await response.json();if(!active()||v.part!==Number(path.split('/').at(-1))||!/^[a-f0-9]{64}$/.test(v.sha256))throw new LoginError('Yükleme yanıtı doğrulanamadı.');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))).map(v=>v.toString(16).padStart(2,'0')).join('');if(hash!==v.sha256)throw new LoginError('Yükleme özeti uyuşmuyor.');return new Uint8Array();}
+    const reader=response.body?.getReader();if(!reader)throw new LoginError('Dosya yanıtı boş.');const chunks:Uint8Array[]=[];let length=0;try{while(true){const r=await reader.read();if(r.done)break;length+=r.value.length;if(length>262144)throw new LoginError('Dosya parçası sınırı aşıldı.');chunks.push(r.value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+    if(!active())throw new LoginError('Oturum değişti; aktarım durduruldu.');const result=new Uint8Array(length);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length}return result;
   }
   async readChanges(owner: { projectRef: string; userId: string }, cursor: string, signal: AbortSignal): Promise<unknown> {
     const token = this.accessToken, attempt = this.generation;

@@ -59,7 +59,7 @@ mod tests{
   let mut archive=p.clone();archive["library"]["lifecycle"]=json!("trashed");let r=save(&path,&o,&id,r["digest"].as_str().unwrap(),&archive).unwrap();assert!(workspace::list(&path,&o,"note","",0).unwrap().items.is_empty());assert_eq!(list(&path,&o,"","","","trashed",false,"created",0).unwrap()["total"],1);
   assert!(save(&path,&o,&id,"stale",&p).is_err());save(&path,&o,&id,r["digest"].as_str().unwrap(),&old["payload"]).unwrap();assert_eq!(get(&path,&o,&id).unwrap()["payload"]["body"],"Original body");
   let before=get(&path,&o,&id).unwrap();let(db,_)=connect(&path).unwrap();let snapshot=backup::collect(&db,&o).unwrap();let tx=Transaction::begin(&db).unwrap();backup::install(&db,&o,&snapshot).unwrap();tx.commit().unwrap();assert_eq!(get(&path,&o,&id).unwrap(),before);
-  let mut legacy=backup::collect(&db,&o).unwrap();legacy.schema=19;legacy.tables.truncate(19);backup::normalize(&mut legacy);assert_eq!(legacy.schema,20);assert_eq!(legacy.tables.len(),21);
+  let mut legacy=backup::collect(&db,&o).unwrap();legacy.schema=19;legacy.tables.truncate(19);backup::normalize(&mut legacy);assert_eq!(legacy.schema,21);assert_eq!(legacy.tables.len(),24);
  }
  #[test]fn notes_sync_ownership_and_validation(){
   let t=Temp::new();let path=t.db();let o=owner();let id="b".repeat(32);let p=json!({"title":"Synced note","body":"Text","pinned":true,"state":"active","library":{"collection":"Ideas","tags":["tag"],"lifecycle":"active"}});

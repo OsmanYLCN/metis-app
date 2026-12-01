@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-files-ack"
+description = "Enables the files_ack command without any pre-configured scope."
+commands.allow = ["files_ack"]
+
+[[permission]]
+identifier = "deny-files-ack"
+description = "Denies the files_ack command without any pre-configured scope."
+commands.deny = ["files_ack"]

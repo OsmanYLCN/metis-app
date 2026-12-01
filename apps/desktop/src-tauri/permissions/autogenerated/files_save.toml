@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-files-save"
+description = "Enables the files_save command without any pre-configured scope."
+commands.allow = ["files_save"]
+
+[[permission]]
+identifier = "deny-files-save"
+description = "Denies the files_save command without any pre-configured scope."
+commands.deny = ["files_save"]

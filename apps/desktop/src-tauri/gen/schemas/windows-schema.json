@@ -303,6 +303,54 @@
           "markdownDescription": "Enables the events_save command without any pre-configured scope."
         },
         {
+          "description": "Enables the files_ack command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-ack",
+          "markdownDescription": "Enables the files_ack command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_chunk command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-chunk",
+          "markdownDescription": "Enables the files_chunk command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-export",
+          "markdownDescription": "Enables the files_export command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-get",
+          "markdownDescription": "Enables the files_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_import command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-import",
+          "markdownDescription": "Enables the files_import command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-list",
+          "markdownDescription": "Enables the files_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-save",
+          "markdownDescription": "Enables the files_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_verify command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-verify",
+          "markdownDescription": "Enables the files_verify command without any pre-configured scope."
+        },
+        {
           "description": "Enables the finance_categories command without any pre-configured scope.",
           "type": "string",
           "const": "allow-finance-categories",
@@ -967,6 +1015,54 @@
           "type": "string",
           "const": "deny-events-save",
           "markdownDescription": "Denies the events_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_ack command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-ack",
+          "markdownDescription": "Denies the files_ack command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_chunk command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-chunk",
+          "markdownDescription": "Denies the files_chunk command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-export",
+          "markdownDescription": "Denies the files_export command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-get",
+          "markdownDescription": "Denies the files_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_import command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-import",
+          "markdownDescription": "Denies the files_import command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-list",
+          "markdownDescription": "Denies the files_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-save",
+          "markdownDescription": "Denies the files_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_verify command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-verify",
+          "markdownDescription": "Denies the files_verify command without any pre-configured scope."
         },
         {
           "description": "Denies the finance_categories command without any pre-configured scope.",

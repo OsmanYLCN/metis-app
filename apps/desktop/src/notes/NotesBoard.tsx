@@ -1,3 +1,4 @@
+import {FileBoard} from '../files/FilesView';
 import {useEffect,useRef,useState} from 'react';
 import {Plus,Search,FileText,Download,Upload,Archive,Trash2,Pin} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -17,7 +18,7 @@ export function NotesBoard({owner,startNew=false,initialId=''}:{owner:TaskOwner;
  useEffect(()=>{if(initialId)void open(initialId);else if(startNew)create(0);},[initialId,startNew]);
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
  function accept(r:NoteRecord){setRecord(r);setDraft(structuredClone(r.payload));setTagsText(r.payload.library.tags.join(', '));setVersion('');}
- function abandon(){return !dirty||window.confirm('Kaydedilmemiş not değişikliklerinden vazgeçilsin mi?')}
+ function abandon(){return (!dirty&&!document.querySelector('.note-attachments[data-workspace-dirty="true"]'))||window.confirm('Kaydedilmemiş not veya ek düzenlemesinden vazgeçilsin mi?')}
  async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await action()}catch(e){if(alive.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{lock.current=false;if(alive.current)setBusy(false)}}
  function create(n=template,p?:Note){if(lock.current||!abandon())return;const payload=p??{...blank(),title:templates[n].title,body:templates[n].body};accept({id:crypto.randomUUID().replaceAll('-',''),payload,digest:''});setNotice(p?'İçe aktarılan içerik taslak. Kontrol edip kaydet.':'');}
  async function open(id:string){if(lock.current||!abandon())return;await run(async()=>{const r=await call<NoteRecord>('notes_get',owner,{id});if(alive.current){accept(r);setNotice('')}})}
@@ -50,6 +51,7 @@ export function NotesBoard({owner,startNew=false,initialId=''}:{owner:TaskOwner;
     </fieldset><div className="work-actions notes-save"><button className="primary-button" disabled={busy||!draft.title.trim()||!!record.digest&&!dirty}>{busy?'İşleniyor…':'Kaydet'}</button><button className="secondary-button" type="button" disabled={busy} onClick={()=>{if(abandon()){const p=structuredClone(draft);p.library.tags=tagsText.split(',').map(v=>v.trim()).filter(Boolean);p.library.lifecycle='active';accept({id:crypto.randomUUID().replaceAll('-',''),payload:p,digest:''});setNotice('Kopya taslağı hazır; kaydetmeden yeni not oluşmaz.')}}}>Kopyasını oluştur</button><button className="text-button" type="button" disabled={busy||!draft.title.trim()} onClick={()=>void run(async()=>{const done=await call<boolean>('notes_export',owner,{payload:draft});if(done)setNotice('İçerik Markdown dosyasına aktarıldı. Koleksiyon, etiket ve sürüm geçmişi uygulama yedeğinde tutulur.')})}><Download size={16}/> Markdown dışa aktar</button></div>
     {!!record.history?.length&&<details className="notes-versions"><summary>Sürüm geçmişi · {record.history.length}</summary><p>Bu cihazda gözlenen son 50 sürüm. Eski bir sürüm taslak olarak açılır; Kaydet ile yeni sürüm olur.</p><select aria-label="Geçmiş sürüm" value={version} onChange={e=>setVersion(e.target.value)}><option value="">Sürüm seç</option>{record.history.map(h=><option key={h.id} value={h.id}>{h.version} · {new Date(h.at).toLocaleString('tr-TR')} · {h.payload.title}</option>)}</select>{historical&&<><h4>{historical.payload.title}</h4><pre>{historical.payload.body}</pre><button type="button" className="secondary-button" disabled={busy} onClick={()=>{if(abandon()){setDraft(structuredClone(historical.payload));setTagsText(historical.payload.library.tags.join(', '));setNotice('Eski sürüm taslağa alındı. Kontrol edip kaydet.')}}}>Bu sürümü taslağa al</button></>}</details>}
    </form>}
+   {record?.digest&&<FileBoard key={record.id} owner={owner} noteId={record.id}/>}
   </article></div>
  </section>
 }

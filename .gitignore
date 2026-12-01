@@ -22,6 +22,7 @@ playwright-report/
 # Local tools and release artifacts
 /work/
 /outputs/
+/services/api/work/file-demo/
 
 # Personal encrypted recovery archives
 *.metisbackup

@@ -1,19 +1,19 @@
 # Paket 5 — Notlar ve dosyalar
 
-1 Aralık 2026 · v0.55.0 · SQLite 20 · merkezi PostgreSQL 0015.
+1 Aralık 2026 · v0.56.0 · SQLite 21 · merkezi PostgreSQL 0016.
 
-**1/2 tamamlandı: notlar.** Dosya kütüphanesi, klasörler, not ekleri, ikili dosya yükleme/indirme, özel R2 erişimi ve kesilen aktarımı sürdürme **2/2 kapsamı**. Bu bölümde ücretli servis veya bucket açılmadı; herhangi bir dosya buluta yüklenmedi.
+**2/2 geliştirme tamamlandı: notlar ve dosyalar.** Dosya kütüphanesi, iç içe klasörler, not ekleri, özel API üzerinden R2 yükleme/indirme, kalıcı parça ilerlemesi, içerik doğrulaması ve yedek kapsamı eklendi. Canlı R2 kurulumu/aktarımı ve iki fiziksel cihaz kabulü henüz yapılmadı. Ücretli servis veya bucket açılmadı.
 
 ## Kurulum
 
 Kullanıcı 0013–0014 SQL dosyalarını uyguladığını doğruladı.
 
 1. Supabase → **SQL Editor → New query**.
-2. [0015_notes.sql](../services/api/Database/Migrations/0015_notes.sql) dosyasının tamamını yapıştır → **Run**. Parola veya proje referansı doldurulmaz. Başarılı uygulanmış migration tekrar çalıştırılmaz.
+2. [0015_notes.sql](../services/api/Database/Migrations/0015_notes.sql) henüz uygulanmadıysa çalıştır; başarılı uygulanmış migration tekrar çalıştırılmaz. Ardından [0016_files.sql](../services/api/Database/Migrations/0016_files.sql) dosyasının tamamını yapıştır → **Run**. Parola veya proje referansı doldurulmaz.
 3. API terminalinde **Ctrl+C**, sonra `npm.cmd run dev:api`.
 4. Metis'i kapatıp `npm.cmd run desktop` ile yeniden aç.
 
-SQLite kendiliğinden şema 20'ye yükselir. 0015 uygulanmadan yeni not verisi buluta gönderilmez; yerel notlar korunur. Canlı SQL bu çalışma sırasında uygulanmadı.
+SQLite kendiliğinden şema 21'e yükselir. 0015 uygulanmadan yeni not verisi buluta gönderilmez; yerel notlar korunur. Canlı SQL bu çalışma sırasında uygulanmadı.
 
 ## Kullanım
 
@@ -53,6 +53,24 @@ Her sorgu ve mutation kullanıcı/proje kapsamlıdır. API ve PostgreSQL etiket,
 
 Komutlar: `npm.cmd run test:notes`, `npm.cmd run test:notes-ui`; API `--check-notes-contract`; native filtre `notes::tests`. Kurulum EXE'si üretilmedi. İki fiziksel cihaz kabulü son sürümde yapılacak.
 
-## Sonraki bölüm — 2/2
+## Dosyalar — ikinci bölüm
 
-Dosya kütüphanesi ve klasörler, dosya metadata/bağlantıları, not ekleri, kullanıcıya özel bulut nesne anahtarları, yükleme/indirme ve kesilen aktarım kuyruğu; boyut/içerik doğrulaması, silme/çöp kutusu davranışı ve yedek kapsamı birlikte ele alınacak. R2 kurulumu gerektiğinde kısa adımlar verilecek; gizli anahtarlar sohbette istenmeyecek. Bu bölüm henüz uygulanmış değildir.
+[Basit kullanım ve R2 kurulum rehberi](file-storage.md). Dosyalar ekranında içe/dışa aktarma, ad/klasör düzenleme, arama, 50'li sayfalama, çöp kutusu/geri alma var. Kaydedilmiş notlarda Not ekleri bölümü bulunur. Kaynak dosya değişmez; dosya başına 20 MiB sınırı vardır.
+
+Dosya adı/klasör/not ilişkisi metadata eşitlemesine dahildir. İçerik 256 KiB parçalarla ayrı aktarılır; otomatik içerik yükleme yoktur. Kesilen yüklemenin makbuzları ve indirilen parçalar SQLite'ta kalır. İki yön de tamamlanınca tam dosya özeti kontrol edilir. API her parçada kullanıcı sahipliğini denetler; R2 anahtarları istemciye gitmez. Gerçek R2 hazırlığı varsayılan kapalıdır; Development için açıkça etiketlenmiş LocalDemo seçeneği vardır.
+
+Çöp kutusu kalıcı dosya silmez veya alt klasörleri topluca taşımaz. Yerel parçalar hesap/taşınabilir yedeğe dahildir; bulutta olup indirilmemiş içerik dahil değildir. Mevcut 64 MiB hesap yedeği sınırı ve hex kodlamanın alan maliyeti geçerlidir; büyük kütüphanelerde ayrıca dosya dışa aktarma gerekir. Ayrıntı ve sınırlamalar rehberde kayıtlıdır.
+
+İkinci bölüm doğrulamaları:
+
+- TypeScript/Vite, .NET API ve Rust derlemesi; kurulum paketi üretilmedi.
+- İki native dosya testi: eksik/bozuk parça, tam içerik özeti, kesinti sonrası devam, tekrarlı makbuz, yedek dönüşü, değişmez içerik, klasör döngüsü, hesap ayrımı, gönderim bağımlılığı ve çöp kutusu.
+- İzole PGlite 0001–0016: eski kuralları koruyan migration, klasör döngüsü, not bağlantısı, sahiplik/RLS, alan sınırı, işlem tekrarı, sürüm çatışması, çöp kutusu ve değişiklik akışı.
+- API bellek içi HTTP hattı + gerçek geçici LocalDemo dosyaları: girişsiz/başka hesap erişiminin reddi, boyut/özet, güvenli tekrar, birebir indirme, depodaki bozulma, üretimde demo reddi. Kimlik taşıması ve metadata kaynağı bu testte yapaydır; Supabase JWT testleri mevcut ayrı kimlik grubundadır.
+- Edge üzerinde gerçek React ekranı + yapay IPC/ağ: menü bağlantısı, klasör, dosya adı/taşıma, not eki, dışa aktarma, çöp kutusu/geri alma ve ikinci parçada kesilip sadece eksik parçadan devam eden yükleme. Windows seçim penceresindeki gerçek seçim ve canlı R2 bu testin parçası değildir.
+
+Komutlar: `npm.cmd run test:files`, `npm.cmd run test:files-ui`; API `--check-files-contract`; native `files::tests`.
+
+## Sonraki paket
+
+Paket 6: bildirimler, zamanlama/arka plan ve otomasyonlar. Bu çalışmada başlanmadı; kullanıcı onayıyla devam edilecek.
