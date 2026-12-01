@@ -1,14 +1,14 @@
 # Windows sürümü için kabul edilen paketler
 
-25 Kasım 2026 sohbetindeki toplu paket planının kalıcı kaydı; durum 30 Kasım 2026.
+25 Kasım 2026 sohbetindeki toplu paket planının kalıcı kaydı; durum 1 Aralık 2026.
 
 | Paket | Kapsam | Geliştirme durumu |
 | --- | --- | --- |
 | 1 | Merkezi veri, eşitleme, kurtarma ve yedekleme | Tamamlandı; iki fiziksel cihaz kabulü son sürüme ertelendi |
 | 2 | Görevler/projeler: alt görev, durum, etiket, bağımlılık, kilometre taşı, özel alan, ilişkiler ve arşiv | Tamamlandı |
 | 3 | Takvim tekrarları, saat dilimi, zaman blokları, hedef kaynakları, alışkanlık/rutin ve tekrarlayan görev | Tamamlandı; kullanıcı 0012 SQL kurulumunu doğruladı |
-| 4 | Hesaplar, transfer, kredi kartı, taksit, ekstre, ödeme takibi ve tutarlı finans kayıtları | Geliştirme tamamlandı; 0013–0014 canlı SQL kurulumu ve son cihaz kabulü kullanıcı tarafında |
-| 5 | Gelişmiş not editörü, koleksiyon/etiket/sürüm, Markdown; dosya yükleme/indirme, klasör/ekler, özel bulut erişimi ve sürdürme | Başlanmadı |
+| 4 | Hesaplar, transfer, kredi kartı, taksit, ekstre, ödeme takibi ve tutarlı finans kayıtları | Geliştirme tamamlandı; kullanıcı 0013–0014 SQL kurulumunu doğruladı; son cihaz kabulü ertelendi |
+| 5 | Gelişmiş not editörü, koleksiyon/etiket/sürüm, Markdown; dosya yükleme/indirme, klasör/ekler, özel bulut erişimi ve sürdürme | 1/2 tamamlandı: notlar; 2/2 dosya kütüphanesi, ikili ekler ve özel bulut aktarımı kaldı |
 | 6 | Windows bildirimleri, zamanlama/arka plan; tetikleyici–koşul–eylem otomasyonları, geçmiş ve güvenli yeniden deneme | Başlanmadı |
 | 7 | Asistan sağlayıcısı, izinli bağlam, sohbet geçmişi, öneriler/onaylı eylemler, maliyet sınırları | Başlanmadı |
 | 8 | Dashboard özelleştirme/widget, analiz, ortak arama, hızlı ekleme, komut paleti, ayarlar ve tutarlı gezinme | Paket kapsamıyla başlanmadı; mevcut temel özellikler korunuyor |

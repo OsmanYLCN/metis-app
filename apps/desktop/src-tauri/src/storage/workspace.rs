@@ -64,6 +64,7 @@ pub fn create(path: &Path, owner: &TaskOwner, id: &str, kind: &str, title: &str,
     let rows=db.query(&sql,&[id,&owner.project_ref,&owner.user_id,kind])?;
     let entry=decode(rows.first().ok_or(TaskError::Conflict)?)?;
     if entry.title!=title || entry.body!=body || entry.state!=state || entry.pinned!=pinned || entry.revision!=1 { return Err(TaskError::Conflict); }
+    if kind=="note"{super::notes::remember(&db,owner,id,&super::inbox::local(&db,owner,"note",id,&serde_json::json!({}))?)?;}
     tx.commit()?; Ok(entry)
 }
 pub fn save(path: &Path, owner: &TaskOwner, id: &str, kind: &str, expected_revision: i64, title: &str, body: &str, state: &str, pinned: bool) -> Result<Entry,TaskError> {
@@ -77,11 +78,13 @@ pub fn save(path: &Path, owner: &TaskOwner, id: &str, kind: &str, expected_revis
     let same=current.title==title && current.body==body && current.state==state && current.pinned==pinned;
     if same && (current.revision==expected_revision || expected_revision.checked_add(1)==Some(current.revision)) { tx.commit()?; return Ok(current); }
     if current.revision!=expected_revision || current.revision==i64::MAX { return Err(TaskError::Conflict); }
+    if kind=="note"{super::notes::remember(&db,owner,id,&super::inbox::local(&db,owner,"note",id,&serde_json::json!({}))?)?;}
     db.query("UPDATE workspace_entries SET title=?5,body=?6,state=?7,pinned=?8,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?1 AND project_ref=?2 AND user_id=?3 AND kind=?4 AND revision=?9",
         &[id,&owner.project_ref,&owner.user_id,kind,title,body,state,if pinned {"1"} else {"0"},&expected_revision.to_string()])?;
     let rows=db.query(&sql,&[id,&owner.project_ref,&owner.user_id,kind])?;
     let entry=decode(rows.first().ok_or(StorageError::InvalidSchema)?)?;
     if entry.revision!=expected_revision+1 { return Err(TaskError::Conflict); }
+    if kind=="note"{super::notes::remember(&db,owner,id,&super::inbox::local(&db,owner,"note",id,&serde_json::json!({}))?)?;}
     tx.commit()?; Ok(entry)
 }
 pub fn delete(path: &Path, owner: &TaskOwner, id: &str, kind: &str, expected_revision: i64) -> Result<(),TaskError> {
@@ -92,6 +95,7 @@ pub fn delete(path: &Path, owner: &TaskOwner, id: &str, kind: &str, expected_rev
     if let Some(row)=rows.first() {
         if row[0]!=expected_revision.to_string() { return Err(TaskError::Conflict); }
         if kind=="project" { db.query("UPDATE task_attributes SET project_id=NULL WHERE project_id=?1 AND project_ref=?2 AND user_id=?3",&[id,&owner.project_ref,&owner.user_id])?; }
+        if kind=="note"{super::notes::remember(&db,owner,id,&super::inbox::local(&db,owner,"note",id,&serde_json::json!({}))?)?;super::notes::put(&db,owner,id,&super::notes::empty(),true)?;}
         db.query("DELETE FROM workspace_entries WHERE id=?1 AND project_ref=?2 AND user_id=?3 AND kind=?4 AND revision=?5",
             &[id,&owner.project_ref,&owner.user_id,kind,&expected_revision.to_string()])?;
     }

@@ -1,0 +1,17 @@
+import type {TaskOwner} from '../tasks/client';
+export type Library={collection:string;tags:string[];lifecycle:'active'|'archived'|'trashed'};
+export type Note={title:string;body:string;state:'active';pinned:boolean;library:Library};
+export type NoteRecord={id:string;payload:Note;digest:string;history?:{id:string;payload:Note;at:string;version:number}[]};
+export type NotePage={items:{id:string;title:string;excerpt:string;pinned:boolean;updatedAt:string;library:Library}[];total:number;hasMore:boolean;collections:string[];tags:string[]};
+export const blank=():Note=>({title:'',body:'',state:'active',pinned:false,library:{collection:'',tags:[],lifecycle:'active'}});
+export async function call<T>(command:string,owner:TaskOwner,args:Record<string,unknown>={}):Promise<T>{
+ try{return await window.__TAURI__!.core.invoke(command,{owner,...args}) as T}
+ catch(e){throw new Error(e==='conflict'?'Not başka bir yerde değişmiş. Taslağın korunuyor; yeniden açıp güncel sürümle karşılaştır.':e==='notFound'?'Not artık bu cihazda bulunamıyor. Listeyi yenile.':'İşlem tamamlanamadı. Başlık, etiket ve içerik sınırlarını kontrol et. Dosyadan aktarım UTF-8 Markdown/metin içindir.');}
+}
+export const templates=[
+ {name:'Boş not',title:'',body:''},
+ {name:'Toplantı',title:'Toplantı notu',body:'# Toplantı\n\n## Gündem\n- \n\n## Kararlar\n- \n\n## Aksiyonlar\n- [ ] \n'},
+ {name:'Günlük',title:'Günlük',body:'# Bugün\n\n## Odak\n\n## Aklımdakiler\n\n## Günün değerlendirmesi\n'},
+ {name:'Araştırma',title:'Araştırma notu',body:'# Araştırma\n\n## Soru\n\n## Bulgular\n\n## Kaynaklar\n- [Kaynak](https://example.com)\n\n## Sonraki adım\n- [ ] \n'},
+];
+export const describeLibrary=(v:unknown)=>{const m=v as Library;return `${m.collection||'Koleksiyonsuz'} · ${m.tags.join(', ')||'Etiketsiz'} · ${m.lifecycle==='active'?'Aktif':m.lifecycle==='archived'?'Arşiv':'Çöp kutusu'}`};

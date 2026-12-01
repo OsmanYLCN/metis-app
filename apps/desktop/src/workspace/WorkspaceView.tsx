@@ -1,3 +1,4 @@
+import {NotesBoard} from '../notes/NotesBoard';
 import {WorkBoard} from '../work/WorkBoard';
 import {WorkEditor} from '../work/WorkEditor';
 import {lifecycle} from '../work/client';
@@ -22,6 +23,7 @@ export function WorkspaceView({ kind, onAccount, onTasks, onOpenTask, startNew =
   if (session.phase !== 'signedIn' || session.expiresAt <= Date.now() || loginSettings.kind !== 'ready')
     return <section className="empty-state"><h2>{name} görmek için giriş yap.</h2><p>Kayıtlar bu cihazda ve hesabına ayrılmış alanda tutulur.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
   const owner = { projectRef: new URL(loginSettings.config.url).hostname.split('.')[0], userId: session.userId.toLowerCase() };
+  if(kind==='note')return <NotesBoard key={`${owner.projectRef}:${owner.userId}`} owner={owner} startNew={startNew} initialId={initialId}/>;
   return <EntryBoard key={`${owner.projectRef}:${owner.userId}:${kind}`} kind={kind} owner={owner} onTasks={onTasks} onOpenTask={onOpenTask} startNew={startNew} initialId={initialId} />;
 }
 

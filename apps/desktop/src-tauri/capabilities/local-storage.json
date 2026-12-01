@@ -112,6 +112,6 @@
     "allow-money-get",
     "allow-money-save",
     "allow-money-page",
-    "allow-money-cards"
+    "allow-notes-get","allow-notes-save","allow-notes-list","allow-notes-import","allow-notes-export","allow-money-cards"
   ]
 }

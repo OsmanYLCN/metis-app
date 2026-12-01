@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.54.0 · SQLite şema 19 · **Paket 4 geliştirmesi tamamlandı: finans hesapları, transferler, kredi kartları, taksit, hesaplanan ekstre ve ödeme takibi. Bulut için sırasıyla 0013 ve 0014 SQL gerekli.**
+Windows masaüstü v0.55.0 · SQLite şema 20 · **Paket 5 / 1 hazır: gelişmiş not kütüphanesi, Markdown editörü, koleksiyon/etiket, sürüm geri alma ve içe/dışa aktarma. Not eşitlemesi için 0015 SQL gerekli.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -11,7 +11,7 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | Alan | Yerel çalışma | Merkezi veri |
 | --- | --- | --- |
 | Görevler | Oluşturma/düzenleme/tamamlama, proje/tarih/öncelik, pano, alt görev, bağımlılık, etiket, özel alan, arşiv/çöp kutusu ve yerel değişiklik geçmişi | Create/rename/complete/delete gönderimi ve kalıcı işlem kuyruğu var. Sunucuda değişiklik okuma ve masaüstünde ayrı bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var. Proje/tarih/öncelik merkezi modelde; masaüstü plan gönderimi ortak revision zincirine bağlı; otomatik gönderim isteğe bağlı. |
-| Notlar, projeler | Gerçek kayıtlar, arama, önizleme; projelerde portföy, görev ilerlemesi, kilometre taşları, özel alan/etiket/ilişkiler, arşiv/çöp kutusu | Merkezi yazma API’si ve değişiklik günlüğü hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
+| Notlar, projeler | Notlarda koleksiyon/etiket, yan yana Markdown editörü, şablon, arşiv/çöp kutusu, 50 yerel sürüm ve Markdown içe/dışa aktarma; projelerde portföy, görev ilerlemesi, kilometre taşları, özel alan/etiket/ilişkiler, arşiv/çöp kutusu | Merkezi yazma API’si ve değişiklik günlüğü hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Takvim, hedefler | Tekrarlar, saat dilimi, tek tarih istisnaları, zaman blokları; görev/proje kaynaklı hedef yüzdesi | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Alışkanlıklar, rutinler | Günlük sayaç/adım işaretleme, geçmiş ve seri; tekrar programı, hedef bağlantısı, elle veya uygulama açıkken isteğe bağlı görev üretimi | Plan ve gün/adım bazlı eşitleme, çakışma çözümü ve yedek desteği; 0012 kurulumu gerekli |
 | Finans, bütçeler | TRY nakit/banka/kredi kartı hesapları, gelir/gider, transfer, taksit planı, hesaplanan ekstre, kısmi/tam ödeme, düzeltme geçmişi, bütçe ve aylık analiz | Hesap/transfer için 0013, kart/taksit için 0014 gerekli; merkezi doğrulama, eşitleme, çakışma ve yedek desteği var |
@@ -22,9 +22,13 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
 
+## Paket 5: notlar ve dosyalar — 1/2
+
+[0015 SQL kurulumu, kullanım ve ikinci bölüm](docs/package-5.md). Notlar mevcut kimlikleriyle korunur; koleksiyon/etiket/durum metinle aynı bulut sürümüne bağlanır. Sürüm geçmişi bu cihazda gözlenen son 50 durumu tutar ve yedeklere dahildir. Dosya kütüphanesi, ikili ekler ve özel R2 aktarımı ikinci bölümde yapılacak; şu an yalnızca Markdown/metin dosyası içe/dışa aktarımı var.
+
 ## Paket 4: finans — geliştirme tamamlandı
 
-[0013–0014 SQL kurulumu, kullanım ve sınırlar](docs/package-4.md). Eski finans kayıtları kimlikleriyle korunur. Kart ödemeleri transferdir; tekrar gider yazılmaz. Taksitler aylık raporlara kendi tarihlerinde girer, toplam alışveriş kart limitini baştan kullanır. Ekstre kullanıcı kayıtlarından hesaplanır; banka entegrasyonu, faiz/asgari ödeme hesabı yoktur. [Kabul edilen tüm paketler](docs/delivery-plan.md).
+[0013–0014 SQL kurulumu, kullanım ve sınırlar](docs/package-4.md). Kullanıcı 1 Aralık 2026'da 0013–0014 kurulumunu tamamladığını bildirdi. Eski finans kayıtları kimlikleriyle korunur. Kart ödemeleri transferdir; tekrar gider yazılmaz. Taksitler aylık raporlara kendi tarihlerinde girer, toplam alışveriş kart limitini baştan kullanır. Ekstre kullanıcı kayıtlarından hesaplanır; banka entegrasyonu, faiz/asgari ödeme hesabı yoktur. [Kabul edilen tüm paketler](docs/delivery-plan.md).
 
 ## Paket 3: planlama — tamamlandı
 

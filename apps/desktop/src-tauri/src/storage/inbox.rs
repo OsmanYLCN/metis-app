@@ -55,7 +55,7 @@ fn fields(kind:&str)->Result<&'static [&'static str],TaskError>{Ok(match kind{
  "transfer"=>&["title","fromAccountId","toAccountId","amountCents","entryDate","currency","memo","voided","reason"],
  "practice"=>&["title","details","mode","startDate","timeZone","recurrence","steps","target","unit","goalId","projectId","paused"],
  "checkin"=>&["title","ruleId","day","stepId","value","target"],
- "task"=>&["title","completed","projectId","dueDate","priority","work"],"project"=>&["title","body","state","pinned","work"],"note"=>&["title","body","state","pinned"],
+ "task"=>&["title","completed","projectId","dueDate","priority","work"],"project"=>&["title","body","state","pinned","work"],"note"=>&["title","body","state","pinned","library"],
  "goal"=>&["title","description","state","targetDate","progress","plan"],"event"=>&["title","details","eventDate","startTime","endTime","plan"],
  "finance"=>&["title","direction","category","amountCents","entryDate","currency","book"],"budget"=>&["month","category","limitCents","currency"],_=>return Err(bad())})}
 pub(super) fn canonical(kind:&str,p:&Value)->Result<Value,TaskError>{
@@ -67,6 +67,7 @@ pub(super) fn canonical(kind:&str,p:&Value)->Result<Value,TaskError>{
  }
  let mut result=serde_json::Map::new();
  for &key in fields(kind)? {
+  if key=="library"{let v=p.get(key).cloned().unwrap_or_else(super::notes::empty);if !super::notes::valid(&v){return Err(bad())}result.insert(key.into(),v);continue;}
   if key=="book"{let v=p.get(key).cloned().unwrap_or_else(super::money::empty);if !super::money::valid_book(&v){return Err(bad())}result.insert(key.into(),v);continue;}
   if key=="plan"{let v=p.get(key).cloned().unwrap_or_else(||super::planning::empty(kind));super::planning::valid(kind,&v)?;result.insert(key.into(),v);continue;}
   if key=="work"{let v=p.get(key).cloned().unwrap_or_else(super::work::empty);super::work::parse(kind,&v)?;result.insert(key.into(),v);continue;}
@@ -119,6 +120,7 @@ pub(super) fn local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value)
  for(&field,value)in fields(kind)?.iter().zip(row){let v=if matches!(field,"completed"|"pinned"){json!(value=="1")}else if matches!(field,"priority"|"progress"|"amountCents"|"limitCents"){json!(value.parse::<i64>().map_err(|_|bad())?)}else if value.is_empty()&&matches!(field,"projectId"|"dueDate"|"targetDate"|"startTime"|"endTime"){Value::Null}else{json!(value)};p.insert(field.into(),v);}
  if matches!(kind,"task"|"project"){p.insert("work".into(),super::work::value(db,o,kind,key)?);}
  if matches!(kind,"goal"|"event"){p.insert("plan".into(),super::planning::value(db,o,kind,key)?);}
+ if kind=="note"{p.insert("library".into(),super::notes::value(db,o,key)?);}
  if kind=="finance"{p.insert("book".into(),super::money::book(db,o,key)?);}
  Ok(Some(canonical(kind,&Value::Object(p))?))
 }
@@ -404,6 +406,7 @@ pub(super) fn valid_day(s:&str)->bool{
 }
 fn valid_clock(s:&str)->bool{let b=s.as_bytes();b.len()==5&&b[2]==b':'&&[0,1,3,4].iter().all(|&i|b[i].is_ascii_digit())&&s[..2].parse::<u8>().is_ok_and(|h|h<24)&&s[3..].parse::<u8>().is_ok_and(|m|m<60)}
 pub(super) fn import_valid(kind:&str,p:&Value)->bool{
+ if kind=="note"&&!super::notes::valid(&p.get("library").cloned().unwrap_or_else(super::notes::empty)){return false}
  if matches!(kind,"account"|"transfer"|"installment"){return super::money::valid(kind,p)}
  if kind=="finance"&&!super::money::valid_book(&p.get("book").cloned().unwrap_or_else(super::money::empty)){return false}
  if matches!(kind,"practice"|"checkin"){return super::cadence::validate(kind,p).is_ok()}
@@ -459,6 +462,7 @@ pub(super) fn apply_record(path:&Path,db:&Connection,cache:&Connection,o:&TaskOw
 pub(super) fn write_local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value,deleted:bool,exists:bool)->Result<(),TaskError>{
  let normalized=canonical(kind,cloud)?;if !import_valid(kind,&normalized){return Err(bad())}
  if matches!(kind,"account"|"transfer"|"installment"){return super::money::write(db,o,kind,key,&normalized,deleted)}
+ let note_before=if kind=="note"{local(db,o,kind,key,cloud)?}else{None};
  let finance_before=if kind=="finance"{local(db,o,kind,key,cloud)?}else{None};
  if matches!(kind,"practice"|"checkin"){return super::cadence::write(db,o,kind,key,&normalized,deleted)}
  if kind=="task"&&!deleted{if let Some(project)=cloud["projectId"].as_str(){if db.query("SELECT id FROM workspace_entries WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND kind='project'",&[&o.project_ref,&o.user_id,project])?.is_empty(){return Err(TaskError::Conflict)}}}
@@ -485,8 +489,10 @@ pub(super) fn write_local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&
  if kind=="task"&&!deleted{db.query("INSERT INTO task_attributes(task_id,project_ref,user_id,project_id,due_date,priority) VALUES(?1,?2,?3,NULLIF(?4,''),NULLIF(?5,''),?6) ON CONFLICT(task_id) DO UPDATE SET project_id=excluded.project_id,due_date=excluded.due_date,priority=excluded.priority",&[key,&o.project_ref,&o.user_id,&text("projectId"),&text("dueDate"),&text("priority")])?;}
  if matches!(kind,"task"|"project")&&!deleted{super::work::put(db,o,kind,key,&normalized["work"],false)?;}
  if matches!(kind,"goal"|"event")&&!deleted{super::planning::put(db,o,kind,key,&normalized["plan"],false)?;}
+ if kind=="note"{super::notes::put(db,o,key,&normalized["library"],deleted)?;}
  if kind=="finance"{super::money::put_book(db,o,key,&normalized["book"],deleted)?;}
  let after=local(&db,o,kind,key,&cloud)?;if if deleted{after.is_some()}else{after.as_ref()!=Some(&normalized)}{return Err(TaskError::Conflict)}
+ if kind=="note"{super::notes::remember(db,o,key,&note_before)?;super::notes::remember(db,o,key,&after)?;}
  if kind=="finance"{super::money::history(db,o,kind,key,&finance_before,&after)?;}
  Ok(())
 }
