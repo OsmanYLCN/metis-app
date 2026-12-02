@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.56.0 · SQLite şema 21 · **Paket 5 geliştirmesi hazır: gelişmiş notlar, dosya kütüphanesi, klasör/not ekleri ve sürdürülebilir özel aktarım. 0015–0016 SQL gerekli; canlı R2 kurulumu ve kabulü bekliyor.**
+Windows masaüstü v0.57.0 · SQLite şema 22 · **Paket 6 / 1 hazır: otomasyon kuralları, yerel zamanlama, görev/not/bildirim eylemleri, geçmiş ve güvenli tekrar. Kural eşitlemesi için 0017 SQL gerekli; Windows bildirimi ve sistem tepsisi ikinci bölümde.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -19,9 +19,14 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | Genel Bakış, analiz, arama | Yerel kayıtlardan hesaplanır | Bağımsız merkezi veri kaynağı değil |
 | Veri ve eşitleme | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | İsteğe bağlı alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
 | Dosyalar | Klasörler, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
-| Otomasyonlar, Asistan | Gezinme iskeleti | Uygulanmadı |
+| Otomasyonlar | Gün/saat/proje koşulları, görev tarihi tetikleyicisi, görev/not/bildirim, önizleme ve geçmiş | Kural eşitlemesi için 0017; yerel işlem motoru, opt-in çalışma ve yedek. Uygulama kapalıyken çalışmaz |
+| Asistan | Gezinme iskeleti | Uygulanmadı |
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
+
+## Paket 6: otomasyonlar — 1/2
+
+[0017 SQL kurulumu, kullanım ve sınırlar](docs/package-6.md). Yeni kurallar ve bu cihazda otomatik çalışma varsayılan kapalıdır. Önizleme veri oluşturmaz; aynı tetikleyicinin sonucu ve geçmişi birlikte saklanır. Kural tanımları eşitlenir, çalışma izni/geçmiş/bildirimler cihaz bazındadır. Windows bildirimi ve sistem tepsisi ikinci bölümde tamamlanacak.
 
 ## Paket 5: notlar ve dosyalar — geliştirme tamamlandı
 

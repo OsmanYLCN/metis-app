@@ -1,3 +1,4 @@
+import {AutomationMessages} from '../automations/AutomationMessages';
 import { useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { Bell,RefreshCw } from 'lucide-react';
 import { loginStore } from '../identity/login';
@@ -14,6 +15,7 @@ function Board({owner,navigate}:{owner:TaskOwner;navigate:(route:string)=>void})
  async function update(item:Reminder,read:boolean,snooze:string|null){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await updateReminder(owner,item,read,snooze);setOffset(0);setRefresh(n=>n+1)}catch{setError('Değişiklik kaydedilemedi. Tekrar dene.')}finally{inFlight.current=false;setBusy(false)}}
  const disabled=busy||loading,today=dateOffset();
  return <section className="notifications-board" aria-busy={disabled}>
+ <AutomationMessages owner={owner} navigate={navigate}/>
  <div className="workspace-toolbar"><div><h2>Hatırlatmalar</h2><p>{page.unread} okunmamış · Seçili arama ve tür kapsamında.</p></div><button className="secondary-button" disabled={disabled} onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/> Yenile</button></div>
  <p className="workspace-local-note">Tüm geciken açık görevler ve aktif hedefler; gelecek 30 gündeki planlar. Uygulama içi liste, sistem bildirimi göndermez.</p>
  <div className="goal-filters"><label>Hatırlatma ara<input type="search" maxLength={100} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label><label>Tür<select value={kind} disabled={busy} onChange={e=>{setKind(e.target.value);setOffset(0)}}><option value="all">Tümü</option><option value="task">Görevler</option><option value="event">Etkinlikler</option><option value="goal">Hedefler</option></select></label></div>

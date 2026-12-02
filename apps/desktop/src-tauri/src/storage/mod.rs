@@ -20,6 +20,7 @@ pub mod money;
 pub mod cards;
 pub mod notes;
 pub mod files;
+pub mod automations;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -30,7 +31,8 @@ use sha2::{Digest, Sha256};
 use sqlite::{Connection, Transaction};
 use std::{fs, path::Path};
 
-const VERSION: u32 = 21;
+const VERSION: u32 = 22;
+const AUTOMATIONS_MIGRATION:&str=include_str!("../../migrations/0022_automations.sql");
 const FILES_MIGRATION: &str = include_str!("../../migrations/0021_files.sql");
 const NOTES_MIGRATION: &str = include_str!("../../migrations/0020_notes.sql");
 const APPLICATION_ID: &str = "1347375921"; // POS1; identifies this database, not a user.
@@ -232,6 +234,9 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     let files_checksum=format!("{:x}",Sha256::digest(FILES_MIGRATION.replace("\r\n","\n").as_bytes()));
     if old_version<21{connection.execute(FILES_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(21,'files','{files_checksum}'); PRAGMA user_version=21;")).map_err(|_|StorageError::MigrationFailed)?;}
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=21 AND name='files'")?!=files_checksum{return Err(StorageError::InvalidSchema)}
+    let automation_checksum=format!("{:x}",Sha256::digest(AUTOMATIONS_MIGRATION.replace("\r\n","\n").as_bytes()));
+    if old_version<22{connection.execute(AUTOMATIONS_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(22,'automations','{automation_checksum}'); PRAGMA user_version=22;")).map_err(|_|StorageError::MigrationFailed)?;}
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=22 AND name='automations'")?!=automation_checksum{return Err(StorageError::InvalidSchema)}
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

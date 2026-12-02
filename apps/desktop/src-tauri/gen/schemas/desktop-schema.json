@@ -177,6 +177,42 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the automations_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-automations-list",
+          "markdownDescription": "Enables the automations_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the automations_messages command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-automations-messages",
+          "markdownDescription": "Enables the automations_messages command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the automations_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-automations-read",
+          "markdownDescription": "Enables the automations_read command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the automations_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-automations-run",
+          "markdownDescription": "Enables the automations_run command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the automations_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-automations-save",
+          "markdownDescription": "Enables the automations_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the automations_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-automations-settings",
+          "markdownDescription": "Enables the automations_settings command without any pre-configured scope."
+        },
+        {
           "description": "Enables the backup_create command without any pre-configured scope.",
           "type": "string",
           "const": "allow-backup-create",
@@ -889,6 +925,42 @@
           "type": "string",
           "const": "allow-workspace-summary",
           "markdownDescription": "Enables the workspace_summary command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the automations_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-automations-list",
+          "markdownDescription": "Denies the automations_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the automations_messages command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-automations-messages",
+          "markdownDescription": "Denies the automations_messages command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the automations_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-automations-read",
+          "markdownDescription": "Denies the automations_read command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the automations_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-automations-run",
+          "markdownDescription": "Denies the automations_run command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the automations_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-automations-save",
+          "markdownDescription": "Denies the automations_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the automations_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-automations-settings",
+          "markdownDescription": "Denies the automations_settings command without any pre-configured scope."
         },
         {
           "description": "Denies the backup_create command without any pre-configured scope.",

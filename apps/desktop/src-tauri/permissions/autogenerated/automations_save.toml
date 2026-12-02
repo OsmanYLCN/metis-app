@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automations-save"
+description = "Enables the automations_save command without any pre-configured scope."
+commands.allow = ["automations_save"]
+
+[[permission]]
+identifier = "deny-automations-save"
+description = "Denies the automations_save command without any pre-configured scope."
+commands.deny = ["automations_save"]

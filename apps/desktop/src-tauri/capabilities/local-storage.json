@@ -112,6 +112,25 @@
     "allow-money-get",
     "allow-money-save",
     "allow-money-page",
-    "allow-files-list","allow-files-get","allow-files-save","allow-files-import","allow-files-export","allow-files-chunk","allow-files-ack","allow-files-verify","allow-notes-get","allow-notes-save","allow-notes-list","allow-notes-import","allow-notes-export","allow-money-cards"
+    "allow-files-list",
+    "allow-files-get",
+    "allow-files-save",
+    "allow-files-import",
+    "allow-files-export",
+    "allow-files-chunk",
+    "allow-files-ack",
+    "allow-files-verify",
+    "allow-notes-get",
+    "allow-notes-save",
+    "allow-notes-list",
+    "allow-notes-import",
+    "allow-notes-export",
+    "allow-money-cards",
+    "allow-automations-list",
+    "allow-automations-save",
+    "allow-automations-run",
+    "allow-automations-settings",
+    "allow-automations-messages",
+    "allow-automations-read"
   ]
 }

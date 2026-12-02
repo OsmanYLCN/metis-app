@@ -22,8 +22,8 @@ function validInfo(value: unknown): value is StorageInfo {
   if (typeof value !== 'object' || value === null) return false;
   const item = value as Partial<StorageInfo>;
   return item.engine === 'sqlite'
-    && Number.isInteger(item.schemaVersion) && item.schemaVersion === 21
-    && item.migrationCount === 21
+    && Number.isInteger(item.schemaVersion) && item.schemaVersion === 22
+    && item.migrationCount === 22
     && typeof item.storageId === 'string' && /^[a-f0-9]{32}$/.test(item.storageId)
     && typeof item.createdAt === 'string' && !Number.isNaN(Date.parse(item.createdAt));
 }

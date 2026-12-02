@@ -6,7 +6,7 @@ type Removed={entity:string;id:string;title:string;digest:string};
 type Candidate=Removed&{pending:boolean;rejected:boolean;dirty:boolean;pendingAction:string;month:string;category:string};
 type Operation={entity:string;id:string;operationId:string;action:string;expectedRevision:number;payload:unknown};
 async function call<T>(name:string,args:Record<string,unknown>){return await window.__TAURI__!.core.invoke(name,args) as T;}
-const names:Record<string,string>={note:'Not',project:'Proje',goal:'Hedef',event:'Etkinlik',account:'Finans hesabı',file:'Dosya',folder:'Klasör',installment:'Taksit planı',transfer:'Hesaplar arası transfer',practice:'Alışkanlık / rutin',checkin:'Günlük işaretleme',finance:'Finans',budget:'Bütçe',taskPlan:'Görev planı'};
+const names:Record<string,string>={note:'Not',project:'Proje',goal:'Hedef',event:'Etkinlik',account:'Finans hesabı',file:'Dosya',folder:'Klasör',automation:'Otomasyon',installment:'Taksit planı',transfer:'Hesaplar arası transfer',practice:'Alışkanlık / rutin',checkin:'Günlük işaretleme',finance:'Finans',budget:'Bütçe',taskPlan:'Görev planı'};
 export function CloudUpload({owner}:{owner:TaskOwner}){
  const [items,setItems]=useState<Candidate[]>([]),[removed,setRemoved]=useState<Removed[]>([]);
  const [offset,setOffset]=useState(0),[removedOffset,setRemovedOffset]=useState(0),[confirmation,setConfirmation]=useState('');

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automations-read"
+description = "Enables the automations_read command without any pre-configured scope."
+commands.allow = ["automations_read"]
+
+[[permission]]
+identifier = "deny-automations-read"
+description = "Denies the automations_read command without any pre-configured scope."
+commands.deny = ["automations_read"]
