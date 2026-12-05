@@ -1,3 +1,4 @@
+import {DesktopPreferences} from '../desktop/DesktopPreferences';
 import {AutomationMessages} from '../automations/AutomationMessages';
 import { useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { Bell,RefreshCw } from 'lucide-react';
@@ -15,6 +16,7 @@ function Board({owner,navigate}:{owner:TaskOwner;navigate:(route:string)=>void})
  async function update(item:Reminder,read:boolean,snooze:string|null){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await updateReminder(owner,item,read,snooze);setOffset(0);setRefresh(n=>n+1)}catch{setError('Değişiklik kaydedilemedi. Tekrar dene.')}finally{inFlight.current=false;setBusy(false)}}
  const disabled=busy||loading,today=dateOffset();
  return <section className="notifications-board" aria-busy={disabled}>
+ <DesktopPreferences owner={owner}/>
  <AutomationMessages owner={owner} navigate={navigate}/>
  <div className="workspace-toolbar"><div><h2>Hatırlatmalar</h2><p>{page.unread} okunmamış · Seçili arama ve tür kapsamında.</p></div><button className="secondary-button" disabled={disabled} onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/> Yenile</button></div>
  <p className="workspace-local-note">Tüm geciken açık görevler ve aktif hedefler; gelecek 30 gündeki planlar. Uygulama içi liste, sistem bildirimi göndermez.</p>

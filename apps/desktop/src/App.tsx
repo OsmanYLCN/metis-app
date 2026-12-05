@@ -1,8 +1,7 @@
 import {AutomationsView} from './automations/AutomationsView';
-import {AutomationRuntime} from './automations/AutomationRuntime';
+import {DesktopRuntime} from './desktop/DesktopRuntime';
 import {FilesView} from './files/FilesView';
 import {CadenceView} from './cadence/CadenceView';
-import {CadenceRuntime} from './cadence/CadenceRuntime';
 import { SyncRuntime } from './storage/SyncRuntime';
 import { DataSafetyView } from './storage/DataSafetyView';
 import { GlobalSearch } from './search/GlobalSearch';
@@ -114,7 +113,7 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <SyncRuntime/><CadenceRuntime/><AutomationRuntime/>
+      <SyncRuntime/><DesktopRuntime navigate={navigate}/>
       {searchOpen && <GlobalSearch onClose={()=>setSearchOpen(false)} navigate={navigate}/>}
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`} aria-label="Ana gezinme">

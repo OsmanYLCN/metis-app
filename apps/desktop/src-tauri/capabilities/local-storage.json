@@ -131,6 +131,13 @@
     "allow-automations-run",
     "allow-automations-settings",
     "allow-automations-messages",
-    "allow-automations-read"
+    "allow-automations-read",
+    "allow-desktop-session",
+    "allow-desktop-status",
+    "allow-desktop-config",
+    "allow-desktop-pause",
+    "allow-desktop-retry",
+    "allow-desktop-test",
+    "allow-desktop-exit"
   ]
 }

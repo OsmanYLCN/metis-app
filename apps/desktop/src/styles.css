@@ -386,3 +386,20 @@ footer > span:first-child { display: flex; align-items: center; gap: 6px; }
 @media(max-width:600px){.automation-fields,.automation-library{grid-template-columns:1fr}.automation-messages .notification-card{grid-template-columns:1fr}}
 
 .automations-board input:not([type=checkbox]),.automations-board select,.automations-board textarea{padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--page);color:var(--text);font:inherit}.automations-board input[type=checkbox],.automation-messages input[type=checkbox]{accent-color:var(--text)}.automations-board .work-actions{flex-wrap:wrap}.automation-library{max-height:760px;overflow:auto}.automation-tile{overflow-wrap:anywhere}
+
+.desktop-preferences { padding: 24px; margin-bottom: 24px; }
+.desktop-preferences summary { cursor: pointer; font-weight: 600; }
+.desktop-preferences p { color: var(--muted); line-height: 1.6; }
+.desktop-settings-fields { border: 0; padding: 12px 0; margin: 0; display: grid; gap: 18px; min-width: 0; }
+.desktop-settings-fields legend { font-weight: 600; padding: 0 0 12px; }
+.desktop-runtime-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 12px; }
+.desktop-runtime-status p { flex-basis: 100%; }
+.desktop-receipt { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding-block: 14px; border-bottom: 1px solid var(--border); }
+.desktop-receipt small { display: block; margin-top: 6px; }
+.desktop-receipt strong { overflow-wrap: anywhere; }
+.desktop-settings-fields .workspace-check { display:flex; align-items:center; gap:10px; }
+.desktop-settings-fields input[type="checkbox"] { accent-color:var(--text); width:17px; height:17px; flex-shrink:0; }
+.desktop-settings-fields .automation-fields label { display:grid; gap:8px; min-width:0; }
+.desktop-settings-fields .automation-fields input,
+.desktop-settings-fields .automation-fields select { box-sizing:border-box; width:100%; min-height:44px; border:1px solid var(--border-strong); border-radius:8px; padding:10px 12px; background:var(--page); color:var(--text); font:inherit; }
+.desktop-settings-fields :is(input,select):focus-visible { outline:2px solid var(--text); outline-offset:2px; }

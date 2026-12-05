@@ -4,6 +4,7 @@
 compile_error!("M0.2 desktop storage targets Windows. Other platform adapters are deferred.");
 
 mod storage;
+mod desktop_runtime;
 mod session_vault;
 use std::path::PathBuf;
 use tauri::Manager;
@@ -278,15 +279,18 @@ async fn portable_activate(app:tauri::AppHandle,ticket:String)->Result<(),TaskEr
 }
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .on_window_event(desktop_runtime::window_event)
         .setup(|app| {
             let root=storage_directory(app.handle()).map_err(|_|std::io::Error::other("Metis veri klasörü açılamadı"))?;
             std::fs::create_dir_all(&root)?;
             let lock=storage::portable::device_lock(&root)?;
             let path=storage::portable::startup(&root).map_err(|_|std::io::Error::other("Metis kurtarma kopyası doğrulanamadı; mevcut veriler korunuyor"))?;
             app.manage(DeviceStorage{path,_lock:lock});
+            desktop_runtime::setup(app.handle())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![automations_list,automations_save,automations_run,automations_settings,automations_messages,automations_read,files_list,files_get,files_save,files_import,files_export,files_chunk,files_ack,files_verify,notes_get,notes_save,notes_list,notes_import,notes_export,money_cards,money_get,money_save,money_page,cadence_get, cadence_list, cadence_save, cadence_check, cadence_generate, cadence_auto, events_commit, events_occurrences, goal_plan_get, goal_plan_save, work_create_child, work_get, work_save, work_catalog, portable_export, portable_inspect, portable_activate, merge_receive, merge_run, merge_conflicts, merge_resolve, task_reject, sync_status, sync_enable, sync_pending, sync_scan, recovery_begin, recovery_preview, recovery_apply, recovery_finish, outbound_removed, outbound_delete, outbound_reject, outbound_discard, outbound_list, outbound_prepare, outbound_ack, inbox_apply, inbox_status, inbox_stage, inbox_compare, delivery_status, backup_create, backup_list, backup_preview, backup_restore, notifications_page, finance_get, finance_save, finance_categories, events_overlaps, tasks_get, workspace_summary, goals_summary, goals_page, goals_get, events_get, workspace_get, workspace_search, workspace_list, workspace_create, workspace_save, workspace_delete, outbox_count, outbox_statuses, outbox_pending, outbox_pending_for_task, outbox_begin, outbox_acknowledge, task_actions_pending, task_action_prepare, task_action_begin, task_action_acknowledge, local_storage_status, session_vault_read, session_vault_write, session_vault_clear, tasks_list, tasks_create, tasks_set_completed, tasks_rename, tasks_delete, tasks_set_planning, tasks_scheduled, project_progress, goals_list, goals_create, goals_save, goals_delete, finance_page, finance_list, finance_totals, finance_create, finance_delete, events_list, events_create, events_save, events_delete, notifications_list, notifications_set, budgets_list, budgets_set])
+        .invoke_handler(tauri::generate_handler![desktop_session,desktop_status,desktop_config,desktop_pause,desktop_retry,desktop_test,desktop_exit,automations_list,automations_save,automations_run,automations_settings,automations_messages,automations_read,files_list,files_get,files_save,files_import,files_export,files_chunk,files_ack,files_verify,notes_get,notes_save,notes_list,notes_import,notes_export,money_cards,money_get,money_save,money_page,cadence_get, cadence_list, cadence_save, cadence_check, cadence_generate, cadence_auto, events_commit, events_occurrences, goal_plan_get, goal_plan_save, work_create_child, work_get, work_save, work_catalog, portable_export, portable_inspect, portable_activate, merge_receive, merge_run, merge_conflicts, merge_resolve, task_reject, sync_status, sync_enable, sync_pending, sync_scan, recovery_begin, recovery_preview, recovery_apply, recovery_finish, outbound_removed, outbound_delete, outbound_reject, outbound_discard, outbound_list, outbound_prepare, outbound_ack, inbox_apply, inbox_status, inbox_stage, inbox_compare, delivery_status, backup_create, backup_list, backup_preview, backup_restore, notifications_page, finance_get, finance_save, finance_categories, events_overlaps, tasks_get, workspace_summary, goals_summary, goals_page, goals_get, events_get, workspace_get, workspace_search, workspace_list, workspace_create, workspace_save, workspace_delete, outbox_count, outbox_statuses, outbox_pending, outbox_pending_for_task, outbox_begin, outbox_acknowledge, task_actions_pending, task_action_prepare, task_action_begin, task_action_acknowledge, local_storage_status, session_vault_read, session_vault_write, session_vault_clear, tasks_list, tasks_create, tasks_set_completed, tasks_rename, tasks_delete, tasks_set_planning, tasks_scheduled, project_progress, goals_list, goals_create, goals_save, goals_delete, finance_page, finance_list, finance_totals, finance_create, finance_delete, events_list, events_create, events_save, events_delete, notifications_list, notifications_set, budgets_list, budgets_set])
         .run(tauri::generate_context!())
         .expect("Metis could not start");
 }
@@ -458,3 +462,24 @@ async fn automations_messages(app:tauri::AppHandle,owner:TaskOwner,offset:u32,un
 
 #[tauri::command]
 async fn automations_read(app:tauri::AppHandle,owner:TaskOwner,id:String,read:bool)->Result<(),TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::automations::read_message(&path,&owner,&id,read)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+
+#[tauri::command]
+async fn desktop_session(app:tauri::AppHandle,owner:Option<TaskOwner>,expires:i64,sequence:u64)->Result<(),TaskError>{tauri::async_runtime::spawn_blocking(move||desktop_runtime::bind(&app,owner,expires,sequence)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+
+#[tauri::command]
+async fn desktop_status(app:tauri::AppHandle,owner:TaskOwner)->Result<serde_json::Value,TaskError>{tauri::async_runtime::spawn_blocking(move||desktop_runtime::status(&app,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+
+#[tauri::command]
+async fn desktop_config(app:tauri::AppHandle,owner:TaskOwner,payload:Option<storage::desktop::Preferences>,digest:Option<String>)->Result<serde_json::Value,TaskError>{tauri::async_runtime::spawn_blocking(move||desktop_runtime::config(&app,&owner,payload,digest.as_deref())).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+
+#[tauri::command]
+async fn desktop_pause(app:tauri::AppHandle,owner:TaskOwner,paused:bool)->Result<(),TaskError>{tauri::async_runtime::spawn_blocking(move||desktop_runtime::pause(&app,&owner,paused)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+
+#[tauri::command]
+async fn desktop_retry(app:tauri::AppHandle,owner:TaskOwner,id:String)->Result<(),TaskError>{tauri::async_runtime::spawn_blocking(move||desktop_runtime::retry(&app,&owner,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+
+#[tauri::command]
+async fn desktop_test(app:tauri::AppHandle,owner:TaskOwner)->Result<(),TaskError>{tauri::async_runtime::spawn_blocking(move||desktop_runtime::test(&app,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+
+#[tauri::command]
+async fn desktop_exit(app:tauri::AppHandle)->Result<(),TaskError>{tauri::async_runtime::spawn_blocking(move||desktop_runtime::exit(&app)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}

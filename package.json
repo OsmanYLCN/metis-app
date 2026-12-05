@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.57.0",
+  "version": "0.58.0",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -46,7 +46,8 @@
     "test:files": "node scripts/test-files.mjs",
     "test:files-ui": "playwright test --config playwright.files.config.ts",
     "test:automations": "node scripts/test-automations.mjs",
-    "test:automations-ui": "playwright test --config playwright.automations.config.ts"
+    "test:automations-ui": "playwright test --config playwright.automations.config.ts",
+    "test:desktop-ui": "playwright test --config playwright.desktop.config.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.15",

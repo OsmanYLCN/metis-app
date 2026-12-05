@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.57.0 · SQLite şema 22 · **Paket 6 / 1 hazır: otomasyon kuralları, yerel zamanlama, görev/not/bildirim eylemleri, geçmiş ve güvenli tekrar. Kural eşitlemesi için 0017 SQL gerekli; Windows bildirimi ve sistem tepsisi ikinci bölümde.**
+Windows masaüstü v0.58.0 · SQLite şema 23 · **Paket 6 geliştirme tamamlandı: otomasyonlar, Windows bildirimleri, sessiz saatler, sistem tepsisi ve yerel arka plan çalışma. Son kurulum sürümünde OS kabul kontrolü bekliyor.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -24,9 +24,9 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
 
-## Paket 6: otomasyonlar — 1/2
+## Paket 6: otomasyonlar ve Windows bildirimleri — 2/2
 
-[0017 SQL kurulumu, kullanım ve sınırlar](docs/package-6.md). Yeni kurallar ve bu cihazda otomatik çalışma varsayılan kapalıdır. Önizleme veri oluşturmaz; aynı tetikleyicinin sonucu ve geçmişi birlikte saklanır. Kural tanımları eşitlenir, çalışma izni/geçmiş/bildirimler cihaz bazındadır. Windows bildirimi ve sistem tepsisi ikinci bölümde tamamlanacak.
+[0017 SQL kurulumu, kullanım ve sınırlar](docs/package-6.md). Yeni kurallar ve bu cihazda otomatik çalışma varsayılan kapalıdır. Önizleme veri oluşturmaz; aynı tetikleyicinin sonucu ve geçmişi birlikte saklanır. Kural tanımları eşitlenir, çalışma izni/geçmiş/bildirimler cihaz bazındadır. Windows bildirimleri ve sistem tepsisi Bildirimler ekranından ayrıca açılır. Bu ikinci bölüm yeni Supabase SQL gerektirmez; 0017 daha önce uygulanmadıysa kural eşitlemesi için gereklidir.
 
 ## Paket 5: notlar ve dosyalar — geliştirme tamamlandı
 

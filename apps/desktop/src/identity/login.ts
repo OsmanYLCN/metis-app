@@ -1,3 +1,4 @@
+import {bindDesktopSession} from '../desktop/session';
 import { API_URL } from '../api/health';
 import { type LoginConfig, loginSettings } from './config';
 import { readIdentityStatus } from './session';
@@ -295,7 +296,7 @@ export class LoginStore {
     }
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  private publish(view: LoginView) { this.view = view; this.listeners.forEach(listener => listener()); }
+  private publish(view: LoginView) { this.view = view; bindDesktopSession(this.config,view); this.listeners.forEach(listener => listener()); }
   private clear() { this.accessToken = null; this.refreshToken = null; clearTimeout(this.timer); this.timer = undefined; }
   private disk<T>(action: () => Promise<T>): Promise<T> {
     const result = this.diskQueue.then(action);

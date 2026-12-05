@@ -38,6 +38,7 @@ const TABLES:&[Table]=&[
  Table{name:"automation_rules",columns:&["id","payload"],nullable:&[]},
  Table{name:"automation_runs",columns:&["id","rule_id","event_key","status","output_kind","output_id","title","message","created_at"],nullable:&[]},
  Table{name:"automation_messages",columns:&["id","title","body","source_kind","source_id","is_read","created_at"],nullable:&[]},
+ Table{name:"notification_deliveries",columns:&["id","kind","source_id","title","status","attempts","last_attempt"],nullable:&[]},
 ];
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,6 +88,7 @@ pub(super) fn normalize(s:&mut Snapshot){
  if s.format==1&&s.schema==19&&s.tables.len()==19{s.tables.extend([Vec::new(),Vec::new()]);s.schema=20;}
  if s.format==1&&s.schema==20&&s.tables.len()==21{s.tables.extend([Vec::new(),Vec::new(),Vec::new()]);s.schema=21;}
  if s.format==1&&s.schema==21&&s.tables.len()==24{s.tables.extend([Vec::new(),Vec::new(),Vec::new()]);s.schema=22;}
+ if s.format==1&&s.schema==22&&s.tables.len()==27{s.tables.push(Vec::new());s.schema=23;}
 }
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}
@@ -176,6 +178,8 @@ fn recovery_schema13_snapshot_remains_readable(){
 // Static table allowlist; callers own the transaction. Never executes archive-supplied SQL.
 pub(super) fn install(db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<(),TaskError>{
  validate(s,owner)?;
+ db.query("DELETE FROM desktop_preferences WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?;
+ db.query("DELETE FROM desktop_scan WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?;
  db.query("DELETE FROM automation_settings WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?;
  db.query("DELETE FROM cadence_settings WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?;
  db.query("DELETE FROM outbox_delivery WHERE sequence IN (SELECT sequence FROM task_outbox WHERE project_ref=?1 AND user_id=?2)",&[&owner.project_ref,&owner.user_id])?;
@@ -202,6 +206,7 @@ pub(super) fn install(db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<(),Ta
  db.query("UPDATE cadence_records SET source_id=?5,day=?6 WHERE project_ref=?1 AND user_id=?2 AND kind=?3 AND id=?4",&[&owner.project_ref,&owner.user_id,&row[0],&row[1],p["ruleId"].as_str().unwrap_or(""),p["day"].as_str().unwrap_or("")])?;}
  super::files::validate_storage(db,owner)?;
  super::automations::validate_storage(db,owner)?;
+ super::desktop::validate_storage(db,owner)?;
  for r in db.query("SELECT payload FROM note_history WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[0]).map_err(|_|err())?;if !super::inbox::import_valid("note",&p){return Err(err())}}
  for r in db.query("SELECT payload FROM note_details WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[0]).map_err(|_|err())?;if !super::notes::valid(&p){return Err(err())}}
  for r in db.query("SELECT kind,payload FROM money_records WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[1]).map_err(|_|err())?;if !super::money::valid(&r[0],&p){return Err(err())}}

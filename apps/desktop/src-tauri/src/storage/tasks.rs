@@ -25,7 +25,7 @@ pub struct TaskPage { pub items: Vec<Task>, pub has_more: bool }
 pub struct ProjectProgress { pub project_id:String,pub total:u32,pub completed:u32,pub overdue:u32 }
 
 impl TaskOwner {
-    pub(super) fn validate(&self) -> Result<(), TaskError> {
+    pub(crate) fn validate(&self) -> Result<(), TaskError> {
         let project = self.project_ref.as_bytes();
         let user = self.user_id.as_bytes();
         if project.is_empty() || project.len() > 63 || !project[0].is_ascii_alphanumeric()
