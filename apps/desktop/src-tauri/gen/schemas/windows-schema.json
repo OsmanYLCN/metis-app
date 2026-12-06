@@ -177,6 +177,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the assistant_action command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-action",
+          "markdownDescription": "Enables the assistant_action command without any pre-configured scope."
+        },
+        {
           "description": "Enables the assistant_begin command without any pre-configured scope.",
           "type": "string",
           "const": "allow-assistant-begin",
@@ -205,6 +211,12 @@
           "type": "string",
           "const": "allow-assistant-list",
           "markdownDescription": "Enables the assistant_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the assistant_share command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-share",
+          "markdownDescription": "Enables the assistant_share command without any pre-configured scope."
         },
         {
           "description": "Enables the assistant_update command without any pre-configured scope.",
@@ -1005,6 +1017,12 @@
           "markdownDescription": "Enables the workspace_summary command without any pre-configured scope."
         },
         {
+          "description": "Denies the assistant_action command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-action",
+          "markdownDescription": "Denies the assistant_action command without any pre-configured scope."
+        },
+        {
           "description": "Denies the assistant_begin command without any pre-configured scope.",
           "type": "string",
           "const": "deny-assistant-begin",
@@ -1033,6 +1051,12 @@
           "type": "string",
           "const": "deny-assistant-list",
           "markdownDescription": "Denies the assistant_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_share command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-share",
+          "markdownDescription": "Denies the assistant_share command without any pre-configured scope."
         },
         {
           "description": "Denies the assistant_update command without any pre-configured scope.",

@@ -12,6 +12,7 @@ pub(super) fn combine(kind:&str,base:&Option<Value>,local:&Option<Value>,remote:
  if remote==base{return Ok(local.clone())}
  let (Some(b),Some(l),Some(r))=(base,local,remote)else{return Err("deleteEdit".into())};
  let groups:Vec<Vec<&str>>=match kind{
+  "assistant"=>return Err("assistantConversation".into()),
   "note"=>vec![vec!["title"],vec!["body"],vec!["pinned"],vec!["state"],vec!["library"]],
   "project"=>vec![vec!["title"],vec!["body"],vec!["state"],vec!["pinned"],vec!["work"]],
   "practice"=>vec![vec!["title"],vec!["details"],vec!["mode","startDate","timeZone","recurrence","steps","target","unit"],vec!["goalId"],vec!["projectId"],vec!["paused"]],

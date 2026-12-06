@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-share"
+description = "Enables the assistant_share command without any pre-configured scope."
+commands.allow = ["assistant_share"]
+
+[[permission]]
+identifier = "deny-assistant-share"
+description = "Denies the assistant_share command without any pre-configured scope."
+commands.deny = ["assistant_share"]

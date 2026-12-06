@@ -28,7 +28,7 @@ public static class WorkspaceModule
             || op.Payload.ValueKind!=JsonValueKind.Object) return false;
         if(kind=="taskPlan") return op.Action=="update" && DomainPayload.Planning(op.Payload);
         var props=op.Payload.EnumerateObject().ToArray();
-        if(op.Action=="delete") return props.Length==0;
+        if(op.Action=="delete") return kind!="assistant" && props.Length==0;
         if(DomainPayload.IsKind(kind)) return DomainPayload.Valid(kind,op.Payload);
         if(op.Payload.TryGetProperty("work",out var work)&&(kind!="project"||!WorkPayload.Valid("project",work)))return false;
         if(op.Payload.TryGetProperty("library",out var library)&&(kind!="note"||!NotePayload.Valid(library)))return false;
@@ -54,9 +54,9 @@ public static class WorkspaceModule
         try
         {
             // Bound actual bytes, including chunked requests, before parsing JSON.
-            var bytes=new byte[131073];var count=0;
+            var maximum=kind=="assistant"?8*1024*1024:131072;var bytes=new byte[maximum+1];var count=0;
             while(count<bytes.Length) { var read=await context.Request.Body.ReadAsync(bytes.AsMemory(count),context.RequestAborted);if(read==0)break;count+=read; }
-            if(count>131072) return Invalid();
+            if(count>maximum) return Invalid();
             op=JsonSerializer.Deserialize<WorkspaceOperation>(bytes.AsSpan(0,count),Json);
             if(op is null || !Valid(kind,op)) return Invalid();
         }
@@ -124,6 +124,10 @@ public sealed class WorkspaceWriter : IAsyncDisposable
             {
                 guard.Parameters.AddWithValue(NpgsqlDbType.Text,project);
                 if(await guard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
+            }
+            if(kind=="assistant") {
+                await using var assistantGuard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=18 AND name='assistant')",connection,tx);
+                if(await assistantGuard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
             }
             if(kind=="automation") {
                 await using var automationGuard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=17 AND name='automations')",connection,tx);

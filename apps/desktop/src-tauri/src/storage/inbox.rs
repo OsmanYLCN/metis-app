@@ -50,6 +50,7 @@ fn state(db:&Connection,o:&TaskOwner)->Result<Status,TaskError>{
 }
 pub fn status(path:&Path,o:&TaskOwner)->Result<Status,TaskError>{o.validate()?;state(&open(path)?,o)}
 fn fields(kind:&str)->Result<&'static [&'static str],TaskError>{Ok(match kind{
+ "assistant"=>&["title","archived","turns","actions"],
  "automation"=>&["title","enabled","trigger","at","timeZone","startDate","weekdays","projectId","action","actionTitle","body","lifecycle"],
  "file"=>&["title","folderId","noteId","bytes","sha256","chunks","lifecycle"],
  "folder"=>&["title","parentId","lifecycle"],
@@ -63,6 +64,7 @@ fn fields(kind:&str)->Result<&'static [&'static str],TaskError>{Ok(match kind{
  "finance"=>&["title","direction","category","amountCents","entryDate","currency","book"],"budget"=>&["month","category","limitCents","currency"],_=>return Err(bad())})}
 pub(super) fn canonical(kind:&str,p:&Value)->Result<Value,TaskError>{
  if !p.is_object(){return Err(bad())}
+ if kind=="assistant"{let v=Value::Object(fields(kind)?.iter().map(|k|Ok(((*k).into(),p.get(*k).cloned().ok_or_else(bad)?))).collect::<Result<serde_json::Map<_,_>,TaskError>>()?);super::assistant::parse(&v)?;return Ok(v)}
  if kind=="automation"{let v=Value::Object(fields(kind)?.iter().map(|k|Ok(((*k).into(),p.get(*k).cloned().ok_or_else(bad)?))).collect::<Result<serde_json::Map<_,_>,TaskError>>()?);super::automations::parse(&v)?;return Ok(v)}
  if matches!(kind,"file"|"folder"){let v=Value::Object(fields(kind)?.iter().map(|k|Ok(((*k).into(),p.get(*k).cloned().ok_or_else(bad)?))).collect::<Result<serde_json::Map<_,_>,TaskError>>()?);if !super::files::valid(kind,&v){return Err(bad())}return Ok(v)}
  if matches!(kind,"account"|"transfer"|"installment"){let mut out=serde_json::Map::new();for k in fields(kind)?{out.insert((*k).into(),p.get(*k).cloned().ok_or_else(bad)?);}if kind=="account"{if let Some(c)=p.get("card"){out.insert("card".into(),c.clone());}}let v=Value::Object(out);if !super::money::valid(kind,&v){return Err(bad())}return Ok(v)}
@@ -98,7 +100,7 @@ pub fn stage(path:&Path,o:&TaskOwner,expected:&str,page:Page)->Result<Status,Tas
   if item.snapshot.get("id").and_then(Value::as_str).and_then(id)!=Some(key.clone())||item.snapshot.get("revision").and_then(Value::as_i64)!=Some(item.revision)
    || item.snapshot.get("deletedAt").is_none()||item.deleted!=!item.snapshot["deletedAt"].is_null(){return Err(bad())}
   canonical(&item.entity,&item.snapshot)?;
-  let data=serde_json::to_string(&item.snapshot).map_err(|_|bad())?;if data.len()>131072{return Err(bad())}
+  let data=serde_json::to_string(&item.snapshot).map_err(|_|bad())?;if data.len()>if item.entity=="assistant"{2*1024*1024}else{131072}{return Err(bad())}
   let old=db.query("SELECT revision FROM inbox_records WHERE project=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,&item.entity,&key])?;
   if old.first().is_some_and(|r|r[0].parse::<i64>().map_or(true,|r|r>=item.revision)){return Err(TaskError::Conflict)}
   db.query("INSERT INTO inbox_records VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(project,user_id,entity,id) DO UPDATE SET revision=excluded.revision,deleted=excluded.deleted,snapshot=excluded.snapshot",&[&o.project_ref,&o.user_id,&item.entity,&key,&item.revision.to_string(),if item.deleted{"1"}else{"0"},&data])?;
@@ -110,6 +112,7 @@ pub fn stage(path:&Path,o:&TaskOwner,expected:&str,page:Page)->Result<Status,Tas
  let result=state(&db,o)?;tx.commit()?;Ok(result)
 }
 pub(super) fn local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value)->Result<Option<Value>,TaskError>{
+ if kind=="assistant"{return super::assistant::local(db,o,key)}
  if kind=="automation"{return super::automations::local(db,o,key)}
  if matches!(kind,"file"|"folder"){return super::files::local(db,o,kind,key)}
  if matches!(kind,"account"|"transfer"|"installment"){return super::money::local(db,o,kind,key)}
@@ -413,6 +416,7 @@ pub(super) fn valid_day(s:&str)->bool{
 }
 fn valid_clock(s:&str)->bool{let b=s.as_bytes();b.len()==5&&b[2]==b':'&&[0,1,3,4].iter().all(|&i|b[i].is_ascii_digit())&&s[..2].parse::<u8>().is_ok_and(|h|h<24)&&s[3..].parse::<u8>().is_ok_and(|m|m<60)}
 pub(super) fn import_valid(kind:&str,p:&Value)->bool{
+ if kind=="assistant"{return super::assistant::parse(p).is_ok()}
  if kind=="automation"{return super::automations::parse(p).is_ok()}
  if matches!(kind,"file"|"folder"){return super::files::valid(kind,p)}
  if kind=="note"&&!super::notes::valid(&p.get("library").cloned().unwrap_or_else(super::notes::empty)){return false}
@@ -470,6 +474,7 @@ pub(super) fn apply_record(path:&Path,db:&Connection,cache:&Connection,o:&TaskOw
 
 pub(super) fn write_local(db:&Connection,o:&TaskOwner,kind:&str,key:&str,cloud:&Value,deleted:bool,exists:bool)->Result<(),TaskError>{
  let normalized=canonical(kind,cloud)?;if !import_valid(kind,&normalized){return Err(bad())}
+ if kind=="assistant"{return super::assistant::import(db,o,key,&normalized,deleted)}
  if kind=="automation"{return super::automations::write(db,o,key,&normalized,deleted)}
  if matches!(kind,"file"|"folder"){return super::files::write(db,o,kind,key,&normalized,deleted)}
  if matches!(kind,"account"|"transfer"|"installment"){return super::money::write(db,o,kind,key,&normalized,deleted)}

@@ -58,7 +58,7 @@ public sealed partial class PostgresTaskReader
             }
             if (cursor is not null && (cursor.Epoch!=epoch || cursor.Position>head)) throw new ChangeCursorException();
             var position=cursor?.Position ?? 0;
-            var items=new List<ChangeItem>();
+            var items=new List<ChangeItem>();var pageBytes=0;var bounded=false;
             await using (var query = new NpgsqlCommand("SELECT position,entity,entity_id,revision,deleted,snapshot::text FROM metis.changes WHERE user_id=$1 AND position>$2 AND position<=$3 ORDER BY position LIMIT $4",connection,transaction))
             {
                 query.Parameters.Add(new NpgsqlParameter { NpgsqlDbType=NpgsqlDbType.Uuid, Value=account });
@@ -70,12 +70,15 @@ public sealed partial class PostgresTaskReader
                 {
                     var next=rows.GetInt64(0);
                     if(next!=position+1) throw new TaskStoreUnavailableException();
-                    position=next;
                     using var document=JsonDocument.Parse(rows.GetString(5));
+                    var bytes=JsonSerializer.SerializeToUtf8Bytes(document.RootElement).Length+512;
+                    if(items.Count>0&&pageBytes+bytes>4*1024*1024){bounded=true;break;}
+                    if(bytes>7*1024*1024)throw new TaskStoreUnavailableException();
+                    pageBytes+=bytes;position=next;
                     items.Add(new(position.ToString(CultureInfo.InvariantCulture),rows.GetString(1),rows.GetGuid(2).ToString(),rows.GetInt64(3),rows.GetBoolean(4),document.RootElement.Clone()));
                 }
             }
-            if (items.Count<limit && position!=head) throw new TaskStoreUnavailableException();
+            if (!bounded && items.Count<limit && position!=head) throw new TaskStoreUnavailableException();
             await transaction.CommitAsync(cancel);
             return new(1,items,new ChangeCursor(epoch,account,position).ToString(),position<head);
         }

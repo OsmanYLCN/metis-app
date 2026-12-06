@@ -144,6 +144,6 @@
     "allow-assistant-update",
     "allow-assistant-context",
     "allow-assistant-begin",
-    "allow-assistant-finish"
+    "allow-assistant-finish", "allow-assistant-share", "allow-assistant-action"
   ]
 }

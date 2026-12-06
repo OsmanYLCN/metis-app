@@ -1,10 +1,10 @@
 # Paket 7 — Asistan
 
-6 Aralık 2026 · v0.59.0 · SQLite 24 · ilk bölüm (1/2).
+6 Aralık 2026 · v0.60.0 · SQLite 25 · ikinci bölüm (2/2), geliştirme tamamlandı.
 
 Bu bölüm: sohbet ekranı, başlık/arşiv, kalıcı yerel geçmiş ve yedek, seçerek bağlam paylaşma, gönderim önizlemesi, isteğe bağlı geçmiş, yerel demo, API üzerinden OpenAI adaptörü, günlük kullanım sınırı ve belirsiz isteklerde tekrar koruması. Canlı bir sağlayıcı bağlanmadı, ücretli çağrı yapılmadı. Demo ve test yanıtları gerçek model sonucu değildir.
 
-İkinci bölüm: önerilerin açık onayla görev/not gibi sınırlı işlemlere dönüşmesi, işlem doğrulaması/geçmişi, sohbetlerin merkezi eşitleme ve çakışma desteği. Bu iki bölüm tamamlanmadan Paket 7 bütünü bitmiş sayılmaz. Paket 8'e geçilmedi.
+İkinci bölüm tamamlandı: onaylı görev/not oluşturma, kalıcı işlem kayıtları, sohbet bazlı eşitleme izni ve mevcut merkezi veri/çakışma akışına bağlantı. Canlı sağlayıcı, 0018 SQL'in kullanıcının Supabase projesinde uygulanması ve iki fiziksel cihaz kabulü bu geliştirme doğrulaması değildir. Paket 8'e geçilmedi.
 
 ## Hemen kullan
 
@@ -46,7 +46,7 @@ Anahtar, mevcut `metis-local-api` .NET User Secrets alanına standart girdi üze
 - Geçmiş açılırsa yalnızca bu sohbetin son 3 tamamlanmış soru/yanıt çifti gönderilir. Önceki yanıtlar daha eski paylaşılmış bilgileri içerebilir; önizleme bunu açıkça belirtir.
 - Seçili kayıt önizlemeden sonra değişirse gönderim durur. **Bağlamı yenile**, metni yeniden incele ve tekrar onayla. Eski onayla yeni içerik gönderilmez.
 - Paylaşılan metin kopyaları, hangi bağlamla yanıt alındığının görülebilmesi için sohbetin içinde saklanır. Kaynak kaydı sonradan değiştirmek/silmek eski sohbet kopyasını silmez.
-- Sağlayıcı çıktısı metin olarak gösterilir; HTML, komut, bağlantı takibi veya araç eylemi çalıştırılmaz. Sistem istemi bağlamı güvenilmeyen referans veri olarak tanımlar. Eylem uygulama yetkisi bu bölümde yoktur.
+- Sağlayıcı çıktısı metin olarak gösterilir; HTML, komut, bağlantı takibi veya araç eylemi çalıştırılmaz. Sistem istemi bağlamı güvenilmeyen referans veri olarak tanımlar. Sağlayıcının eylem uygulama yetkisi yoktur. Yerel görev/not oluşturma yalnızca aşağıdaki ayrı kullanıcı onayıyla çalışır.
 
 ## Kullanım ve tekrar sınırları
 
@@ -64,10 +64,44 @@ Sağlayıcı adresi sabit HTTPS OpenAI adresidir; istemci URL, model, anahtar, s
 
 ## Veri ve doğrulama
 
-SQLite 24 otomatik uygulanır; yeni Supabase SQL yoktur. `assistant_threads` hesap ve taşınabilir yedeğe dahildir. Eski şema 23 yedekleri boş sohbet tablosuyla yükseltilir. Sağlayıcı anahtarı ve sunucu kullanım günlüğü masaüstü yedeğine girmez. Sohbetler bu bölümde merkezi eşitlemeye dahil değildir.
+SQLite 25 otomatik uygulanır; bulut için 0018 SQL gerekir. `assistant_threads`, `assistant_permissions`, `assistant_receipts` hesap ve taşınabilir yedeğe dahildir. Eski şema 23/24 yedekleri boş yeni tablolarla yükseltilir. Sağlayıcı anahtarı ve sunucu kullanım günlüğü masaüstü yedeğine girmez. Yedekten dönüşte mevcut uzlaştırma koruması devam eder.
 
 Odaklı kontroller: native SQLite bağlam/sahiplik, eski önizleme reddi, kalıcı bekleyen istek, idempotent yanıt, arşiv, geçmiş sınırı ve yedek; API kimlik doğrulama/izinli alanlar, hesap ayrımı, ortak kota, kalıcı rezervasyon, tekrar ve belirsiz sonuç; Edge üzerinde demo, seçim/önizleme, izin, kesinti sonrası aynı istek ve arşiv. API ve arayüz sağlayıcı testleri sentetik yanıt kullanır; gerçek anahtar, gerçek finans verisi veya ücretli çağrı yoktur. Kurulum paketi oluşturulmaz.
 
-### Bu bölümün kontrol sonucu
+### İlk bölümün kontrol sonucu
 
 6 Aralık 2026: arayüz üretim derlemesi geçti; yerel depolama sürümü için 6 test, Asistan native depolaması için 2 test, API sözleşme kontrolü ve Edge sohbet senaryosu geçti. Yapılandırma betiğinin PowerShell sözdizimi doğrulandı; betik gerçek anahtarla çalıştırılmadı. Vite tek JavaScript parçasının 500 kB üzerinde olduğunu bildirdi (yaklaşık 580 kB, gzip 159 kB); bu bir derleme hatası değil, sonraki performans çalışmasına kalan paket bölme ihtiyacıdır. EXE/kurulum paketi üretilmedi.
+
+## Yeni bölümün kullanımı
+
+1. Asistan'da bir yanıtın altındaki **Göreve dönüştür** veya **Nota dönüştür** düğmesine bas.
+2. **Oluşacak başlık** ve **Oluşacak içerik** alanlarını düzenle. Başlangıç başlığı sorundan, içerik yanıttan gelir; otomatik anlamsal eylem çıkarımı yapılmaz.
+3. Önizlemeyi inceleyip onay kutusunu işaretle → **Onayla ve oluştur**. Başlığı/içeriği değiştirmek onayı kaldırır; **Vazgeç** hiçbir kayıt oluşturmaz.
+4. Yanıt altında oluşan işlem geçmişini açıp **Oluşturulan kaydı aç** düğmesini kullan. Görev açık, tarihsiz ve projesiz oluşturulur; içerik açıklamasına yazılır. Not aktif oluşturulur. Düzenlemeye ilgili modülde devam edilir.
+
+Bir yanıt her türden en fazla bir kayıt oluşturabilir. İşlem ve kayıt aynı SQLite transaction içinde yazılır. Sabit hedef kimliği ve bağımsız işlem makbuzu, tekrar tıklama/kesinti/diğer cihazdan gelen geçmişin ikinci kayıt üretmesini önler. İçe alınan işlem geçmişi hiçbir eylem çalıştırmaz. Oluşan görev/not ayrı bir çalışma alanı kaydıdır; sohbeti arşivlemek onu silmez. Silinen bir çıktıyı aynı işlem yeniden oluşturmaz. Çakışma veya yedekten dönüş uzlaştırması çözülmeden yeni işlem uygulanmaz. Mevcut kayıt düzenleme/silme, finans işlemi, komut çalıştırma ve toplu eylem bu dar izinli eylem kümesine dahil değildir.
+
+## Supabase'de yapılacak tek yeni adım
+
+1. [0018_assistant.sql](../services/api/Database/Migrations/0018_assistant.sql) dosyasını açıp **tamamını** kopyala.
+2. Supabase'de bu projenin **SQL Editor** bölümüne gir → **New query** → yapıştır → **Run**. İçinde değiştirilecek parola veya yer tutucu yok. Önceki 0017 uygulanmış olmalı; dosyayı bir kez çalıştır.
+3. API terminalinde **Ctrl+C** → `npm.cmd run dev:api`. Masaüstünü yeniden aç: `npm.cmd run desktop`.
+4. Asistan'da istediğin sohbeti aç. Bulut bölümündeki kapsamı oku, onay kutusunu işaretle → **Sohbeti bulut eşitlemesine aç**.
+5. **Veri ve eşitleme** ekranından mevcut elle gönderim/alım veya otomatik eşitleme akışını kullan. SQL'i uygulamadan yerel sohbet ve onaylı görev/not oluşturma kullanılabilir.
+
+Yeni ve eski yerel sohbetler varsayılan olarak paylaşılmaz. İzin yalnızca seçilen sohbetin mevcut/sonraki mesajlarını, bağlam kopyalarını ve işlem geçmişini kapsar. OpenAI'ye gönderim izninden ayrıdır; bulut izni model çağrısı yapmaz. Oluşan görev/not, sohbet izninden bağımsız olarak mevcut çalışma alanı eşitleme ayarına tabidir.
+
+Buluttan alınan sohbet kendi hesabında eşitlemeye açık gelir; yeni görev/not çalıştırılmaz. Çıktı kaydı sohbetten sonra ayrı sırada gelirse kaydı açmak için o modülün eşitlemesinin bitmesini bekle. Bu sürümde sohbet bazlı izni geri alma/buluttaki kopyayı silme yoktur; otomatik gönderimi **Veri ve eşitleme** ekranından kapatabilir, özel yeni mesajlar için paylaşılmamış yeni bir sohbet açabilirsin. Arşivleme bulut kopyasını silmez veya eşitlemeyi durdurmaz.
+
+İki cihaz aynı konuşmayı değiştirirse tüm konuşma için açık çakışma oluşur; mesajlar veya onay kayıtları sessizce harmanlanmaz. Karşılaştırmada sorular, yanıtlar, paylaşılan bağlam/geçmiş ve işlem bilgileri okunabilir. Seçim öncesi güvenlik yedeği alınır. Açık ekran yerel taslağını korur; bulut değişiminden sonra **Sohbeti yenile** ile son sürümü yükle. Bu sürümde kalıcı sohbet silme yerine arşivleme kullanılır.
+
+## İkinci bölüm doğrulaması
+
+- 3 native Asistan senaryosu: onay/CAS reddi, atomik görev/not oluşturma ve tekrar makbuzu; izinsiz sohbetin gönderim listesinde olmaması; iki ayrı yerel veri alanında aktarım, eylemsiz içe alma, çakışma çözümü ve yedek korunması.
+- ASP.NET sözleşmesi: sohbet alanları, izinli geçmiş rolleri ve eylemler; mevcut sağlayıcı/kota kontrolleri. Canlı sağlayıcıya çağrı yapılmadı.
+- PGlite üzerinde 0001–0018 migration zinciri, yazma/tekrar/sürüm çakışması, arşiv, değişiklik akışı ve hesap izolasyonu geçti. Bu, kullanıcının Supabase kurulumunun doğrulandığı anlamına gelmez.
+- Edge senaryosu: düzenlenebilir görev önizlemesi, onay sıfırlama, işlem geçmişi ve paylaşım onayı geçti. UI/API sağlayıcı yanıtları sentetikti.
+
+Arayüz üretim derlemesi, yerel depolama sürümünün 6 testi ve SQLite 25 ilk açılış/migration kontrolü geçti. Derleyicinin yaklaşık 586 kB JavaScript parçası uyarısı devam ediyor (gzip 160 kB); paket bölme/performans düzenlemesi sonraki arayüz çalışmasına kalıyor. Büyük sohbetlerde değişiklik sayfası kayıt sayısının yanında serileştirilmiş bayt bütçesiyle de sınırlandırılır; bir sonraki sayfa tüketilmeyen kayıttan devam eder.
+
+EXE veya kurulum paketi üretilmedi. Canlı sağlayıcı ve son iki fiziksel cihaz kabulü yapılmadı. Sıradaki onaylı geliştirme paketi: Paket 8 (Genel Bakış, ortak arama/komut paleti, hızlı ekleme, analiz ve ayarlar).

@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.59.0 · SQLite şema 24 · **Paket 7 / 1 hazır: Asistan sohbetleri, seçili bağlam, yerel demo ve isteğe bağlı OpenAI adaptörü, kalıcı geçmiş/yedek ve günlük kullanım sınırları. Onaylı eylemler ve sohbet eşitlemesi ikinci bölümde.**
+Windows masaüstü v0.60.0 · SQLite şema 25 · **Paket 7 / 2 hazır: Asistan sohbeti, izinli bağlam ve sağlayıcı sınırlarına ek olarak onaylı görev/not oluşturma, işlem geçmişi, sohbet bazlı bulut paylaşımı ve çakışma yönetimi. 0018 SQL kurulumu gerekli.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -20,13 +20,13 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | Veri ve eşitleme | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | İsteğe bağlı alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
 | Dosyalar | Klasörler, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
 | Otomasyonlar | Gün/saat/proje koşulları, görev tarihi tetikleyicisi, görev/not/bildirim, önizleme ve geçmiş | Kural eşitlemesi için 0017; yerel işlem motoru, opt-in çalışma ve yedek. Uygulama kapalıyken çalışmaz |
-| Asistan | Hesap bazlı sohbet, başlık/arşiv, seçilen kayıt ve geçmiş önizlemesi, açıkça etiketli demo, yerel yedek | İsteğe bağlı OpenAI adaptörü API tarafında; günlük ortak kullanım rezervasyonu ve tekrar makbuzu. Canlı bağlantı kapalı; sohbet eşitlemesi/onaylı eylemler sonraki bölümde |
+| Asistan | Hesap bazlı sohbet, başlık/arşiv, seçilen kayıt ve geçmiş önizlemesi, açıkça etiketli demo, yerel yedek | İsteğe bağlı OpenAI adaptörü API tarafında; günlük ortak kullanım rezervasyonu ve tekrar makbuzu. Canlı bağlantı kapalı; onaylı görev/not oluşturma ve 0018 ile sohbet bazlı izinli eşitleme/çakışma desteği hazır |
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
 
-## Paket 7: Asistan — 1/2
+## Paket 7: Asistan — 2/2
 
-[Kullanım, sağlayıcı kurulumu ve sınırlar](docs/package-7.md). İlk kullanım için **Asistan → Yeni sohbet → Yerel demo**. Demo bir model kullanmaz, ücretli çağrı yapmaz. Gerçek sağlayıcı varsayılan kapalıdır; API anahtarı yalnızca sunucudaki geliştirme ayarına girilir. Bu bölüm yeni Supabase SQL gerektirmez. Öneriler henüz çalışma alanında eylem uygulamaz; sohbet eşitlemesi ve onaylı eylemler ikinci bölümde tamamlanacak.
+[Kullanım, sağlayıcı kurulumu ve sınırlar](docs/package-7.md). İlk kullanım için **Asistan → Yeni sohbet → Yerel demo**. Demo bir model kullanmaz, ücretli çağrı yapmaz. Gerçek sağlayıcı varsayılan kapalıdır; API anahtarı yalnızca sunucudaki geliştirme ayarına girilir. Sohbet eşitlemesi için 0018 SQL uygulanır. Yanıt altından görev/not taslağı açıp içeriği düzenleyerek açık onayla oluşturabilirsin. Sohbetler ayrıca izin vermedikçe yerel kalır; onaylı işlem kayıtları ve eşitleme izinleri yedeklere dahildir.
 
 ## Paket 6: otomasyonlar ve Windows bildirimleri — 2/2
 

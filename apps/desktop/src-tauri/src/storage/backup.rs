@@ -40,6 +40,8 @@ const TABLES:&[Table]=&[
  Table{name:"automation_messages",columns:&["id","title","body","source_kind","source_id","is_read","created_at"],nullable:&[]},
  Table{name:"notification_deliveries",columns:&["id","kind","source_id","title","status","attempts","last_attempt"],nullable:&[]},
  Table{name:"assistant_threads",columns:&["id","payload"],nullable:&[]},
+ Table{name:"assistant_permissions",columns:&["id"],nullable:&[]},
+ Table{name:"assistant_receipts",columns:&["id","payload"],nullable:&[]},
 ];
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -91,6 +93,7 @@ pub(super) fn normalize(s:&mut Snapshot){
  if s.format==1&&s.schema==21&&s.tables.len()==24{s.tables.extend([Vec::new(),Vec::new(),Vec::new()]);s.schema=22;}
  if s.format==1&&s.schema==22&&s.tables.len()==27{s.tables.push(Vec::new());s.schema=23;}
  if s.format==1&&s.schema==23&&s.tables.len()==28{s.tables.push(Vec::new());s.schema=24;}
+ if s.format==1&&s.schema==24&&s.tables.len()==29{s.tables.extend([Vec::new(),Vec::new()]);s.schema=25;}
 }
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}
