@@ -138,6 +138,12 @@
     "allow-desktop-pause",
     "allow-desktop-retry",
     "allow-desktop-test",
-    "allow-desktop-exit"
+    "allow-desktop-exit",
+    "allow-assistant-list",
+    "allow-assistant-get",
+    "allow-assistant-update",
+    "allow-assistant-context",
+    "allow-assistant-begin",
+    "allow-assistant-finish"
   ]
 }

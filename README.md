@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.58.0 · SQLite şema 23 · **Paket 6 geliştirme tamamlandı: otomasyonlar, Windows bildirimleri, sessiz saatler, sistem tepsisi ve yerel arka plan çalışma. Son kurulum sürümünde OS kabul kontrolü bekliyor.**
+Windows masaüstü v0.59.0 · SQLite şema 24 · **Paket 7 / 1 hazır: Asistan sohbetleri, seçili bağlam, yerel demo ve isteğe bağlı OpenAI adaptörü, kalıcı geçmiş/yedek ve günlük kullanım sınırları. Onaylı eylemler ve sohbet eşitlemesi ikinci bölümde.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -15,14 +15,18 @@ Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLit
 | Takvim, hedefler | Tekrarlar, saat dilimi, tek tarih istisnaları, zaman blokları; görev/proje kaynaklı hedef yüzdesi | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Alışkanlıklar, rutinler | Günlük sayaç/adım işaretleme, geçmiş ve seri; tekrar programı, hedef bağlantısı, elle veya uygulama açıkken isteğe bağlı görev üretimi | Plan ve gün/adım bazlı eşitleme, çakışma çözümü ve yedek desteği; 0012 kurulumu gerekli |
 | Finans, bütçeler | TRY nakit/banka/kredi kartı hesapları, gelir/gider, transfer, taksit planı, hesaplanan ekstre, kısmi/tam ödeme, düzeltme geçmişi, bütçe ve aylık analiz | Hesap/transfer için 0013, kart/taksit için 0014 gerekli; merkezi doğrulama, eşitleme, çakışma ve yedek desteği var |
-| Bildirimler | Uygulama içi hatırlatmalar, erteleme ve filtreler | Sistem bildirimi / arka plan servisi yok |
+| Bildirimler | Uygulama içi hatırlatmalar, erteleme/filtre, Windows bildirimi, sessiz saatler, sistem tepsisi ve yerel arka plan | Tercihler ve teslim kayıtları cihaz bazlı; tam kapalı/uyku halinde çalışma yok |
 | Genel Bakış, analiz, arama | Yerel kayıtlardan hesaplanır | Bağımsız merkezi veri kaynağı değil |
 | Veri ve eşitleme | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | İsteğe bağlı alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
 | Dosyalar | Klasörler, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
 | Otomasyonlar | Gün/saat/proje koşulları, görev tarihi tetikleyicisi, görev/not/bildirim, önizleme ve geçmiş | Kural eşitlemesi için 0017; yerel işlem motoru, opt-in çalışma ve yedek. Uygulama kapalıyken çalışmaz |
-| Asistan | Gezinme iskeleti | Uygulanmadı |
+| Asistan | Hesap bazlı sohbet, başlık/arşiv, seçilen kayıt ve geçmiş önizlemesi, açıkça etiketli demo, yerel yedek | İsteğe bağlı OpenAI adaptörü API tarafında; günlük ortak kullanım rezervasyonu ve tekrar makbuzu. Canlı bağlantı kapalı; sohbet eşitlemesi/onaylı eylemler sonraki bölümde |
 
 Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışmalarda kullanıcı tarafından doğrulandı. 25 Kasım 2026’da canlı Supabase TLS/rol/kurulum ve 0001–0009 hazırlığı yalnızca metadata okuyarak tekrar doğrulandı; canlı hesap üzerinde yazma testi yapılmadı. Health yalnızca API sürecinin canlılığını gösterir. UI testlerinin bazıları mock sağlayıcı/IPC kullanır; native SQLite ve DPAPI testleri gerçek Windows bileşenleriyle sentetik geçici veride çalışır.
+
+## Paket 7: Asistan — 1/2
+
+[Kullanım, sağlayıcı kurulumu ve sınırlar](docs/package-7.md). İlk kullanım için **Asistan → Yeni sohbet → Yerel demo**. Demo bir model kullanmaz, ücretli çağrı yapmaz. Gerçek sağlayıcı varsayılan kapalıdır; API anahtarı yalnızca sunucudaki geliştirme ayarına girilir. Bu bölüm yeni Supabase SQL gerektirmez. Öneriler henüz çalışma alanında eylem uygulamaz; sohbet eşitlemesi ve onaylı eylemler ikinci bölümde tamamlanacak.
 
 ## Paket 6: otomasyonlar ve Windows bildirimleri — 2/2
 

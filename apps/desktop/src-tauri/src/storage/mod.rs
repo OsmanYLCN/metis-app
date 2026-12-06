@@ -22,6 +22,7 @@ pub mod notes;
 pub mod files;
 pub mod automations;
 pub mod desktop;
+pub mod assistant;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -32,7 +33,8 @@ use sha2::{Digest, Sha256};
 use sqlite::{Connection, Transaction};
 use std::{fs, path::Path};
 
-const VERSION: u32 = 23;
+const VERSION: u32 = 24;
+const ASSISTANT_MIGRATION:&str=include_str!("../../migrations/0024_assistant.sql");
 const DESKTOP_MIGRATION:&str=include_str!("../../migrations/0023_desktop_runtime.sql");
 const AUTOMATIONS_MIGRATION:&str=include_str!("../../migrations/0022_automations.sql");
 const FILES_MIGRATION: &str = include_str!("../../migrations/0021_files.sql");
@@ -242,6 +244,9 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     let desktop_checksum=format!("{:x}",Sha256::digest(DESKTOP_MIGRATION.replace("\r\n","\n").as_bytes()));
     if old_version<23{connection.execute(DESKTOP_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(23,'desktop_runtime','{desktop_checksum}'); PRAGMA user_version=23;")).map_err(|_|StorageError::MigrationFailed)?;}
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=23 AND name='desktop_runtime'")?!=desktop_checksum{return Err(StorageError::InvalidSchema)}
+    let assistant_checksum=format!("{:x}",Sha256::digest(ASSISTANT_MIGRATION.replace("\r\n","\n").as_bytes()));
+    if old_version<24{connection.execute(ASSISTANT_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(24,'assistant','{assistant_checksum}'); PRAGMA user_version=24;")).map_err(|_|StorageError::MigrationFailed)?;}
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=24 AND name='assistant'")?!=assistant_checksum{return Err(StorageError::InvalidSchema)}
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

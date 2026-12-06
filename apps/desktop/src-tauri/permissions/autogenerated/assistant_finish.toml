@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-finish"
+description = "Enables the assistant_finish command without any pre-configured scope."
+commands.allow = ["assistant_finish"]
+
+[[permission]]
+identifier = "deny-assistant-finish"
+description = "Denies the assistant_finish command without any pre-configured scope."
+commands.deny = ["assistant_finish"]

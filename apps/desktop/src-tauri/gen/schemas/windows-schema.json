@@ -177,6 +177,42 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the assistant_begin command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-begin",
+          "markdownDescription": "Enables the assistant_begin command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the assistant_context command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-context",
+          "markdownDescription": "Enables the assistant_context command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the assistant_finish command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-finish",
+          "markdownDescription": "Enables the assistant_finish command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the assistant_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-get",
+          "markdownDescription": "Enables the assistant_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the assistant_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-list",
+          "markdownDescription": "Enables the assistant_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the assistant_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-update",
+          "markdownDescription": "Enables the assistant_update command without any pre-configured scope."
+        },
+        {
           "description": "Enables the automations_list command without any pre-configured scope.",
           "type": "string",
           "const": "allow-automations-list",
@@ -967,6 +1003,42 @@
           "type": "string",
           "const": "allow-workspace-summary",
           "markdownDescription": "Enables the workspace_summary command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_begin command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-begin",
+          "markdownDescription": "Denies the assistant_begin command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_context command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-context",
+          "markdownDescription": "Denies the assistant_context command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_finish command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-finish",
+          "markdownDescription": "Denies the assistant_finish command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-get",
+          "markdownDescription": "Denies the assistant_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-list",
+          "markdownDescription": "Denies the assistant_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-update",
+          "markdownDescription": "Denies the assistant_update command without any pre-configured scope."
         },
         {
           "description": "Denies the automations_list command without any pre-configured scope.",

@@ -18,6 +18,7 @@ using Microsoft.IdentityModel.Tokens;
 using PersonalOS.Api.Modules.Identity;
 using PersonalOS.Api.Modules.Tasks;
 
+if (args.Contains("--check-assistant-contract")) { await AssistantContractChecks.Run(); return; }
 if (args.Contains("--check-automations-contract")) { AutomationContractChecks.Run(); return; }
 if (args.Contains("--check-files-contract")) { await FileContractChecks.Run(); return; }
 if (args.Contains("--check-notes-contract")) { NoteContractChecks.Run(); return; }

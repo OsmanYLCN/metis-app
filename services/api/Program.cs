@@ -1,3 +1,4 @@
+using PersonalOS.Api.Modules.Assistant;
 using PersonalOS.Api.Modules.Files;
 using PersonalOS.Api.Modules.Workspace;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -12,6 +13,7 @@ builder.Services.AddIdentityFoundation(builder.Configuration);
 builder.Services.AddTasksFoundation(builder.Configuration);
 builder.Services.AddWorkspace();
 builder.Services.AddFiles(builder.Configuration);
+builder.Services.AddAssistant(builder.Configuration);
 builder.Services.AddHealthChecks()
     .AddCheck("process", () => HealthCheckResult.Healthy());
 
@@ -31,6 +33,7 @@ app.MapTasksFoundation();
 app.MapChangeFeed();
 app.MapWorkspace();
 app.MapFiles();
+app.MapAssistant();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

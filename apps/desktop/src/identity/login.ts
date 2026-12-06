@@ -33,6 +33,18 @@ export class LoginStore {
   private renewAt = 0;
   private diskQueue: Promise<unknown> = Promise.resolve();
   constructor(private readonly config?: LoginConfig, private readonly vault?: SessionVault) { }
+  async assistantRequest(owner:{projectRef:string;userId:string},body:unknown|null,signal:AbortSignal):Promise<unknown>{
+    const token=this.accessToken,generation=this.generation;
+    const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
+    if(!active())throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+    try{
+      const response=await fetch(`${API_URL}/api/v1/assistant/${body===null?'status':'reply'}`,{method:body===null?'GET':'POST',headers:{Authorization:`Bearer ${token}`,...(body===null?{}:{'Content-Type':'application/json'})},body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(50000)]),credentials:'omit',cache:'no-store',redirect:'error'});
+      if(!active())throw new LoginError('Oturum değişti; yanıt uygulanmadı.');const raw=await response.text();if(raw.length>50000)throw new LoginError('Asistan yanıtı doğrulanamadı.');const value:unknown=JSON.parse(raw);
+      if(!active())throw new LoginError('Oturum değişti; yanıt uygulanmadı.');
+      if(!response.ok){const code=isObject(value)?value.code:'';throw new LoginError(code==='assistant_daily_limit'?'Günlük kullanım sınırına ulaşıldı. Sınırlar UTC gününde yenilenir.':code==='assistant_outcome_unknown'?'İsteğin sonucu belirsiz veya hâlâ hazırlanıyor. Otomatik yeniden gönderilmedi; biraz sonra sonucu tekrar kontrol edebilirsin.':code==='assistant_request_expired'?'Bu istek önceki güne ait. Yeniden gönderilmedi. İstersen yeni bir mesaj oluştur.':code==='assistant_not_configured'?'Gerçek sağlayıcı henüz yapılandırılmadı. Demo modunu kullanabilirsin.':code==='assistant_request_changed'?'İstek içeriği değişmiş; tekrar gönderilmedi.':'Asistan isteği tamamlanamadı. Kayıt korundu; aynı isteğin sonucunu kontrol edebilirsin.');}
+      return value;
+    }catch(e){throw e instanceof LoginError?e:new LoginError('Bağlantı kesildi veya istek durduruldu. Gönderim gerçekleşmiş olabilir; kayıt korundu.');}
+  }
   canRemember = () => !!this.vault;
   getSnapshot = () => this.view;
   async sendWorkspace(owner: {projectRef:string;userId:string}, op: {entity:string;id:string;operationId:string;action:string;expectedRevision:number;payload:unknown}, signal:AbortSignal):Promise<number> {

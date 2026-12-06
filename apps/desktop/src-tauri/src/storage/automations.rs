@@ -78,7 +78,7 @@ pub(super) fn validate_storage(db:&Connection,o:&TaskOwner)->Result<(),TaskError
  let key=db.scalar("SELECT id FROM tasks").unwrap();db.query("DELETE FROM tasks WHERE id=?1",&[&key]).unwrap();assert_eq!(run_at(&path,&o,Some(&id),digest,false,false,now).unwrap()["created"],0);
  let mut edited=p.clone();edited["title"]=json!("Edited");save(&path,&o,&id,digest.unwrap(),&edited).unwrap();assert!(run_at(&path,&o,Some(&id),digest,false,false,now).is_err());
  settings(&path,&o,true).unwrap();let snapshot=backup::collect(&db,&o).unwrap();let tx=Transaction::begin(&db).unwrap();backup::install(&db,&o,&snapshot).unwrap();tx.commit().unwrap();assert_eq!(list(&path,&o,0).unwrap()["automatic"],false);assert_eq!(list(&path,&o,0).unwrap()["history"].as_array().unwrap().len(),1);
- let mut legacy=backup::collect(&db,&o).unwrap();legacy.schema=21;legacy.tables.truncate(24);backup::normalize(&mut legacy);assert_eq!(legacy.schema,23);assert_eq!(legacy.tables.len(),28);
+ let mut legacy=backup::collect(&db,&o).unwrap();legacy.schema=21;legacy.tables.truncate(24);backup::normalize(&mut legacy);assert_eq!(legacy.schema,24);assert_eq!(legacy.tables.len(),29);
  let second=Temp::new();save(&second.db(),&o,&id,"",&p).unwrap();run_at(&second.db(),&o,Some(&id),digest,false,false,now).unwrap();let(db2,_)=connect(&second.db()).unwrap();assert_eq!(db2.scalar("SELECT id FROM tasks").unwrap(),key);
  }
  #[test]fn task_due_notifications_retry_and_owner_isolation(){

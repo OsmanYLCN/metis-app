@@ -39,6 +39,7 @@ const TABLES:&[Table]=&[
  Table{name:"automation_runs",columns:&["id","rule_id","event_key","status","output_kind","output_id","title","message","created_at"],nullable:&[]},
  Table{name:"automation_messages",columns:&["id","title","body","source_kind","source_id","is_read","created_at"],nullable:&[]},
  Table{name:"notification_deliveries",columns:&["id","kind","source_id","title","status","attempts","last_attempt"],nullable:&[]},
+ Table{name:"assistant_threads",columns:&["id","payload"],nullable:&[]},
 ];
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -89,6 +90,7 @@ pub(super) fn normalize(s:&mut Snapshot){
  if s.format==1&&s.schema==20&&s.tables.len()==21{s.tables.extend([Vec::new(),Vec::new(),Vec::new()]);s.schema=21;}
  if s.format==1&&s.schema==21&&s.tables.len()==24{s.tables.extend([Vec::new(),Vec::new(),Vec::new()]);s.schema=22;}
  if s.format==1&&s.schema==22&&s.tables.len()==27{s.tables.push(Vec::new());s.schema=23;}
+ if s.format==1&&s.schema==23&&s.tables.len()==28{s.tables.push(Vec::new());s.schema=24;}
 }
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}
@@ -207,6 +209,7 @@ pub(super) fn install(db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<(),Ta
  super::files::validate_storage(db,owner)?;
  super::automations::validate_storage(db,owner)?;
  super::desktop::validate_storage(db,owner)?;
+ super::assistant::validate_storage(db,owner)?;
  for r in db.query("SELECT payload FROM note_history WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[0]).map_err(|_|err())?;if !super::inbox::import_valid("note",&p){return Err(err())}}
  for r in db.query("SELECT payload FROM note_details WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[0]).map_err(|_|err())?;if !super::notes::valid(&p){return Err(err())}}
  for r in db.query("SELECT kind,payload FROM money_records WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[1]).map_err(|_|err())?;if !super::money::valid(&r[0],&p){return Err(err())}}

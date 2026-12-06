@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-assistant-get"
+description = "Enables the assistant_get command without any pre-configured scope."
+commands.allow = ["assistant_get"]
+
+[[permission]]
+identifier = "deny-assistant-get"
+description = "Denies the assistant_get command without any pre-configured scope."
+commands.deny = ["assistant_get"]
