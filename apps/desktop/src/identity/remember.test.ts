@@ -29,6 +29,17 @@ describe('remembered desktop sessions', () => {
     expect(store.getSnapshot()).toMatchObject({ phase: 'signedIn', remembered: true });
     expect(JSON.stringify(store.getSnapshot())).not.toMatch(/access-1|refresh-1/);
   });
+  it('limits offline use to a previously verified lease and never extends it on wake',async()=>{
+    await store.signIn('test@example.test','fake',true);
+    vi.stubGlobal('navigator',{onLine:false});
+    fetcher.mockClear();
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(store.getSnapshot()).toMatchObject({phase:'signedIn',localOnly:true,userId});
+    store.checkExpiry();
+    await vi.advanceTimersByTimeAsync(7*86400000-120000);
+    expect(store.getSnapshot().phase).toBe('signedOut');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it('a non-remembered login clears an old remembered account and stores nothing', async () => {
     saved = 'old-account'; await store.signIn('test@example.test', 'fake');
     expect(saved).toBeNull(); expect(vault.write).not.toHaveBeenCalled();
@@ -49,9 +60,30 @@ describe('remembered desktop sessions', () => {
   });
   it('rotates once on expiry approach, even with duplicate wake-up events', async () => {
     await store.signIn('test@example.test', 'fake', true);
+    const phases:string[] = [];
+    store.subscribe(() => phases.push(store.getSnapshot().phase));
     vi.setSystemTime(Date.now() + 61000); store.checkExpiry(); store.checkExpiry();
     await vi.waitFor(() => expect(saved).toBe('refresh-2'));
     expect(revision).toBe(2); expect(store.getSnapshot().phase).toBe('signedIn');
+    expect(phases).toEqual(['signedIn']); // No workspace unmount during a valid lease.
+  });
+  it('locks the workspace at expiry even when renewal is still pending', async () => {
+    await store.signIn('test@example.test', 'fake', true);
+    fetcher.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    await vi.advanceTimersByTimeAsync(61000);
+    expect(store.getSnapshot().phase).toBe('signedIn');
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(store.getSnapshot().phase).toBe('signingIn');
+  });
+  it('retries a preflight network failure without discarding a verified device lease',async()=>{
+    await store.signIn('test@example.test','fake',true);
+    fetcher.mockRejectedValueOnce(new TypeError('offline'));
+    await vi.advanceTimersByTimeAsync(61000);
+    expect(store.getSnapshot()).toMatchObject({phase:'signedIn',localOnly:true,userId});
+    expect(saved).toBe('refresh-1');
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(saved).toBe('refresh-2');
+    expect(store.getSnapshot()).not.toHaveProperty('localOnly');
   });
   it('preserves ciphertext on preflight network outage without claiming a session', async () => {
     saved = 'previous'; fetcher.mockRejectedValueOnce(Error('offline'));

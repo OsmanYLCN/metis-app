@@ -12,7 +12,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_BURAYA_PUBLIC_DEGER
 
 Gerçek adresin küçük harfli proje referansını kullan. Bunlar istemciye dağıtılabilen public değerlerdir. `sb_secret_`, `service_role`, JWT secret, kullanıcı parolası veya access/refresh token bu dosyaya konulmaz. Legacy `anon` JWT anahtarı bu ilk giriş diliminde desteklenmez. `.env.local` Git dışında kalır; yalnızca boş `.env.example` commit edilir.
 
-3. Projede **Authentication → Users** altında giriş yapacağın kullanıcı bulunmalı, e-posta/parola girişi açık ve hesabın gerekli e-posta doğrulaması tamamlanmış olmalı. Supabase paneline girdiğin yönetici hesabı, uygulamanın Auth kullanıcısıyla aynı şey değildir. Gerekirse panelin kullanıcı oluşturma akışını kendin kullan; parola yalnızca panelde ve Metis giriş ekranında girilir. Mevcut güvenlik kontrollerini kapatma. OAuth-only, MFA/CAPTCHA gerektiren giriş ekranları bu dilimde tamamlanmadı.
+3. Supabase'de e-posta ve parola ile giriş açık olmalı. Mevcut bir Auth hesabı kullanabilir veya proje yeni kayıtlara izin veriyorsa Metis'te **Hesap oluştur** seçeneğini kullanabilirsin. E-posta onayı gerekiyorsa gelen bağlantıyla hesabı doğrulayıp Metis'e geri dön. Supabase yönetim panelindeki hesabın ve Metis hesabın ayrıdır. OAuth, MFA ve CAPTCHA gerektiren akışlar bu ekranda desteklenmez. Mevcut güvenlik kontrollerini kapatma.
 4. İmza anahtarı **ES256 veya RS256** olmalı. Eski HS256 tokenı M0.4 doğrulayıcısı kabul etmez. Mevcut anahtarları bu rehber için gelişigüzel döndürme/iptal etme. [Resmî signing keys rehberi](https://supabase.com/docs/guides/auth/signing-keys).
 5. Proje kökünde iki terminal aç:
 
@@ -29,7 +29,9 @@ npm.cmd run desktop
 
 API terminalinde daha önceden `Identity__Provider` veya `Identity__Authority` ayarladıysan bunlar dosyadan türetilen ayara göre önceliklidir. İstenmeyen eski override'ları o terminalde kaldır veya yeni bir terminal aç. `GET http://127.0.0.1:5080/api/v1/auth/status` yanıtında `verificationConfigured` ve doğru public `issuer` görünür; bu tek başına canlı Supabase bağlantı testi değildir.
 
-Metis'teki “Hesap & oturum” kartından e-posta/parolanla giriş yap. Başarı hem sağlayıcıdan token alınmasını hem API'nin doğrulamasını gerektirir. Parola alanı gönderimde temizlenir. “Bu cihazdan çıkış yap” yalnızca mevcut oturumu hedefler. Varsayılan olarak uygulama kapanınca yeniden giriş gerekir. Hatırla seçilirse refresh token şifreli saklanır; açılışta yenilenip API tarafından doğrulanır. Çıkışta cihaz kaydı silinir.
+Metis açılışında e-posta ve parolanla giriş yap. Yerel API oturumu doğrulayana kadar çalışma alanı, komut paleti ve modüller açılmaz. Oturum olmadan giriş veya kayıt formuna erişebilirsin. API kapalıysa önce API'yi çalıştırıp tekrar dene.
+
+**Beni hatırla** isteğe bağlıdır. İşaretlersen yenileme bilgisi, hesap kimliği ve yerel erişimin bitiş zamanı Windows hesabınla şifreli saklanır. Son çevrimiçi doğrulamadan sonra en çok yedi gün çevrimdışı açabilirsin. Yerel oturum bulut erişiminden önce yeniden doğrulanır. Parola uygulama tarafından kaydedilmez. Çıkış yapmak için **Genel bakış → Hesap ve bağlantı → Bu cihazdan çıkış yap** yolunu izle. Bu işlem kayıtlı oturumu siler. Pencereyi sistem tepsisine küçültmek çıkış yapmaz.
 
 ## EXE ve ayar değişiklikleri
 

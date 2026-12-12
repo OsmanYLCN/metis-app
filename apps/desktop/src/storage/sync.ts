@@ -33,15 +33,16 @@ const offsets=new Map<string,number>();
 export function syncNow(owner:TaskOwner,signal:AbortSignal,automatic=false,receiveOnly=false):Promise<SyncReport>{
  const key=owner.projectRef+':'+owner.userId;
  const current=running.get(key);if(current)return current;
- activity.set(key,{busy:true,message:'Değişiklikler gönderiliyor…'});
+ activity.set(key,{busy:true,message:'Değişiklikler eşitleniyor…'});
  window.dispatchEvent(new Event(syncEvent));
  const job=perform(owner,signal,key,automatic,receiveOnly).then(result=>{
   activity.set(key,{busy:false,message:result.sent+' işlem gönderildi; '+result.rejected+' yeni ret; '+result.received+' alınan/birleşen kayıt; '+result.conflicts+' çakışma. Son kontrol: '+new Date().toLocaleTimeString('tr-TR')});return result;
- },error=>{activity.set(key,{busy:false,message:error instanceof Error?error.message:'Gönderim durdu. Veri ve eşitleme ekranından bekleyen işlemleri kontrol et.'});throw error;}).finally(()=>{running.delete(key);window.dispatchEvent(new Event(syncEvent));});
+ },error=>{activity.set(key,{busy:false,message:error instanceof Error?error.message:'Gönderim durdu. Ayarlar → Veri ve yedekler bölümünden bekleyen işlemleri kontrol et.'});throw error;}).finally(()=>{running.delete(key);window.dispatchEvent(new Event(syncEvent));});
  running.set(key,job);return job;
 }
 async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:boolean,receiveOnly:boolean):Promise<SyncReport>{
  const active=async(kind?:'send'|'receive')=>{
+  if(globalThis.navigator?.onLine===false)throw new Error('Çevrimdışısın. Kayıtlar cihazında korunuyor.');
   if(signal.aborted)throw new Error('Gönderim durduruldu; bekleyen işlemler korunuyor.');
   const state=await native<SyncStatus>('sync_status',{owner});
   if(state.paused)throw new Error('Yedekten dönüş sonrası önce uzlaştırmayı tamamla.');
@@ -50,14 +51,16 @@ async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:b
  await active();let sent=0,rejected=0,received=0,conflicts=0,attempted=0;
  const initial=await native<SyncStatus>('sync_status',{owner});
  const pull=async()=>{
+  await active('receive');
   await downloadCloud(owner,signal);
+  const before=received;
   let offset=0;conflicts=0;
   do{
    await active('receive');
    const r=await native<{applied:number;conflicts:number;nextOffset:number}>('merge_run',{owner,offset});
    received+=r.applied;conflicts+=r.conflicts;offset=r.nextOffset;
   }while(offset!==0);
-  if(received>0)window.dispatchEvent(new Event('metis-workspace-updated'));
+  if(received>before)window.dispatchEvent(new Event('metis-workspace-updated'));
  };
  if(initial.receiving||receiveOnly)await pull();
  if(receiveOnly||(automatic&&!initial.enabled))return {sent,rejected,received,conflicts};
@@ -87,7 +90,7 @@ async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:b
   if(attempted<100){await active('send');const tasks=await syncPendingTasks(owner,signal,100-attempted);sent+=tasks.sent;attempted+=tasks.attempted??tasks.sent;}
   if(scan.nextOffset===0&&scan.queued===0)break;
  }
- if(initial.receiving)await pull();
+ if(initial.receiving&&(sent||rejected))await pull();
  return {sent,rejected,received,conflicts};
 }
 export async function downloadCloud(owner:TaskOwner,signal:AbortSignal,onProgress?:(count:number)=>void){

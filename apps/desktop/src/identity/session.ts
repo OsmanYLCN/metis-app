@@ -1,3 +1,4 @@
+import { requestOnline } from '../api/network';
 import { API_URL } from '../api/health';
 
 export type IdentityStatus = {
@@ -8,7 +9,7 @@ export type IdentityStatus = {
 
 // This slice stores no access/refresh tokens, cookies or user identity in the browser or SQLite.
 export async function readIdentityStatus(signal?: AbortSignal): Promise<IdentityStatus> {
-  const response = await fetch(`${API_URL}/api/v1/auth/status`, {
+  const response = await requestOnline(`${API_URL}/api/v1/auth/status`, {
     credentials: 'omit', cache: 'no-store',
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : AbortSignal.timeout(4000),
   });

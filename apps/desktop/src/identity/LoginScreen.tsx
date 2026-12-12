@@ -1,0 +1,131 @@
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
+import { loginStore, type LoginView } from './login';
+import { loginSettings } from './config';
+import './login.css';
+
+const Landscape = memo(function Landscape() {
+  return <div className="auth-landscape" aria-hidden="true">
+    <svg viewBox="0 0 1440 840" preserveAspectRatio="none" fill="none" stroke="currentColor">
+      {Array.from({length: 35}, (_,i) =>
+        <path key={i} d={`M-40 ${410+i*13} C250 ${410-i*4}, 275 ${825+i*5}, 705 ${760+i*6} S1160 ${345+i*16}, 1510 ${460+i*7}`}/>)}
+    </svg>
+  </div>;
+});
+
+function Emblem() {
+  return <svg className="auth-emblem" width="70" height="70" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+    <defs><linearGradient id="metis-silver" x1="12" y1="8" x2="49" y2="39" gradientUnits="userSpaceOnUse">
+      <stop stopColor="currentColor"/><stop offset="1" stopColor="currentColor" stopOpacity=".73"/>
+    </linearGradient></defs>
+    <g strokeLinecap="round" strokeLinejoin="round" strokeWidth="4.4">
+      <path d="M9 46 32 58Q36 60 40 58L63 46" stroke="currentColor" opacity=".52"/>
+      <path d="M9 35 32 47Q36 49 40 47L63 35" stroke="currentColor" opacity=".81"/>
+      <path d="M11 21 32 10Q36 8 40 10L61 21Q66 24 61 27L40 38Q36 40 32 38L11 27Q6 24 11 21Z" fill="url(#metis-silver)"/>
+    </g>
+  </svg>;
+}
+
+export function LoginScreen({session}:{session:LoginView}) {
+  const [register, setRegister] = useState(false);
+  const [email,setEmail] = useState('');
+  const [visible,setVisible] = useState(false);
+  const [dismissed,setDismissed] = useState<LoginView|null>(null);
+  const [error,setError] = useState('');
+  const password = useRef<HTMLInputElement>(null);
+  const busy = session.phase !== 'signedOut';
+  const restoring = session.phase === 'signingIn' && session.restoring;
+  const leaving = session.phase === 'signingOut';
+  const configured = loginSettings.kind === 'ready';
+  const notice = session.phase === 'signedOut' && dismissed !== session ? session : null;
+  const signup = register && !notice?.confirmation;
+  const message = !configured ? 'Metis hesap bağlantısı yapılandırılmamış. Uygulamanın bağlantı ayarlarını kontrol et.'
+    : error || notice?.message;
+  useEffect(() => {
+    document.title = (signup ? 'Hesap oluştur' : 'Giriş yap') + ' · Metis';
+  }, [signup]);
+  useEffect(() => {
+    if (session.phase === 'signedOut' && session.confirmation) setRegister(false);
+  }, [session]);
+
+  function switchMode() {
+    setRegister(!signup);
+    setVisible(false);
+    setDismissed(session);
+    setError('');
+  }
+  function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !configured) return;
+    const data = new FormData(event.currentTarget);
+    const secret = String(data.get('password') ?? '');
+    if (signup && data.get('confirm') !== secret) {
+      setError('Parolalar eşleşmiyor. İkinci parolayı kontrol et.');
+      event.currentTarget.querySelector<HTMLInputElement>('#account-confirm')?.focus();
+      return;
+    }
+    setError('');
+    setVisible(false);
+    if (password.current) password.current.value = '';
+    const confirmation = event.currentTarget.querySelector<HTMLInputElement>('#account-confirm');
+    if (confirmation) confirmation.value = '';
+    if (signup) void loginStore.signUp(email, secret);
+    else void loginStore.signIn(email, secret, data.get('remember') === 'on');
+  }
+
+  return <main className="auth-screen" aria-labelledby="auth-title">
+    <Landscape/>
+    <section className="auth-panel">
+      <header className="auth-brand">
+        <Emblem/>
+        <h1 id="auth-title">Metis</h1>
+        <p>{restoring ? 'Oturumun doğrulanıyor…' : leaving ? 'Çıkış yapılıyor…' :
+          signup ? 'Kişisel çalışma alanını oluştur.' : 'Kişisel çalışma alanına giriş yap.'}</p>
+      </header>
+      {restoring || leaving ? <div className="auth-wait" role="status">
+        <LoaderCircle className="spin" size={22} aria-hidden="true"/>
+        {restoring && <button type="button" onClick={() => loginStore.cancel()}>Girişi iptal et</button>}
+      </div> :
+      <form key={signup ? 'signup' : 'login'} className="auth-form" onSubmit={submit} aria-busy={busy}>
+        <fieldset disabled={busy || !configured}>
+          <div className="auth-field">
+            <label htmlFor="account-email">E-posta</label>
+            <div className="auth-input"><Mail size={18}/>
+              <input id="account-email" name="email" type="email" value={email} onChange={e=>setEmail(e.target.value)}
+                placeholder="ornek@eposta.com" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} required/>
+            </div>
+          </div>
+          <div className="auth-field">
+            <label htmlFor="account-password">Parola</label>
+            <div className="auth-input"><LockKeyhole size={18}/>
+              <input id="account-password" ref={password} name="password" type={visible?'text':'password'}
+                autoComplete={signup?'new-password':'current-password'} placeholder={signup?'Yeni bir parola belirle':'Parolanı gir'} maxLength={1024} required/>
+              <button type="button" aria-label={visible?'Parolayı gizle':'Parolayı göster'} aria-pressed={visible}
+                onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button>
+            </div>
+          </div>
+          {signup ? <div className="auth-field">
+            <label htmlFor="account-confirm">Parola tekrarı</label>
+            <div className="auth-input"><LockKeyhole size={18}/>
+              <input id="account-confirm" name="confirm" type={visible?'text':'password'} autoComplete="new-password"
+                placeholder="Parolanı tekrar gir" maxLength={1024} required onChange={()=>setError('')}/>
+            </div>
+          </div> : loginStore.canRemember() && <label className="auth-remember">
+            <input name="remember" type="checkbox" title="Bu cihazda son doğrulamadan sonra 7 gün çevrimdışı açabilirsin."/> Beni hatırla
+          </label>}
+          {message && <div role={notice?.confirmation||notice?.message?.startsWith('Bu cihazdan')?'status':'alert'} className="auth-message">
+            {message}
+            {notice?.retrySaved && <button type="button" onClick={()=>void loginStore.restore()}>Kayıtlı oturumu tekrar dene</button>}
+            {notice?.retryClear && <button type="button" onClick={()=>void loginStore.signOut()}>Cihazdaki oturumu sil</button>}
+          </div>}
+          <button className="auth-submit" type="submit">
+            {busy ? <><LoaderCircle className="spin" size={18}/>{signup?'Hesap oluşturuluyor…':'Giriş yapılıyor…'}</> :
+              <>{signup?'Hesap oluştur':'Giriş yap'}<ArrowRight size={18}/></>}
+          </button>
+        </fieldset>
+        {busy ? <button type="button" className="auth-cancel" onClick={()=>loginStore.cancel()}>İptal et</button> :
+          <p className="auth-switch">{signup?'Zaten hesabın var mı?':'Hesabın yok mu?'} <button type="button" onClick={switchMode}>{signup?'Giriş yap':'Hesap oluştur'}</button></p>}
+      </form>}
+    </section>
+  </main>;
+}

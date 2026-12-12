@@ -145,7 +145,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
   return <section className="workspace-board" data-workspace-dirty={dirty} aria-label={notes ? 'Notlar çalışma alanı' : 'Projeler çalışma alanı'} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); event.currentTarget.querySelector<HTMLFormElement>('form.workspace-editor')?.requestSubmit(); } }}>
     <div className="workspace-toolbar"><div><h2>{notes ? 'Fikirlerin için bir alan' : 'Üzerinde çalıştıkların'}</h2><p>{notes ? 'Yaz, düzenle ve önemli notları sabitle.' : 'Projelerini tanımla, durumlarını güncelle ve ilerlemeyi takip et.'}</p></div>
       <button className="primary-button" disabled={busy} onClick={() => open('new')}><Plus size={16} /> {notes ? 'Yeni not' : 'Yeni proje'}</button></div>
-    <p className="workspace-local-note">Kayıtların bu cihazda saklanır. Bulut alma ve gönderimini Veri ve eşitleme ekranından yönetebilirsin.</p>
+    <p className="workspace-local-note">Kayıtların bu cihazda saklanır. Bağlantı olduğunda değişiklikler otomatik eşitlenir.</p>
     <div className="workspace-quick-links">{notes ? <><button className="secondary-button" disabled={busy} onClick={()=>template('daily')}>Günlük plan şablonu</button><button className="secondary-button" disabled={busy} onClick={()=>template('meeting')}>Toplantı şablonu</button></> : <button className="secondary-button" disabled={busy} onClick={()=>template('project')}>Proje planı şablonu</button>}<span className="section-description">Ctrl+S ile kaydet</span></div>
     {targetError&&<p className="workspace-error" role="alert">{targetError}</p>}
     {notice && <p className="workspace-notice" role="status">{notice}</p>}

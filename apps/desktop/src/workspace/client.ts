@@ -1,3 +1,4 @@
+import {invokeLocal} from '../storage/localCommit';
 import type { TaskOwner } from '../tasks/client';
 
 export type EntryKind = 'note' | 'project';
@@ -21,7 +22,7 @@ function parse(value: unknown, kind: EntryKind): Entry {
   return value as Entry;
 }
 async function invoke(command: string, args: Record<string, unknown>): Promise<unknown> {
-  const bridge = globalThis.window?.__TAURI__?.core.invoke;
+  const bridge = globalThis.window?.__TAURI__ ? invokeLocal : undefined;
   if (!bridge) throw new Error('Kayıtları kullanmak için Windows uygulamasını aç.');
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

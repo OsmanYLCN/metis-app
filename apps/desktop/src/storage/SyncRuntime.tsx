@@ -1,34 +1,121 @@
-import {useEffect,useSyncExternalStore} from 'react';
+import {useEffect,useState,useSyncExternalStore} from 'react';
+import {Cloud,CloudOff,CloudAlert,RefreshCw} from 'lucide-react';
 import {loginStore} from '../identity/login';
 import {loginSettings} from '../identity/config';
-import {native,syncNow,syncEvent,type SyncStatus} from './sync';
+import {localCommit} from './localCommit';
+import {native,syncNow,type SyncStatus} from './sync';
+import type {TaskOwner} from '../tasks/client';
+
+type Phase='local'|'syncing'|'offline'|'waiting'|'paused'|'conflict'|'checked';
+const labels:Record<Phase,string>={
+  local:'Cihaza kaydedildi', syncing:'Eşitleniyor', offline:'Çevrimdışı',
+  waiting:'Bağlantı bekleniyor', paused:'Kurtarma bekliyor',
+  conflict:'İnceleme gerekiyor', checked:'Eşitleme etkin'
+};
+const stateEvent='metis-sync-phase';
+const stateKey=(o:TaskOwner)=>o.projectRef+':'+o.userId;
+let state:{key:string;phase:Phase}|undefined;
+function describe(owner:TaskOwner,phase:Phase){
+  state={key:stateKey(owner),phase};
+  window.dispatchEvent(new Event(stateEvent));
+}
+function usePhase(owner:TaskOwner){
+  const key=stateKey(owner);
+  return useSyncExternalStore(subscribe,()=>state?.key===key?state.phase:'local');
+}
+function subscribe(listener:()=>void){
+  window.addEventListener(stateEvent,listener);
+  return ()=>window.removeEventListener(stateEvent,listener);
+}
+export function SyncIndicator({owner,open}:{owner:TaskOwner;open:()=>void}){
+  const phase=usePhase(owner);
+  const [spinning,setSpinning]=useState(false);
+  useEffect(()=>{
+    if(phase!=='syncing'){setSpinning(false);return}
+    const timer=setTimeout(()=>setSpinning(true),500);
+    return ()=>clearTimeout(timer);
+  },[phase]);
+  const Icon=phase==='offline'||phase==='waiting'?CloudOff:phase==='conflict'||phase==='paused'?CloudAlert:spinning?RefreshCw:Cloud;
+  const text=labels[phase];
+  return <button className="sync-indicator" onClick={open} title={text+' · Veri ve yedekler'} aria-label={text+' · Veri ayarlarını aç'}>
+    <Icon size={16} className={spinning?'spin':''}/><span>{text}</span>
+  </button>;
+}
 
 export function SyncRuntime(){
  const session=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
  const user=session.phase==='signedIn'?session.userId.toLowerCase():'';
+ const localOnly=session.phase==='signedIn'&&!!session.localOnly;
  const project=loginSettings.kind==='ready'?new URL(loginSettings.config.url).hostname.split('.')[0]:'';
  useEffect(()=>{
   if(!window.__TAURI__||!user||!project)return;
   const owner={projectRef:project,userId:user};
-  let stopped=false,busy=false,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
+  let stopped=false,busy=false,again=false,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
   let controller:AbortController|null=null;
-  const schedule=()=>{if(!stopped)timer=setTimeout(()=>void tick(),Math.min(300000,30000*2**failures));};
-  async function tick(){
-   if(stopped||busy)return;busy=true;
-   try{
-    const state=await native<SyncStatus>('sync_status',{owner});
-    if(!stopped&&(state.enabled||state.receiving)&&!state.paused&&navigator.onLine){
-     controller=new AbortController();await syncNow(owner,controller.signal,true);failures=0;
-    }
-   }catch{failures=Math.min(failures+1,4);}
-   finally{busy=false;controller=null;schedule();}
+  const online=()=>!localOnly&&navigator.onLine!==false;
+  function schedule(delay:number){
+    clearTimeout(timer);
+    if(stopped)return;
+    if(!online()){describe(owner,navigator.onLine===false?'offline':'waiting');return}
+    if(busy){again=true;return}
+    timer=setTimeout(()=>void tick(),delay);
   }
-  const wake=()=>{if(timer)clearTimeout(timer);if(!busy)void tick();};
-  const settings=()=>{controller?.abort();wake();};
-  window.addEventListener('online',wake);window.addEventListener('focus',wake);
+  async function tick(){
+    if(stopped||busy||!online())return;
+    busy=true;again=false;
+    const request=new AbortController();
+    controller=request;
+    const valid=()=>!stopped&&online()&&!request.signal.aborted;
+    try{
+      const status=await native<SyncStatus>('sync_status',{owner});
+      if(!valid())return;
+      if(status.paused){describe(owner,'paused');return}
+      describe(owner,'syncing');
+      // Upgrade both legacy switches, including accounts that only ever read the cloud.
+      if(!status.receiving)await native('merge_receive',{owner,enabled:true});
+      if(!valid())return;
+      if(!status.enabled)await native('sync_enable',{owner,enabled:true});
+      if(!valid())return;
+      const result=await syncNow(owner,request.signal,true);
+      if(!valid())return;
+      const [after,tasks]=await Promise.all([
+        native<SyncStatus>('sync_status',{owner}),
+        native<{pending:number;conflicts:number;uncertain:number}>('delivery_status',{owner})
+      ]);
+      if(!valid())return;
+      failures=0;
+      const conflict=after.mergeConflicts||after.rejected||result.rejected||tasks.conflicts;
+      const pending=after.pending||tasks.pending||tasks.uncertain||again;
+      describe(owner,after.paused?'paused':conflict?'conflict':pending?'local':'checked');
+      if(result.sent>=100)again=true;
+    }catch{
+      if(valid()){failures=Math.min(failures+1,5);describe(owner,'waiting')}
+    }finally{
+      busy=false;controller=null;
+      schedule(again?900:failures?Math.min(180000,5000*2**failures):30000);
+    }
+  }
+  const wake=()=>schedule(100);
+  const changed=()=>{describe(owner,online()?'local':'offline');schedule(850)};
+  const offline=()=>{clearTimeout(timer);controller?.abort();describe(owner,'offline')};
+  const settings=()=>{controller?.abort();wake()};
+  window.addEventListener('online',wake);
+  window.addEventListener('focus',wake);
+  window.addEventListener('offline',offline);
+  window.addEventListener(localCommit,changed);
+  window.addEventListener('metis-native-updated',changed);
   window.addEventListener('metis-sync-settings',settings);
-  void tick();
-  return()=>{stopped=true;if(timer)clearTimeout(timer);controller?.abort();window.removeEventListener('online',wake);window.removeEventListener('focus',wake);window.removeEventListener('metis-sync-settings',settings);window.dispatchEvent(new Event(syncEvent));};
- },[user,project]);
+  schedule(100);
+  return()=>{
+    stopped=true;clearTimeout(timer);controller?.abort();
+    window.removeEventListener('online',wake);
+    window.removeEventListener('focus',wake);
+    window.removeEventListener('offline',offline);
+    window.removeEventListener(localCommit,changed);
+    window.removeEventListener('metis-native-updated',changed);
+    window.removeEventListener('metis-sync-settings',settings);
+    if(state?.key===stateKey(owner))state=undefined;
+  };
+ },[user,project,localOnly]);
  return null;
 }

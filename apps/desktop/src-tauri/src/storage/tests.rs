@@ -833,3 +833,27 @@ fn recovery_failed_insert_rolls_back_all_account_changes(){
  assert_eq!(tasks::get_record(&temp.db(),&owner,&"b".repeat(32)).unwrap().title,"Current");
  assert!(!backup::list(&temp.db(),&owner).unwrap().paused);
 }
+
+#[test]
+fn offline_completion_persists_and_can_be_undone_before_delivery() {
+    let temp = TestDirectory::new();
+    let owner = task_owner("project-a", '1');
+    let id = "f".repeat(32);
+    tasks::create(&temp.db(), &owner, &id, "Offline").unwrap();
+    let seq = outbox::pending(&temp.db(), &owner, 0).unwrap()[0].sequence;
+    outbox::begin_delivery(&temp.db(), &owner, seq).unwrap();
+    outbox::acknowledge(&temp.db(), &owner, &id, &id, 1, "applied").unwrap();
+    assert!(tasks::set_completed(&temp.db(), &owner, &id, true).unwrap().completed);
+    open_storage(&temp.db()).unwrap();
+    assert!(tasks::list(&temp.db(), &owner, 0).unwrap().items[0].completed);
+    assert_eq!(outbox::pending_actions(&temp.db(), &owner).unwrap().len(), 1);
+    tasks::set_completed(&temp.db(), &owner, &id, false).unwrap();
+    assert!(outbox::pending_actions(&temp.db(), &owner).unwrap().is_empty());
+    tasks::set_completed(&temp.db(), &owner, &id, true).unwrap();
+    let action = outbox::pending_actions(&temp.db(), &owner).unwrap().remove(0);
+    assert_eq!(action.expected_revision, 1);
+    outbox::begin_action(&temp.db(), &owner, &action.operation_id).unwrap();
+    assert!(tasks::set_completed(&temp.db(), &owner, &id, false).is_err());
+    outbox::acknowledge_action(&temp.db(), &owner, &action.operation_id, &id, 2).unwrap();
+    assert!(outbox::pending_actions(&temp.db(), &owner).unwrap().is_empty());
+}

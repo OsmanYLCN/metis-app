@@ -14,6 +14,8 @@
     "windows": [
       {
         "label": "main",
+        "decorations": false,
+        "shadow": true,
         "title": "Metis",
         "width": 1360,
         "height": 960,

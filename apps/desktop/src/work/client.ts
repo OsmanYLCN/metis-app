@@ -1,3 +1,4 @@
+import {invokeLocal} from '../storage/localCommit';
 import type { TaskOwner } from '../tasks/client';
 export type WorkKind='task'|'project';
 export type Link={kind:string;id:string};
@@ -7,7 +8,7 @@ export type WorkItem={id:string;kind:string;title:string;completed:boolean;proje
 export type Filter={kind:string;query:string;lifecycle:string;stage:string;label:string;projectId:string;offset:number};
 export const baseFilter=(kind:string):Filter=>({kind,query:'',lifecycle:'active',stage:'all',label:'',projectId:'',offset:0});
 async function call<T>(command:string,args:Record<string,unknown>):Promise<T>{
- const bridge=window.__TAURI__?.core.invoke;if(!bridge)throw new Error('Bu özellik Windows uygulamasında çalışır.');
+ const bridge=window.__TAURI__ ? invokeLocal : undefined;if(!bridge)throw new Error('Bu özellik Windows uygulamasında çalışır.');
  try{return await bridge(command,args) as T;}catch(e){throw new Error(e==='conflict'?'Kayıt başka bir işlemde değişti. Taslağını koruyup güncel kaydı tekrar aç.':e==='invalidInput'?'Alanları kontrol et. Aynı kayıt iki kez eklenemez; alt görev ve bağımlılıklar döngü oluşturamaz.':e==='notFound'?'Bağlanan kayıt bulunamadı. Listeyi yenile.':'Değişiklik kaydedilemedi. Tekrar dene.');}
 }
 export const getWork=(owner:TaskOwner,kind:WorkKind,id:string)=>call<Detail>('work_get',{owner,kind,id});

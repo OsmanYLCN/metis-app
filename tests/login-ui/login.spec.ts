@@ -18,51 +18,32 @@ async function fixtures(page: Page) {
   await page.goto('/');
 }
 
-test('central read checks the signed-in account, handles outages and clears success on logout (mock API)', async ({ page }) => {
-  await fixtures(page);
-  await expect(page.getByText('Kontrol etmek için hesabına giriş yap.')).toBeVisible();
-  await page.route('**/api/v1/tasks/status', route => route.fulfill({ json: { storage: 'ready', readAvailable: true, syncAvailable: false } }));
-  await page.route('**/api/v1/tasks?limit=1', route => {
-    expect(route.request().headers().authorization).toBe('Bearer ui-test-token');
-    expect(route.request().method()).toBe('GET');
-    return route.fulfill({ json: { items: [], nextCursor: null } });
-  });
-  await page.getByLabel('E-posta', { exact: true }).fill('test@example.test');
-  await page.getByLabel('Parola', { exact: true }).fill('fake-test-password');
-  await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await page.getByRole('button', { name: 'Bulut okumasını kontrol et' }).click();
-  await expect(page.getByText('Bulut okuması doğrulandı.', { exact: false })).toBeVisible();
-  await page.getByLabel('Görünüm', { exact: true }).selectOption('dark');
-  await page.screenshot({ path: 'test-results/m0.12-central-read.png', fullPage: true });
-  await page.route('**/api/v1/tasks/status', route => route.fulfill({ json: { storage: 'unavailable', readAvailable: false, syncAvailable: false } }));
-  await page.getByRole('button', { name: 'Bulut okumasını kontrol et' }).click();
-  await expect(page.getByText('Bulut okuması henüz hazır değil.', { exact: false })).toBeVisible();
-  await expect(page.getByText('Bulut okuması doğrulandı.', { exact: false })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Bu cihazdan çıkış yap' }).click();
-  await expect(page.getByRole('button', { name: 'Bulut okumasını kontrol et' })).toHaveCount(0);
-});
-
 test('Metis login persists across navigation, clears on logout and never persists across reload', async ({ page }) => {
   await fixtures(page);
-  await expect(page).toHaveTitle('Genel bakış · Metis');
-  await expect(page.getByRole('heading', { name: 'Metis’e giriş yap' })).toBeVisible();
+  await expect(page).toHaveTitle('Giriş yap · Metis');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.press('Control+Shift+A');
+  await page.evaluate(()=>window.dispatchEvent(new Event('metis-open-notifications')));
+  await expect(page.locator('.app-shell, .sidebar, .quick-add, .command-palette')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Metis', exact: true })).toBeVisible();
   await page.getByLabel('E-posta', { exact: true }).fill('test@example.test');
   await page.getByLabel('Parola', { exact: true }).fill('fake-test-password');
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Oturum açık', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Görevler' }).click();
-  await page.getByRole('button', { name: 'Genel bakışa dön' }).click();
-  await expect(page.getByRole('heading', { name: 'Oturum açık', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Genel bakış', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  await page.locator('.dashboard-account:not([open]) summary').click();
   await page.getByRole('button', { name: 'Bu cihazdan çıkış yap' }).click();
-  await expect(page.getByRole('heading', { name: 'Metis’e giriş yap' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Metis', exact: true })).toBeVisible();
   await expect(page.getByLabel('Parola', { exact: true })).toHaveValue('');
   await page.getByLabel('E-posta', { exact: true }).fill('test@example.test');
   await page.getByLabel('Parola', { exact: true }).fill('fake-test-password');
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Oturum açık', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Metis’e giriş yap' })).toBeVisible();
-  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+  await expect(page.getByRole('heading', { name: 'Metis', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => [Object.keys(localStorage).filter(k=>k!=='metis-theme'),sessionStorage.length])).toEqual([[],0]);
   await page.screenshot({ path: 'test-results/m0.5-login.png', fullPage: true });
 });
 
@@ -74,7 +55,7 @@ test('API rejection shows a safe error and clears the password', async ({ page }
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
   await expect(page.getByText('Metis oturumu doğrulayamadı. API bağlantısını ve hesap ayarlarını kontrol et.')).toBeVisible();
   await expect(page.getByLabel('Parola', { exact: true })).toHaveValue('');
-  await expect(page.getByRole('heading', { name: 'Oturum açık', exact: true })).toHaveCount(0);
+  await expect(page.locator('.app-shell')).toHaveCount(0);
   await page.setViewportSize({ width: 780, height: 720 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -90,20 +71,59 @@ test('explicit remember restores after reload through mocked native vault and fr
   await page.addInitScript(() => Object.assign(window, { __TAURI__: { core: {
     invoke: (command: string, args: unknown) => (window as unknown as { testVault: (command: string, args: unknown) => Promise<unknown> }).testVault(command, args),
   } } }));
+  await page.emulateMedia({colorScheme:'dark'});
   await fixtures(page);
+  await expect(page.getByLabel('Beni hatırla')).toBeVisible();
+  await page.screenshot({ path: 'test-results/metis-login.png', animations:'disabled' });
   await page.route('https://test-project.supabase.co/auth/v1/token?grant_type=refresh_token', route => route.fulfill({ json: {
     access_token: 'renewed-ui-token', refresh_token: 'rotated-ui-refresh', token_type: 'bearer', expires_in: 3600,
   } }));
   await page.getByLabel('E-posta', { exact: true }).fill('test@example.test');
   await page.getByLabel('Parola', { exact: true }).fill('fake-test-password');
-  await page.getByLabel('Bu cihazda oturumumu hatırla').check();
+  await page.getByLabel('Beni hatırla').check();
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Oturum açık', exact: true })).toBeVisible();
-  expect(saved).toBe('unused-test-value');
+  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  const token=()=>JSON.parse(saved!.slice('metis-v2:'.length)).token;
+  expect(token()).toBe('unused-test-value');
+  await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+  const requests:string[]=[];
+  page.on('request',r=>{if(r.url().includes('/api/v1/')||r.url().includes('/auth/v1/')||r.url().endsWith('/health'))requests.push(r.url())});
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Oturum açık', exact: true })).toBeVisible();
-  expect(saved).toBe('rotated-ui-refresh');
+  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  await expect(page.locator('.sync-indicator')).toContainText('Çevrimdışı');
+  expect(requests).toHaveLength(0);
+  expect(token()).toBe('unused-test-value');
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect.poll(token).toBe('rotated-ui-refresh');
+  await page.locator('.dashboard-account:not([open]) summary').click();
   await page.getByRole('button', { name: 'Bu cihazdan çıkış yap' }).click();
-  await expect(page.getByRole('heading', { name: 'Metis’e giriş yap' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Metis', exact: true })).toBeVisible();
+  await expect(page.locator('.app-shell')).toHaveCount(0);
+  await expect(page.getByLabel('Beni hatırla')).toBeVisible();
   expect(saved).toBeNull();
+});
+
+test('signup requires matching passwords and a verified session before opening the workspace',async ({page})=>{
+  await fixtures(page);
+  let requests=0;
+  await page.route('https://test-project.supabase.co/auth/v1/signup',route=>{
+    requests++;
+    return route.fulfill({json:{id:'11111111-1111-4111-8111-111111111111'}});
+  });
+  await page.getByRole('button',{name:'Hesap oluştur'}).click();
+  await page.getByLabel('E-posta',{exact:true}).fill('test@example.test');
+  await page.getByLabel('Parola',{exact:true}).fill('fixture-only');
+  await page.getByLabel('Parola tekrarı').fill('mismatch');
+  await page.getByRole('button',{name:'Hesap oluştur'}).click();
+  await expect(page.getByRole('alert')).toContainText('eşleşmiyor');
+  expect(requests).toBe(0);
+  await page.getByLabel('Parola tekrarı').fill('fixture-only');
+  await page.getByRole('button',{name:'Hesap oluştur'}).click();
+  await expect(page.getByRole('status')).toContainText('E-postanı kontrol et');
+  await expect(page.getByLabel('Parola',{exact:true})).toHaveValue('');
+  await expect(page.locator('.app-shell')).toHaveCount(0);
+  expect(requests).toBe(1);
 });

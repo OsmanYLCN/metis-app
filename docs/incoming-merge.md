@@ -4,7 +4,7 @@
 
 Geliştirme uygulamasını yeniden başlat (`npm.cmd run desktop`). Yeni SQL çalıştırman gerekmez; mevcut 0006–0009 kurulumu kullanılır.
 
-**Veri ve eşitleme → Otomatik gönderim ve kurtarma** bölümünde **Otomatik almayı aç** seç. Bu ayar otomatik gönderimden ayrıdır ve başlangıçta kapalıdır. Yalnızca alma açıkken buluta yazılmaz. **Bulutu al ve güvenle birleştir** tek seferlik alma/birleştirme yapar. Hem alma hem gönderim açıkken önce güncel bulut alınır, uygun kayıtlar birleştirilir, yerel değişiklikler gönderilir ve bulut tekrar okunur.
+Metis çevrimiçiyken önce buluttaki değişiklikleri alır, güvenli kayıtları birleştirir ve bekleyen yerel değişiklikleri gönderir. Gönderimden sonra bulutu tekrar okur. **Ayarlar → Veri ve yedekler** içinden karar bekleyen çakışmalara ulaşabilirsin.
 
 **Karar bekleyen çakışmalar** bölümü eski ortak sürüm, cihaz ve bulut değerlerini yan yana gösterir. Yerel veya bulut sürümünü seçip ayrıca onayla. Seçim tüm kaydı kapsar. Bulutta silinmiş kaydın aynı kimliğini yeniden canlandırma yoktur; içeriği korumak için yeni bir kayıt olarak kopyala. Bekleyen sonucu belirsiz işlem veya değişmiş önizleme varsa seçim uygulanmaz.
 

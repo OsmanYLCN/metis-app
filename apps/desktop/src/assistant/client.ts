@@ -1,3 +1,4 @@
+import {invokeLocal} from '../storage/localCommit';
 import type {TaskOwner} from '../tasks/client';
 import {loginStore} from '../identity/login';
 export type Ref={kind:'task'|'note'|'project'|'goal'|'event';id:string};
@@ -10,7 +11,7 @@ export type Status={configured:boolean;provider:string;model:string;requestsUsed
 export const id=()=>crypto.randomUUID().replaceAll('-','');
 export async function call<T>(command:string,owner:TaskOwner,args:Record<string,unknown>={}):Promise<T>{
  if(!window.__TAURI__)throw new Error('Asistan geçmişi için Windows uygulamasını aç.');
- try{return await window.__TAURI__.core.invoke(command,{owner,...args}) as T;}catch(e){throw new Error(e==='conflict'?'Sohbet veya seçili kayıtlar değişti. Yenile ve bağlamı tekrar incele.':e==='notFound'?'Sohbet veya seçilen kayıt bulunamadı.':'Asistan kaydı tamamlanamadı. Metin uzunluğunu, seçimleri ve yerel veri alanını kontrol et.');}
+ try{return await invokeLocal(command,{owner,...args}) as T;}catch(e){throw new Error(e==='conflict'?'Sohbet veya seçili kayıtlar değişti. Yenile ve bağlamı tekrar incele.':e==='notFound'?'Sohbet veya seçilen kayıt bulunamadı.':'Asistan kaydı tamamlanamadı. Metin uzunluğunu, seçimleri ve yerel veri alanını kontrol et.');}
 }
 export async function status(owner:TaskOwner,signal:AbortSignal):Promise<Status>{const s=await loginStore.assistantRequest(owner,null,signal) as Status;if(!s||typeof s.configured!=='boolean'||typeof s.model!=='string'||![s.requestsUsed,s.allowanceUsed,s.dailyRequests,s.dailyTokenAllowance,s.maxOutputTokens].every(Number.isSafeInteger))throw new Error('Sağlayıcı durumu doğrulanamadı.');return s;}
 export function demo(turn:Turn):string{return `DEMO · Bu, yapay zekâ modeli yanıtı değildir. Hiçbir veri harici sağlayıcıya gönderilmedi.\n\n${turn.context.length?`Seçtiğin ${turn.context.length} kayıt:\n${turn.context.map((c,i)=>`${i+1}. ${c.title}`).join('\n')}`:'Çalışma alanından kayıt paylaşmadın.'}\n\nPlanlama önerisi: Önce bir öncelik seç, onu küçük bir göreve böl ve takvimde bir zaman ayır. Kayıtlarında hiçbir değişiklik yapılmadı. Gerçek sağlayıcı açıldığında yazdığın soruya özel yanıt alabilirsin.`;}

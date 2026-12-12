@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { CheckCheck, Copy, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { loginStore } from '../identity/login';
 import { loginSettings } from '../identity/config';
-import { getTask, beginLocalDelivery, beginTaskAction, cloudStatuses, completeTask, confirmLocalDelivery, confirmTaskAction, createTask, listTasks, pendingCount, prepareTaskAction, renameTask, setTaskPlanning, type CloudStatus, type Task, type TaskOwner, type TaskPriority } from './client';
-import { syncPendingTasks } from './sync';
+import { getTask, cloudStatuses, completeTask, createTask, listTasks, renameTask, setTaskPlanning, type CloudStatus, type Task, type TaskOwner, type TaskPriority } from './client';
+import { syncEvent } from '../storage/sync';
 import { listEntries, type Entry } from '../workspace/client';
 
 export function TasksView({ onAccount, intent = '', onList }: { onAccount: () => void; intent?: string; onList:()=>void }) {
@@ -54,57 +54,12 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   const [sort, setSort] = useState<'due' | 'priority' | 'newest'>('due');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [queued, setQueued] = useState<number | null>(null);
-  useEffect(() => {
-    let active = true;
-    setQueued(null);
-    if (!busy) void pendingCount(owner).then(value => { if (active) setQueued(value); }).catch(() => { if (active) setQueued(null); });
-    return () => { active = false; };
-  }, [busy, items, owner.projectRef, owner.userId]);
   const [action, setAction] = useState<{ kind: 'edit' | 'delete'; task: Task; draft: string; projectId: string; dueDate: string; priority: TaskPriority } | null>(null);
   const [actionError, setActionError] = useState('');
   const actionTrigger = useRef<HTMLButtonElement | null>(null);
   const request = useRef(0);
   const inFlight = useRef(false);
   const draftId = useRef<string | null>(null);
-  const syncAbort = useRef<AbortController | null>(null);
-  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const autoAttempted = useRef(false);
-  const autoBlocked = useRef(false);
-
-  function scheduleAutoSync() {
-    if (autoBlocked.current) return;
-    if (autoTimer.current) clearTimeout(autoTimer.current);
-    autoTimer.current = setTimeout(() => { autoTimer.current = null; void runSync(true); }, 200);
-  }
-  async function runSync(automatic: boolean) {
-    if (inFlight.current || action || syncAbort.current || (automatic && autoBlocked.current)) return;
-    const controller = new AbortController();
-    syncAbort.current = controller;
-    const attempt = ++request.current;
-    inFlight.current = true; setBusy(true); setError(''); setNotice('');
-    try {
-      const signal = automatic ? AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) : controller.signal;
-      const result = await syncPendingTasks(owner, signal, automatic ? 20 : 100);
-      if (attempt !== request.current) return;
-      setQueued(result.remaining);
-      setNotice(result.sent ? `${result.sent} işlem buluta gönderildi. ${result.remaining} işlem bekliyor.`
-        : result.remaining ? 'Gönderilmeye hazır işlem yok. Listeyi yenileyip tekrar dene.' : 'Bütün değişiklikler gönderildi.');
-      autoBlocked.current = false;
-    } catch (failure) {
-      if (attempt === request.current) {
-        autoBlocked.current = true;
-        setError(`Buluta gönderim durdu. Yerel kayıtlar korundu. ${message(failure)}`);
-      }
-    } finally {
-      if (syncAbort.current === controller) syncAbort.current = null;
-      if (attempt === request.current) {
-        inFlight.current = false; setBusy(false);
-        void load(0, false);
-      }
-    }
-  }
-
   const dirtyAction=!!action&&action.kind==='edit'&&(action.draft!==action.task.title||action.projectId!==(action.task.projectId??'')||action.dueDate!==(action.task.dueDate??'')||action.priority!==action.task.priority);
   const dirtyNew=!!title||projectId!==initialProject||dueDate!==initialDate||priority!==0;
   function cancelAction(){if(!dirtyAction||window.confirm('Kaydedilmemiş görev değişiklikleri silinsin mi?'))closeAction()}
@@ -142,9 +97,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
         const saved = await setTaskPlanning(owner, renamed.id, action.projectId || null, action.dueDate || null, action.priority);
         if (attempt !== request.current) return;
         setItems(previous => previous.map(item => item.id === saved.id ? saved : item));
-        if (cloud[saved.id]?.phase === 'sent') setCloud(previous => ({ ...previous, [saved.id]: { taskId: saved.id, phase: 'pendingRename', revision: null } }));
-        setNotice(cloud[saved.id]?.phase === 'sent' && trimmed !== action.task.title ? 'Görev planı kaydedildi; başlık buluta gönderilecek.' : 'Görev planı kaydedildi.');
-        if (trimmed !== action.task.title) scheduleAutoSync();
+        setNotice('Görev planı kaydedildi.');
       } else {
         await lifecycle(owner,'task',action.task.id,'trashed');
         if (attempt !== request.current) return;
@@ -172,12 +125,19 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     } catch (failure) { if (attempt === request.current) setError(message(failure)); }
     finally { if (attempt === request.current) { setBusy(false); inFlight.current = false; } }
   }
-  useEffect(() => { void load(); return () => { ++request.current; syncAbort.current?.abort(); if (autoTimer.current) clearTimeout(autoTimer.current); }; }, [owner.projectRef, owner.userId, projectFilter, query, statusFilter, dateFilter, priorityFilter, sort, targetMode]);
-  useEffect(() => {
-    if (!loaded || action || queued === null || autoAttempted.current) return;
-    autoAttempted.current = true;
-    if (queued > 0) scheduleAutoSync();
-  }, [loaded, queued, action]);
+  useEffect(() => { void load(); return () => { ++request.current;  }; }, [owner.projectRef, owner.userId, projectFilter, query, statusFilter, dateFilter, priorityFilter, sort, targetMode]);
+  useEffect(()=>{
+    let alive=true;
+    function refreshStatuses(){
+      if(inFlight.current||!items.length)return;
+      const ids=items.map(item=>item.id);
+      void Promise.all(Array.from({length:Math.ceil(ids.length/100)},(_,i)=>cloudStatuses(owner,ids.slice(i*100,(i+1)*100))))
+        .then(pages=>{if(alive&&!inFlight.current)setCloud(Object.fromEntries(pages.flat().map(s=>[s.taskId,s])))})
+        .catch(()=>{ /* The next pass will refresh delivery state. */ });
+    }
+    window.addEventListener(syncEvent,refreshStatuses);
+    return ()=>{alive=false;window.removeEventListener(syncEvent,refreshStatuses)};
+  },[items,owner.projectRef,owner.userId]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -196,7 +156,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
       setItems(previous => [task, ...previous.filter(old => old.id !== task.id)]);
       setCloud(previous => ({ ...previous, [task.id]: { taskId: task.id, phase: 'pendingCreate', revision: null } }));
       setTitle(''); setProjectId(initialProject); setDueDate(initialDate); setPriority(0); draftId.current = null; setNotice('Görev ve planı bu cihaza kaydedildi.');
-      scheduleAutoSync();
+
     } catch (failure) { if (attempt === request.current) setError(message(failure)); }
     finally { if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
   }
@@ -205,62 +165,10 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     const attempt = ++request.current;
     inFlight.current = true; setBusy(true); setError(''); setNotice('');
     try {
-      if (cloud[task.id]?.phase === 'sent' || cloud[task.id]?.phase === 'pendingComplete') {
-        const receipt = await sendAction(task, 'complete', !task.completed, attempt);
-        if (attempt !== request.current) return;
-        setItems(previous => previous.map(item => item.id === task.id ? { ...item, completed: !task.completed } : item));
-        setNotice(task.completed ? 'Görev bulutta yeniden açıldı.' : 'Görev bulutta tamamlandı.');
-        setCloud(previous => ({ ...previous, [task.id]: { taskId: task.id, phase: 'sent', revision: receipt } }));
-        return;
-      }
       const saved = await completeTask(owner, task.id, !task.completed);
       if (attempt !== request.current) return;
       setItems(previous => previous.map(item => item.id === saved.id ? saved : item));
       setNotice(saved.completed ? 'Görev tamamlandı.' : 'Görev yeniden açıldı.');
-    } catch (failure) { if (attempt === request.current) setError(message(failure)); }
-    finally { if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
-  }
-  async function sendAction(task: Task, kind: 'complete' | 'delete', completed: boolean | null, attempt: number): Promise<number> {
-    const prepared = await prepareTaskAction(owner, task.id, kind, completed);
-    if (attempt !== request.current) throw new Error('Oturum veya liste değişti. Listeyi yenile.');
-    setCloud(previous => ({ ...previous, [task.id]: { taskId: task.id, phase: kind === 'delete' ? 'pendingDelete' : 'pendingComplete', revision: null } }));
-    const frozen = await beginTaskAction(owner, prepared);
-    const receipt = await loginStore.sendOneLocalAction(frozen, new AbortController().signal);
-    if (attempt !== request.current) throw new Error('Oturum veya liste değişti. Listeyi yenile.');
-    await confirmTaskAction(owner, frozen, receipt.revision);
-    return receipt.revision;
-  }
-  async function retryAction(task: Task) {
-    if (inFlight.current) return;
-    const kind = cloud[task.id]?.phase === 'pendingDelete' ? 'delete' : 'complete';
-    const attempt = ++request.current;
-    inFlight.current = true; setBusy(true); setError(''); setNotice('');
-    try {
-      const revision = await sendAction(task, kind, kind === 'complete' ? !task.completed : null, attempt);
-      if (attempt !== request.current) return;
-      if (kind === 'delete') setItems(previous => previous.filter(item => item.id !== task.id));
-      else {
-        setItems(previous => previous.map(item => item.id === task.id ? { ...item, completed: !task.completed } : item));
-        setCloud(previous => ({ ...previous, [task.id]: { taskId: task.id, phase: 'sent', revision } }));
-      }
-      setNotice(kind === 'delete' ? 'Görev buluttan silindi.' : 'Görev durumu bulutta güncellendi.');
-    } catch (failure) { if (attempt === request.current) setError(message(failure)); }
-    finally { if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
-  }
-  async function sendOne(task: Task) {
-    if (inFlight.current) return;
-    const attempt = ++request.current;
-    inFlight.current = true; setBusy(true); setError(''); setNotice('');
-    try {
-      const operation = await beginLocalDelivery(owner, task.id);
-      if (!operation) throw new Error('Bu görev için bekleyen gönderim kaydı yok.');
-      const receipt = operation.kind === 'create'
-        ? await loginStore.sendOneLocalCreate(operation, new AbortController().signal)
-        : await loginStore.sendOneLocalRename(operation, new AbortController().signal);
-      if (attempt !== request.current) return;
-      await confirmLocalDelivery(owner, operation, receipt.outcome, receipt.revision);
-      setCloud(previous => ({ ...previous, [task.id]: { taskId: task.id, phase: 'sent', revision: receipt.revision } }));
-      setNotice(operation.kind === 'create' ? 'Görev buluta gönderildi.' : 'Başlık bulutta güncellendi.');
     } catch (failure) { if (attempt === request.current) setError(message(failure)); }
     finally { if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
   }
@@ -279,10 +187,8 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     : (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.priority - a.priority);
   return <section className="panel tasks-panel" aria-label="Yerel görevler" aria-busy={busy} data-workspace-dirty={dirtyAction||dirtyNew}>
     <div className="section-heading"><div><h2>{targetMode?'Görev detayı':'Bir sonraki küçük adımın'}</h2>
-      <p className="section-description">Görevlerin bu cihazda saklanır. Bulut alma ve gönderimini Veri ve eşitleme ekranından yönetebilirsin.</p></div>
+      <p className="section-description">Görevlerin cihazına kaydedilir ve bağlantı olduğunda otomatik eşitlenir.</p></div>
       <button className="text-button" disabled={busy || !!action} onClick={() => void load()}><RefreshCw size={15} /> Listeyi yenile</button></div>
-    <p role="status">{queued === null ? 'Bekleyen kayıt sayısı henüz alınamadı.' : `${queued} yerel değişiklik bekliyor.`}
-      {' '}<button className="text-button" disabled={busy || !!action || queued === 0} onClick={() => { autoBlocked.current = false; void runSync(false); }}>Şimdi buluta gönder</button></p>
     {targetMode&&<button className="secondary-button" disabled={busy} onClick={onList}>Tüm görevlere dön</button>}
     {!targetMode&&<form className="task-form"  onSubmit={save}>
       <label htmlFor="task-title">Yeni görev</label>
@@ -303,21 +209,11 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     {loaded && items.length === 0 && !hasMore && <div className="tasks-empty"><CheckCheck size={28} /><h3>İlk görevine yer aç.</h3><p>Yukarıya bir başlık yaz; küçük bir adımla başla.</p></div>}
     {loaded && items.length > 0 && visible.length === 0 && <p className="section-description">Bu filtrelerde görev bulunamadı.{hasMore ? ' Daha fazla görev yükleyebilirsin.' : ''}</p>}
     <ul className="task-list">{visible.map(task => <li key={task.id} className={task.completed ? 'is-complete' : ''}>
-      <label><input type="checkbox" checked={task.completed} disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} onChange={() => void toggle(task)}
+      <label><input type="checkbox" checked={task.completed} disabled={busy || !!action || ['pendingRename', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} onChange={() => void toggle(task)}
         aria-label={`${task.title}: ${task.completed ? 'yeniden aç' : 'tamamla'}`} /><span className="task-title-block"><span>{task.title}</span><span className="task-meta">{[task.projectId && projects.find(project => project.id === task.projectId)?.title, task.dueDate && new Date(`${task.dueDate}T12:00:00`).toLocaleDateString('tr-TR'), task.priority > 1 && (task.priority === 3 ? 'Kritik' : 'Yüksek')].filter(Boolean).join(' · ') || 'Plansız'}</span></span></label>
       <span className="small-tag">{task.completed ? 'Tamamlandı' : 'Açık'}</span>
-      <span className="small-tag">{cloud[task.id]?.phase === 'sent' ? 'Bulutta'
-        : cloud[task.id]?.phase === 'pendingComplete' ? 'Durum gönderimi bekliyor'
-          : cloud[task.id]?.phase === 'pendingDelete' ? 'Silme gönderimi bekliyor'
-        : cloud[task.id]?.phase === 'pendingRename' ? 'Değişiklik bekliyor'
-          : cloud[task.id]?.phase === 'pendingCreate' ? 'Gönderim bekliyor'
-            : cloud[task.id]?.phase === 'conflict' ? 'Bulut çatışması'
-            : 'Yalnızca bu cihazda'}</span>
+      {cloud[task.id]?.phase==='conflict'&&<span className="small-tag">Çakışma</span>}
       <div className="task-row-actions"><button className="text-button" disabled={busy||!!action} onClick={()=>{if(!document.querySelector('.work-editor[data-workspace-dirty="true"]')||window.confirm('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?'))setDetailId(task.id)}}>Ayrıntılar</button><button className="icon-button" disabled={busy||!!action} aria-label={`${task.title}: kopyala`} title="Yeni taslak olarak kopyala" onClick={()=>copyTask(task)}><Copy size={16}/></button>
-        {!task.completed && (cloud[task.id]?.phase === 'pendingCreate' || cloud[task.id]?.phase === 'pendingRename')
-          && <button className="text-button" disabled={busy || !!action} onClick={() => void sendOne(task)}>{cloud[task.id]?.phase === 'pendingRename' ? 'Değişikliği gönder' : 'Buluta gönder'}</button>}
-        {['pendingComplete', 'pendingDelete'].includes(cloud[task.id]?.phase ?? '')
-          && <button className="text-button" disabled={busy || !!action} onClick={() => void retryAction(task)}>İşlemi tekrar dene</button>}
         <button className="icon-button" disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} aria-label={`${task.title}: düzenle`} title="Başlığı düzenle" onClick={event => beginAction('edit', task, event.currentTarget)}><Pencil size={16} /></button>
         <button className="icon-button" disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} aria-label={`${task.title}: sil`} title="Görevi sil" onClick={event => beginAction('delete', task, event.currentTarget)}><Trash2 size={16} /></button>
       </div>

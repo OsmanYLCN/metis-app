@@ -6,18 +6,22 @@ Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sür
 
 Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLite ve merkezi PostgreSQL/Supabase. Android ve web henüz uygulanmadı.
 
+Sol menüyü üst çubuktaki düğmeyle veya **Ctrl+B** ile daraltabilirsin. **Ayarlar → Veri ve yedekler** içinden yedekleri, dışa aktarmayı ve çakışmaları yönetebilirsin.
+
+Metis açıkken bağlantı varsa desteklenen kayıtlar ve silmeler otomatik eşitlenir. Önceden bekleyen yerel değişiklikler de buna dahildir. Çevrimdışıyken değişiklikler cihazda kalır. [Oturum, kapsam ve kurtarma](docs/automatic-sync-recovery.md).
+
 ## Güncel gerçek kapsam
 
 | Alan | Yerel çalışma | Merkezi veri |
 | --- | --- | --- |
-| Görevler | Oluşturma/düzenleme/tamamlama, proje/tarih/öncelik, pano, alt görev, bağımlılık, etiket, özel alan, arşiv/çöp kutusu ve yerel değişiklik geçmişi | Create/rename/complete/delete gönderimi ve kalıcı işlem kuyruğu var. Sunucuda değişiklik okuma ve masaüstünde ayrı bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var. Proje/tarih/öncelik merkezi modelde; masaüstü plan gönderimi ortak revision zincirine bağlı; otomatik gönderim isteğe bağlı. |
-| Notlar, projeler | Notlarda koleksiyon/etiket, yan yana Markdown editörü, şablon, arşiv/çöp kutusu, 50 yerel sürüm ve Markdown içe/dışa aktarma; projelerde portföy, görev ilerlemesi, kilometre taşları, özel alan/etiket/ilişkiler, arşiv/çöp kutusu | Merkezi yazma API’si ve değişiklik günlüğü hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
-| Takvim, hedefler | Tekrarlar, saat dilimi, tek tarih istisnaları, zaman blokları; görev/proje kaynaklı hedef yüzdesi | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; elle/otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
+| Görevler | Oluşturma/düzenleme/tamamlama, proje/tarih/öncelik, pano, alt görev, bağımlılık, etiket, özel alan, arşiv/çöp kutusu ve yerel değişiklik geçmişi | Create/rename/complete/delete gönderimi ve kalıcı işlem kuyruğu var. Sunucuda değişiklik okuma ve masaüstünde ayrı bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var. Proje/tarih/öncelik merkezi modelde; masaüstü plan gönderimi ortak revision zincirine bağlı; bağlantı kurulduğunda eşitleme otomatik. |
+| Notlar, projeler | Notlarda koleksiyon/etiket, yan yana Markdown editörü, şablon, arşiv/çöp kutusu, 50 yerel sürüm ve Markdown içe/dışa aktarma; projelerde portföy, görev ilerlemesi, kilometre taşları, özel alan/etiket/ilişkiler, arşiv/çöp kutusu | Merkezi yazma API’si ve değişiklik günlüğü hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
+| Takvim, hedefler | Tekrarlar, saat dilimi, tek tarih istisnaları, zaman blokları; görev/proje kaynaklı hedef yüzdesi | Merkezi yazma ve değişiklik akışı hazır; bulut önbelleği/karşılaştırma var; onaylı yerel uygulama var; otomatik create/update/delete gönderimi ve kesin reddi kaldırma var |
 | Alışkanlıklar, rutinler | Günlük sayaç/adım işaretleme, geçmiş ve seri; tekrar programı, hedef bağlantısı, elle veya uygulama açıkken isteğe bağlı görev üretimi | Plan ve gün/adım bazlı eşitleme, çakışma çözümü ve yedek desteği; 0012 kurulumu gerekli |
 | Finans, bütçeler | TRY nakit/banka/kredi kartı hesapları, gelir/gider, transfer, taksit planı, hesaplanan ekstre, kısmi/tam ödeme, düzeltme geçmişi, bütçe ve aylık analiz | Hesap/transfer için 0013, kart/taksit için 0014 gerekli; merkezi doğrulama, eşitleme, çakışma ve yedek desteği var |
 | Bildirimler | Uygulama içi hatırlatmalar, erteleme/filtre, Windows bildirimi, sessiz saatler, sistem tepsisi ve yerel arka plan | Tercihler ve teslim kayıtları cihaz bazlı; tam kapalı/uyku halinde çalışma yok |
 | Genel Bakış, analiz, arama ve ayarlar | 10 kart, 11 kayıt türünde arama, komutlar, hızlı ekleme ve dönem analizi | Görünüm tercihleri bu cihazda tutulur. Yeni kayıtlar kendi modüllerinin eşitleme kurallarını izler. |
-| Veri ve eşitleme | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | İsteğe bağlı alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
+| Ayarlar → Veri ve yedekler | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | Otomatik alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
 | Dosyalar | Klasörler, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
 | Otomasyonlar | Gün/saat/proje koşulları, görev tarihi tetikleyicisi, görev/not/bildirim, önizleme ve geçmiş | Kural eşitlemesi için 0017; yerel işlem motoru, opt-in çalışma ve yedek. Uygulama kapalıyken çalışmaz |
 | Asistan | Hesap bazlı sohbet, başlık/arşiv, seçilen kayıt ve geçmiş önizlemesi, açıkça etiketli demo, yerel yedek | İsteğe bağlı OpenAI adaptörü API tarafında; günlük ortak kullanım rezervasyonu ve tekrar makbuzu. Canlı bağlantı kapalı; onaylı görev/not oluşturma ve 0018 ile sohbet bazlı izinli eşitleme/çakışma desteği hazır |
@@ -60,7 +64,7 @@ Proje/not sunucu kurulumu: [0007 kurulumu](docs/central-workspace.md).
 Hedef/takvim/finans/bütçe sunucu kurulumu: [0008 kurulumu](docs/central-domains.md).
 Görev planı ve proje bağlantısı: [0009 kurulumu](docs/central-task-planning.md).
 Masaüstünde bulut kayıtlarını indirme ve inceleme: [Bulut karşılaştırması](docs/cloud-inbox.md).
-Altı modülde elle buluta gönderim: [Kullanım ve sınırlar](docs/manual-cloud-upload.md).
+[Eski elle gönderim akışının teknik geçmişi](docs/manual-cloud-upload.md).
 Otomatik gönderim, görev planı ve geri yükleme sonrası uzlaştırma: [Kullanım rehberi](docs/automatic-sync-recovery.md).
 Güvenli gelen birleştirme ve iki izole istemci doğrulaması: [Kullanım ve kapsam](docs/incoming-merge.md).
 Geri yüklemenin kapsamı ve kullanımı: [Yerel yedekleme](docs/local-recovery.md).

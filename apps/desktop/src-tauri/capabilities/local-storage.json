@@ -7,6 +7,12 @@
   ],
   "local": true,
   "permissions": [
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
     "allow-work-create-child",
     "allow-work-get",
     "allow-work-save",

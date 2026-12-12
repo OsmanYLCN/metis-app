@@ -1,13 +1,14 @@
+import { offline, requestOnline } from '../api/network';
 import {bindDesktopSession} from '../desktop/session';
 import { API_URL } from '../api/health';
 import { type LoginConfig, loginSettings } from './config';
 import { readIdentityStatus } from './session';
-import { nativeVault, SessionVaultBusyError, type SessionVault } from './vault';
+import { nativeVault, SessionVaultBusyError, type LocalLease, type SessionVault } from './vault';
 
 export type LoginView =
-  | { phase: 'signedOut'; message?: string }
-  | { phase: 'signingIn' | 'signingOut' }
-  | { phase: 'signedIn'; userId: string; expiresAt: number; remembered: boolean };
+  | { phase: 'signedOut'; message?: string; confirmation?: boolean; retrySaved?: boolean; retryClear?: boolean }
+  | { phase: 'signingIn' | 'signingOut'; restoring?: boolean }
+  | { phase: 'signedIn'; userId: string; expiresAt: number; remembered: boolean; localOnly?: boolean };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isObject(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null; }
 class LoginError extends Error { }
@@ -25,6 +26,7 @@ export class LoginStore {
   private view: LoginView = { phase: 'signedOut' };
   private listeners = new Set<() => void>();
   private accessToken: string | null = null;
+  private lease?: LocalLease;
   private refreshToken: string | null = null;
   private pending: AbortController | null = null;
   private generation = 0;
@@ -38,7 +40,7 @@ export class LoginStore {
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
     if(!active())throw new LoginError('Oturum değişti. Tekrar giriş yap.');
     try{
-      const response=await fetch(`${API_URL}/api/v1/assistant/${body===null?'status':'reply'}`,{method:body===null?'GET':'POST',headers:{Authorization:`Bearer ${token}`,...(body===null?{}:{'Content-Type':'application/json'})},body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(50000)]),credentials:'omit',cache:'no-store',redirect:'error'});
+      const response=await requestOnline(`${API_URL}/api/v1/assistant/${body===null?'status':'reply'}`,{method:body===null?'GET':'POST',headers:{Authorization:`Bearer ${token}`,...(body===null?{}:{'Content-Type':'application/json'})},body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(50000)]),credentials:'omit',cache:'no-store',redirect:'error'});
       if(!active())throw new LoginError('Oturum değişti; yanıt uygulanmadı.');const raw=await response.text();if(raw.length>50000)throw new LoginError('Asistan yanıtı doğrulanamadı.');const value:unknown=JSON.parse(raw);
       if(!active())throw new LoginError('Oturum değişti; yanıt uygulanmadı.');
       if(!response.ok){const code=isObject(value)?value.code:'';throw new LoginError(code==='assistant_daily_limit'?'Günlük kullanım sınırına ulaşıldı. Sınırlar UTC gününde yenilenir.':code==='assistant_outcome_unknown'?'İsteğin sonucu belirsiz veya hâlâ hazırlanıyor. Otomatik yeniden gönderilmedi; biraz sonra sonucu tekrar kontrol edebilirsin.':code==='assistant_request_expired'?'Bu istek önceki güne ait. Yeniden gönderilmedi. İstersen yeni bir mesaj oluştur.':code==='assistant_not_configured'?'Gerçek sağlayıcı henüz yapılandırılmadı. Demo modunu kullanabilirsin.':code==='assistant_request_changed'?'İstek içeriği değişmiş; tekrar gönderilmedi.':'Asistan isteği tamamlanamadı. Kayıt korundu; aynı isteğin sonucunu kontrol edebilirsin.');}
@@ -53,7 +55,7 @@ export class LoginStore {
     if(!active())throw new LoginError('Oturum değişti. Tekrar giriş yap.');
     if(!['note','project','goal','event','finance','budget','taskPlan','practice','checkin','account','transfer','installment','file','folder','automation','assistant'].includes(op.entity)||!/^[a-f0-9]{32}$/.test(op.id)||!/^[a-f0-9]{32}$/.test(op.operationId)||!['create','update','delete'].includes(op.action)||!Number.isSafeInteger(op.expectedRevision)||op.expectedRevision<0)throw new LoginError('Gönderim doğrulanamadı.');
     try {
-      const response=await fetch(`${API_URL}/api/v1/workspace/${op.entity}/${op.id}/operations`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({operationId:op.operationId,action:op.action,expectedRevision:op.expectedRevision,payload:op.payload}),signal:AbortSignal.any([signal,AbortSignal.timeout(20000)]),credentials:'omit',cache:'no-store',redirect:'error'});
+      const response=await requestOnline(`${API_URL}/api/v1/workspace/${op.entity}/${op.id}/operations`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({operationId:op.operationId,action:op.action,expectedRevision:op.expectedRevision,payload:op.payload}),signal:AbortSignal.any([signal,AbortSignal.timeout(20000)]),credentials:'omit',cache:'no-store',redirect:'error'});
       if(!active())throw new LoginError('Oturum değişti. Gönderim kaydı korundu.');
       if(response.status===409||response.status===404){
         const error:unknown=await response.json();
@@ -71,7 +73,7 @@ export class LoginStore {
     const token=this.accessToken,generation=this.generation;
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
     if(!active()||!(path==='status'||/^[a-f0-9]{32}\/chunks\/[0-9]{1,2}$/.test(path)))throw new LoginError('Oturum veya dosya isteği değişti.');
-    const response=await fetch(`${API_URL}/api/v1/files/${path}`,{method:bytes?'POST':'GET',headers:bytes?{Authorization:`Bearer ${token}`,'Content-Type':'application/octet-stream'}:{Authorization:`Bearer ${token}`},body:bytes?new Uint8Array(bytes).buffer:undefined,signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),credentials:'omit',cache:'no-store',redirect:'error'});
+    const response=await requestOnline(`${API_URL}/api/v1/files/${path}`,{method:bytes?'POST':'GET',headers:bytes?{Authorization:`Bearer ${token}`,'Content-Type':'application/octet-stream'}:{Authorization:`Bearer ${token}`},body:bytes?new Uint8Array(bytes).buffer:undefined,signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),credentials:'omit',cache:'no-store',redirect:'error'});
     if(!active())throw new LoginError('Oturum değişti; aktarım durduruldu.');
     if(!response.ok)throw new LoginError(response.status===404?'Buluttaki dosya veya parça bulunamadı. Önce kaynak cihazdan yüklemeyi tamamla.':response.status===503?'Dosya bulutuna erişilemiyor. API, 0016 SQL ve R2 ayarlarını kontrol et.':'Dosya aktarımı reddedildi; eşitlemeyi ve dosya durumunu kontrol et.');
     if(path==='status'){const v=await response.json();if(!active()||typeof v.configured!=='boolean'||typeof v.demo!=='boolean')throw new LoginError('Dosya durumu doğrulanamadı.');return v;}
@@ -91,7 +93,7 @@ export class LoginStore {
     try {
       const query = new URLSearchParams({ limit: '50' });
       if (cursor) query.set('cursor', cursor);
-      const response = await fetch(`${API_URL}/api/v1/sync/changes?${query}`, {
+      const response = await requestOnline(`${API_URL}/api/v1/sync/changes?${query}`, {
         headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
         credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
@@ -126,7 +128,7 @@ export class LoginStore {
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(20000)]);
     const read = async (path: string): Promise<unknown> => {
       assertSession();
-      const response = await fetch(`${API_URL}/api/v1/tasks${path}`, {
+      const response = await requestOnline(`${API_URL}/api/v1/tasks${path}`, {
         method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: deadline,
         credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
@@ -175,7 +177,7 @@ export class LoginStore {
     const finalTitle = 'Metis bağlantı kontrolü tamamlandı';
     const send = async (path: string, method: 'GET' | 'POST' | 'PATCH', body?: object): Promise<{ status: number; value: unknown }> => {
       assertSession();
-      const response = await fetch(`${API_URL}/api/v1/tasks${path}`, {
+      const response = await requestOnline(`${API_URL}/api/v1/tasks${path}`, {
         method, headers: body ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
           : { Authorization: `Bearer ${token}` },
         body: body ? JSON.stringify(body) : undefined, signal: deadline,
@@ -218,7 +220,7 @@ export class LoginStore {
       || !operation.title.trim() || operation.title !== operation.title.trim() || [...operation.title].length > 200)
       throw new LoginError('Gönderilecek görev doğrulanamadı.');
     try {
-      const response = await fetch(`${API_URL}/api/v1/tasks`, {
+      const response = await requestOnline(`${API_URL}/api/v1/tasks`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ operationId: operation.operationId, taskId: operation.taskId, title: operation.title }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), credentials: 'omit', cache: 'no-store', redirect: 'error',
@@ -250,7 +252,7 @@ export class LoginStore {
       || !operation.title.trim() || operation.title !== operation.title.trim() || [...operation.title].length > 200)
       throw new LoginError('Gönderilecek değişiklik doğrulanamadı.');
     try {
-      const response = await fetch(`${API_URL}/api/v1/tasks/${operation.taskId}`, {
+      const response = await requestOnline(`${API_URL}/api/v1/tasks/${operation.taskId}`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ operationId: operation.operationId, expectedRevision: operation.expectedRevision, title: operation.title }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), credentials: 'omit', cache: 'no-store', redirect: 'error',
@@ -286,7 +288,7 @@ export class LoginStore {
       ? { operationId: operation.operationId, expectedRevision: operation.expectedRevision, completed: operation.completed }
       : { operationId: operation.operationId, expectedRevision: operation.expectedRevision };
     try {
-      const response = await fetch(`${API_URL}/api/v1/tasks/${operation.taskId}${operation.kind === 'complete' ? '/completion' : ''}`, {
+      const response = await requestOnline(`${API_URL}/api/v1/tasks/${operation.taskId}${operation.kind === 'complete' ? '/completion' : ''}`, {
         method: operation.kind === 'complete' ? 'PATCH' : 'DELETE',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), credentials: 'omit', cache: 'no-store', redirect: 'error',
@@ -309,19 +311,48 @@ export class LoginStore {
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private publish(view: LoginView) { this.view = view; bindDesktopSession(this.config,view); this.listeners.forEach(listener => listener()); }
-  private clear() { this.accessToken = null; this.refreshToken = null; clearTimeout(this.timer); this.timer = undefined; }
+  private clear() { this.lease = undefined; this.accessToken = null; this.refreshToken = null; clearTimeout(this.timer); this.timer = undefined; }
   private disk<T>(action: () => Promise<T>): Promise<T> {
     const result = this.diskQueue.then(action);
     this.diskQueue = result.catch(() => undefined);
     return result;
   }
   start = () => { if (!this.started) { this.started = true; void this.restore(); } };
+  // This device lease never supplies a bearer token, and offline use cannot renew it.
+  private openLocal(token:string, lease?:LocalLease) {
+    const remaining = (lease?.until ?? 0) - Date.now();
+    if (!lease || !uuid.test(lease.userId) || remaining <= 0 || remaining > 7 * 86400000) return false;
+    clearTimeout(this.timer);
+    this.accessToken = null;
+    this.refreshToken = token;
+    this.lease = lease;
+    this.renewAt = 0;
+    this.publish({phase:'signedIn',userId:lease.userId,expiresAt:lease.until,remembered:true,localOnly:true});
+    this.timer = setTimeout(this.checkExpiry, offline() ? remaining : Math.min(remaining,30000));
+    return true;
+  }
   async restore() {
     if (!this.config || !this.vault || this.view.phase !== 'signedOut') return;
+    let lease: LocalLease | undefined;
     await this.exchange('refresh_token', async () => {
-      const token = await this.disk(() => this.vault!.read());
-      return token ? { refresh_token: token } : null;
-    }, true);
+      const entry = await this.disk(() => this.vault!.read());
+      if (entry && typeof entry !== 'string') {
+        lease = {userId:entry.userId, until:entry.until};
+        return {refresh_token:entry.token};
+      }
+      return entry ? {refresh_token:entry} : null;
+    }, true, () => lease);
+  }
+  async signUp(email: string, password: string) {
+    if (this.view.phase !== 'signedOut') return;
+    if (!this.config || !email.trim() || !password) {
+      this.publish({ phase: 'signedOut', message: 'Hesap bilgilerini ve bağlantı ayarlarını kontrol et.' });
+      return;
+    }
+    await this.exchange('signup', async () => {
+      if (this.vault) await this.disk(() => this.vault!.clear());
+      return { email: email.trim(), password };
+    }, false);
   }
   async signIn(email: string, password: string, remember = false) {
     if (this.view.phase !== 'signedOut') return;
@@ -334,36 +365,80 @@ export class LoginStore {
       return { email: email.trim(), password };
     }, remember);
   }
-  private async exchange(grant: 'password' | 'refresh_token', body: () => Promise<Record<string, string> | null>, remember: boolean) {
+  private async exchange(grant: 'password' | 'refresh_token' | 'signup', body: () => Promise<Record<string, string> | null>, remember: boolean, restoredLease?:()=>LocalLease|undefined) {
     if (!this.config) return;
     const previousUser = this.view.phase === 'signedIn' ? this.view.userId : null;
     const attempt = ++this.generation;
     const controller = new AbortController();
     this.pending = controller;
-    this.clear();
-    this.publish({ phase: 'signingIn' });
+    const restoring = grant === 'refresh_token' && previousUser === null;
+    // Keep the current workspace and its drafts mounted only for the remaining verified lease.
+    if (this.view.phase === 'signedIn' && this.view.expiresAt > Date.now()) {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => {
+        if (attempt === this.generation && this.pending === controller) {
+          this.clear();
+          this.publish({ phase: 'signingIn', restoring: true });
+        }
+      }, this.view.expiresAt - Date.now());
+    } else {
+      this.clear();
+      this.publish({ phase: 'signingIn', restoring: grant === 'refresh_token' });
+    }
     let issuedToken: string | null = null;
     let refreshAttempted = false;
     try {
-      const status = await readIdentityStatus(controller.signal);
+      const saved = restoring ? await body() : null;
+      if (controller.signal.aborted || attempt !== this.generation) return;
+      if (restoring && !saved) { this.publish({ phase: 'signedOut' }); return; }
+      const lease = restoredLease?.() ?? this.lease;
+      if (offline()) {
+        const token = saved?.refresh_token ?? this.refreshToken;
+        if (grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
+        throw new LoginError('Çevrimdışısın. Bu cihazda oturum açmak için internete bağlan.');
+      }
+      let status;
+      try {
+        status = await readIdentityStatus(controller.signal);
+      } catch (error) {
+        if (controller.signal.aborted || attempt !== this.generation) return;
+        // No refresh has been sent. A network outage cannot rotate the saved token.
+        const token = saved?.refresh_token ?? this.refreshToken;
+        const unreachable = offline() || error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError');
+        if (unreachable && grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
+        throw new LoginError('Metis hesap servisine ulaşılamadı. Yerel API bağlantısını kontrol edip tekrar dene.');
+      }
       if (status.status !== 'verificationConfigured' || status.issuer !== this.config.issuer)
         throw new LoginError('Uygulama ve hesap servisi aynı projeye bağlı değil. Bağlantı ayarlarını kontrol et.');
       if (controller.signal.aborted) return;
-      const payload = await body();
+      const payload = saved ?? await body();
       if (controller.signal.aborted || attempt !== this.generation) return;
       if (!payload) { this.publish({ phase: 'signedOut' }); return; }
       const startedAt = Date.now();
       refreshAttempted = grant === 'refresh_token';
-      const response = await fetch(`${this.config.issuer}/token?grant_type=${grant}`, {
+      const response = await requestOnline(`${this.config.issuer}/${grant === 'signup' ? 'signup' : 'token?grant_type=' + grant}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', apikey: this.config.publishableKey },
         body: JSON.stringify(payload), credentials: 'omit', cache: 'no-store', redirect: 'error',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       });
       if (response.status === 429) throw new LoginError('Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.');
+      if (grant === 'signup' && !response.ok) {
+        const reason = await response.json().catch(() => null);
+        if (reason?.code === 'signup_disabled') throw new LoginError('Yeni hesap kaydı kapalı. Mevcut hesabınla giriş yap.');
+        if (reason?.code === 'weak_password') throw new LoginError('Bu parola yeterince güçlü değil. Daha uzun bir parola dene.');
+        throw new LoginError('Kayıt tamamlanamadı. Bilgilerini kontrol et veya mevcut hesabınla giriş yap.');
+      }
       if ([400, 401, 422].includes(response.status)) throw new LoginError(grant === 'password'
         ? 'Giriş yapılamadı. E-posta, parola ve hesabının doğrulanmış olduğunu kontrol et.' : 'Kayıtlı oturum yenilenemedi. Tekrar giriş yap.');
       if (!response.ok) throw new LoginError('Hesap sağlayıcısına ulaşılamadı. Daha sonra tekrar dene.');
       const value: unknown = await response.json();
+      if (grant === 'signup' && isObject(value) && !value.access_token && typeof value.id === 'string' && uuid.test(value.id)) {
+        if (attempt === this.generation && !controller.signal.aborted) this.publish({
+          phase: 'signedOut', confirmation: true,
+          message: 'E-postanı kontrol et. Onay bağlantısı geldiyse hesabını doğrula, ardından giriş yap.',
+        });
+        return;
+      }
       if (!isObject(value) || typeof value.access_token !== 'string' || !value.access_token.length
         || value.access_token.length > 16384 || value.token_type !== 'bearer'
         || typeof value.expires_in !== 'number' || !Number.isSafeInteger(value.expires_in)
@@ -374,7 +449,7 @@ export class LoginStore {
         throw new LoginError('Kalıcı oturum bilgisi doğrulanamadı.');
       const expiresAt = startedAt + value.expires_in * 1000;
       if (controller.signal.aborted) return;
-      const verified = await fetch(`${API_URL}/api/v1/auth/session`, {
+      const verified = await requestOnline(`${API_URL}/api/v1/auth/session`, {
         headers: { Authorization: `Bearer ${issuedToken}` }, credentials: 'omit', cache: 'no-store', redirect: 'error',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
@@ -382,13 +457,18 @@ export class LoginStore {
       const session: unknown = await verified.json();
       if (!isObject(session) || session.authenticated !== true || session.state !== 'signedIn'
         || !isObject(session.user) || typeof session.user.id !== 'string' || !uuid.test(session.user.id)
-        || (previousUser !== null && session.user.id !== previousUser)) throw new LoginError('Metis oturumu doğrulanamadı.');
+        || (previousUser !== null && session.user.id !== previousUser)
+        || (lease && session.user.id !== lease.userId)) throw new LoginError('Metis oturumu doğrulanamadı.');
       if (attempt !== this.generation || controller.signal.aborted) return;
       if (expiresAt <= Date.now()) throw new LoginError('Oturumun süresi doldu. Tekrar giriş yap.');
+      const nextLease = remember ? {userId:session.user.id, until:startedAt + 7 * 86400000} : undefined;
       if (remember) await this.disk(async () => {
-        if (attempt === this.generation && !controller.signal.aborted) await this.vault!.write(refresh as string);
+        if (attempt === this.generation && !controller.signal.aborted) await this.vault!.write(refresh as string, nextLease);
       });
       if (attempt !== this.generation || controller.signal.aborted) return;
+      if (expiresAt <= Date.now()) throw new LoginError('Oturumun süresi doldu. Tekrar giriş yap.');
+      clearTimeout(this.timer);
+      this.lease = nextLease;
       this.accessToken = issuedToken;
       issuedToken = null;
       this.refreshToken = remember ? refresh as string : null;
@@ -403,7 +483,7 @@ export class LoginStore {
         if ((refreshAttempted || issuedToken) && this.vault) {
           try { await this.disk(() => this.vault!.clear()); } catch { cleanupFailed = true; }
         }
-        if (attempt === this.generation) this.publish({ phase: 'signedOut', message: cleanupFailed
+        if (attempt === this.generation) this.publish({ phase: 'signedOut', retrySaved: grant === 'refresh_token' && !refreshAttempted, retryClear: cleanupFailed, message: cleanupFailed
           ? 'Kayıtlı oturum silinemedi. Çıkışı tekrar dene; cihazdaki kayıt kalmış olabilir.'
           : error instanceof LoginError ? error.message
             : error instanceof SessionVaultBusyError ? 'Metis başka bir pencerede açık. Diğer Metis pencerelerini kapatıp tekrar giriş yap.'
@@ -421,13 +501,31 @@ export class LoginStore {
     if (this.vault) {
       const attempt = this.generation;
       void this.disk(() => this.vault!.clear()).catch(() => {
-        if (attempt === this.generation) this.publish({ phase: 'signedOut', message: 'Kayıtlı oturum silinemedi. Çıkışı tekrar dene.' });
+        if (attempt === this.generation) this.publish({ phase: 'signedOut', retryClear: true, message: 'Kayıtlı oturum silinemedi. Çıkışı tekrar dene.' });
       });
     }
   }
   checkExpiry = () => {
     if (this.view.phase !== 'signedIn' || Date.now() < this.renewAt) return;
+    if (this.pending) {
+      if (this.view.expiresAt <= Date.now()) {
+        this.clear();
+        this.publish({ phase: 'signingIn', restoring: true });
+      }
+      return;
+    }
     const refresh = this.refreshToken;
+    if (offline()) {
+      if (refresh && this.openLocal(refresh, this.lease)) return;
+      if (this.view.expiresAt > Date.now()) {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(this.checkExpiry, this.view.expiresAt - Date.now());
+        return;
+      }
+      this.clear();
+      this.publish({phase:'signedOut',message:'Oturumun süresi doldu. İnternete bağlanıp tekrar giriş yap.',retrySaved:!!refresh});
+      return;
+    }
     if (refresh) { void this.exchange('refresh_token', async () => ({ refresh_token: refresh }), true); }
     else { this.clear(); this.publish({ phase: 'signedOut', message: 'Oturumun süresi doldu. Tekrar giriş yap.' }); }
   };
@@ -440,14 +538,14 @@ export class LoginStore {
     let cleared = true;
     try { if (this.vault) await this.disk(() => this.vault!.clear()); } catch { cleared = false; }
     const revoked = token ? await this.revoke(token) : true;
-    if (attempt === this.generation) this.publish({ phase: 'signedOut', message: !cleared
+    if (attempt === this.generation) this.publish({ phase: 'signedOut', retryClear: !cleared, message: !cleared
       ? 'Kayıtlı oturum silinemedi. Çıkışı tekrar dene; cihazdaki kayıt kalmış olabilir.'
       : revoked ? 'Bu cihazdan çıkış yapıldı.' : 'Bu cihazdan çıkış yapıldı. Sunucudaki oturumun kapatıldığı doğrulanamadı.' });
   }
   private async revoke(token: string): Promise<boolean> {
     if (!this.config) return false;
     try {
-      const response = await fetch(`${this.config.issuer}/logout?scope=local`, {
+      const response = await requestOnline(`${this.config.issuer}/logout?scope=local`, {
         method: 'POST', headers: { apikey: this.config.publishableKey, Authorization: `Bearer ${token}` },
         credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
       });

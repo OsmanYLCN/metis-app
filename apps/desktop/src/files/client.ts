@@ -1,3 +1,4 @@
+import {invokeLocal} from '../storage/localCommit';
 import type {TaskOwner} from '../tasks/client';
 import {loginStore} from '../identity/login';
 import {deliverWorkspace,type Operation} from '../storage/sync';
@@ -6,7 +7,7 @@ export type FileInfo={title:string;folderId:string|null;noteId:string|null;bytes
 export type FileRecord={kind:'file'|'folder';id:string;payload:FileInfo|Folder;digest:string;parts:number[];uploaded:number[]};
 export type FilePage={items:FileRecord[];folders:{id:string;payload:Folder}[];total:number;hasMore:boolean};
 export const size=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:`${(n/1048576).toFixed(1)} MB`;
-export async function call<T>(command:string,owner:TaskOwner,args:Record<string,unknown>={}):Promise<T>{try{return await window.__TAURI__!.core.invoke(command,{owner,...args}) as T}catch(e){throw new Error(e==='conflict'?'Kayıt değişmiş veya bağlı kayıt eşitlenmemiş. Kaydı yeniden aç; bağlı notu önce eşitle.':e==='notFound'?'Dosya, klasör veya gerekli içerik bu cihazda bulunamadı. Önce indir veya eşitle.':'Dosya işlemi tamamlanamadı. Dosya 20 MB sınırını, adı ve klasör bağlantısını kontrol et.')}}
+export async function call<T>(command:string,owner:TaskOwner,args:Record<string,unknown>={}):Promise<T>{try{return await invokeLocal(command,{owner,...args}) as T}catch(e){throw new Error(e==='conflict'?'Kayıt değişmiş veya bağlı kayıt eşitlenmemiş. Kaydı yeniden aç; bağlı notu önce eşitle.':e==='notFound'?'Dosya, klasör veya gerekli içerik bu cihazda bulunamadı. Önce indir veya eşitle.':'Dosya işlemi tamamlanamadı. Dosya 20 MB sınırını, adı ve klasör bağlantısını kontrol et.')}}
 const jobs=new Set<string>();
 export async function transfer(owner:TaskOwner,id:string,direction:'up'|'down',signal:AbortSignal,progress:(n:number,total:number)=>void){
  const key=owner.projectRef+':'+owner.userId+':'+id;if(jobs.has(key))throw new Error('Bu dosyanın aktarımı zaten sürüyor.');jobs.add(key);

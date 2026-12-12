@@ -50,8 +50,8 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate}:Con
    </section>
    <LayoutEditor layout={layout} change={change}/>
    <section className="panel settings-links"><h2>Hesap ve sistem</h2>
-     {Object.entries({'Dashboard:account':'Hesap ve bağlantı',Notifications:'Bildirimler ve sessiz saatler',Automations:'Otomasyon izinleri',Data:'Yedekler ve eşitleme'}).map(([route,label])=><button key={route} className="text-button" onClick={()=>navigate(route)}>{label} →</button>)}
-     <h2>Klavye kısayolları</h2><p><kbd>Ctrl + K</kbd> Ara ve komut çalıştır</p><p><kbd>Ctrl + Shift + A</kbd> Hızlı ekle</p><p><kbd>Alt + ← / →</kbd> Geri ve ileri git</p>
+     {Object.entries({'Dashboard:account':'Hesap ve bağlantı',Notifications:'Bildirimler ve sessiz saatler',Automations:'Otomasyon izinleri','Settings:data':'Veri ve yedekler'}).map(([route,label])=><button key={route} className="text-button" onClick={()=>navigate(route)}>{label} →</button>)}
+     <h2>Klavye kısayolları</h2><p><kbd>Ctrl + B</kbd> Sol menüyü daralt veya genişlet</p><p><kbd>Ctrl + K</kbd> Ara ve komut çalıştır</p><p><kbd>Ctrl + Shift + A</kbd> Hızlı ekle</p><p><kbd>Alt + ← / →</kbd> Geri ve ileri git</p>
    </section>
  </div>
 }

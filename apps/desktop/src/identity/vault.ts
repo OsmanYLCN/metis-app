@@ -1,6 +1,8 @@
+export type LocalLease = {userId:string; until:number};
+const prefix = 'metis-v2:';
 export interface SessionVault {
-  read(): Promise<string | null>;
-  write(token: string): Promise<void>;
+  read(): Promise<string | (LocalLease & {token:string}) | null>;
+  write(token: string, lease?: LocalLease): Promise<void>;
   clear(): Promise<void>;
 }
 export class SessionVaultBusyError extends Error { }
@@ -21,9 +23,16 @@ export function nativeVault(issuer: string): SessionVault | undefined {
       const value = await call<unknown>('session_vault_read', { projectRef });
       if (value === null) return null;
       if (typeof value !== 'string' || !value.length || value.length > 8192) throw Error('Invalid saved session');
-      return value;
+      if (!value.startsWith(prefix)) return value; // Legacy encrypted token, online restore only.
+      const entry = JSON.parse(value.slice(prefix.length));
+      if (typeof entry?.token !== 'string' || !entry.token || typeof entry.userId !== 'string'
+        || !Number.isSafeInteger(entry.until)) throw Error('Invalid saved session');
+      return {token:entry.token, userId:entry.userId, until:entry.until};
     },
-    write: token => call<void>('session_vault_write', { projectRef, token }),
+    write: (token, lease) => {
+      const wrapped = lease ? prefix + JSON.stringify({token, ...lease}) : token;
+      return call<void>('session_vault_write', {projectRef, token:new TextEncoder().encode(wrapped).length <= 8192 ? wrapped : token});
+    },
     clear: () => call<void>('session_vault_clear', { projectRef }),
   };
 }

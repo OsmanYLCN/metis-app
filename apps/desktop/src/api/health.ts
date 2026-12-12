@@ -1,3 +1,4 @@
+import { requestOnline } from './network';
 export type Health = {
   status: 'Healthy';
   service: 'personal-os-api';
@@ -8,7 +9,7 @@ export const API_URL = 'http://127.0.0.1:5080';
 
 // Foundation has one local endpoint. Remote configuration arrives with authentication.
 export async function checkHealth(signal?: AbortSignal): Promise<Health> {
-  const response = await fetch(`${API_URL}/health`, {
+  const response = await requestOnline(`${API_URL}/health`, {
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
       : AbortSignal.timeout(4000),

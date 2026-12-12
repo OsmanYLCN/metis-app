@@ -1,3 +1,4 @@
+import {invokeLocal} from './localCommit';
 import {describeAssistant} from '../assistant/describe';
 import {describeLibrary} from '../notes/client';
 import {describeBook,describeCard} from '../finance/money';
@@ -16,10 +17,10 @@ export function ConflictPanel({owner}:{owner:TaskOwner}){
  const alive=useRef(true),lock=useRef(false);
  async function load(n:number){const rows=await native<Entry[]>('merge_conflicts',{owner,offset:n});if(alive.current){setItems(rows);setOffset(n);setSelected(null);setChoice('');}}
  useEffect(()=>{alive.current=true;void load(0).catch(()=>{if(alive.current)setMessage('Çakışma listesi alınamadı.');});return()=>{alive.current=false;};},[owner.projectRef,owner.userId]);
- async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);try{await fn();}catch{if(alive.current)setMessage('Veri değişti veya bekleyen bir işlem var. Önce eşitlemeyi çalıştırıp bu listeyi yenile.');}finally{lock.current=false;if(alive.current)setBusy(false);}}
+ async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);try{await fn();}catch{if(alive.current)setMessage('Veri değişti veya bekleyen bir işlem var. Eşitleme tamamlanınca bu listeyi yenile.');}finally{lock.current=false;if(alive.current)setBusy(false);}}
  async function resolve(){
   if(!selected||!choice)return;
-  await native('merge_resolve',{owner,entity:selected.entity,id:selected.id,digest:selected.digest,choice});
+  await invokeLocal('merge_resolve',{owner,entity:selected.entity,id:selected.id,digest:selected.digest,choice});
   if(alive.current){setMessage('Seçimin uygulandı; önceki durum güvenlik yedeğinde. Yerel değişiklik varsa sonraki gönderimde alınacak.');await load(offset);}
   window.dispatchEvent(new Event(syncEvent));window.dispatchEvent(new Event('metis-workspace-updated'));
  }

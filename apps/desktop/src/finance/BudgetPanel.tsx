@@ -1,3 +1,4 @@
+import {invokeLocal} from '../storage/localCommit';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TaskOwner } from '../tasks/client';
 
@@ -16,7 +17,7 @@ export function BudgetPanel({ owner, month, onMonthChange }: { owner: TaskOwner;
   useEffect(() => {
     let active = true;
     setBusy(true);
-    window.__TAURI__!.core.invoke('budgets_list', { owner, month }).then(value => {
+    invokeLocal('budgets_list', { owner, month }).then(value => {
       if (!active) return;
       if (!Array.isArray(value) || value.length > 200 || value.some(item => item.month !== month || typeof item.category !== 'string' || !Number.isSafeInteger(item.limitCents) || item.limitCents < 1 || !Number.isSafeInteger(item.spentCents) || item.spentCents < 0)) throw new Error('Bütçe verileri okunamadı.');
       setBudgets(value as Budget[]);
@@ -33,7 +34,7 @@ export function BudgetPanel({ owner, month, onMonthChange }: { owner: TaskOwner;
     if (!Number.isSafeInteger(cents) || cents > 999999999999) { setError('Tutar sınırı aşıldı.'); return; }
     setBusy(true); setError('');
     try {
-      await window.__TAURI__!.core.invoke('budgets_set', { owner, month, category: category.trim(), limitCents: cents });
+      await invokeLocal('budgets_set', { owner, month, category: category.trim(), limitCents: cents });
       setCategory(''); setAmount(''); setRefresh(n => n + 1);
     } catch { setError('Bütçe kaydedilemedi. Tekrar dene.'); } finally { setBusy(false); }
   }
@@ -41,7 +42,7 @@ export function BudgetPanel({ owner, month, onMonthChange }: { owner: TaskOwner;
   async function remove(name: string) {
     if (busy || !window.confirm(`${name} kategorisinin ${month} bütçesi kaldırılsın mı? Gider kayıtları korunur.`)) return;
     setBusy(true); setError('');
-    try { await window.__TAURI__!.core.invoke('budgets_set', { owner, month, category: name, limitCents: 0 }); setRefresh(n=>n+1); if(category===name){setCategory('');setAmount('');} }
+    try { await invokeLocal('budgets_set', { owner, month, category: name, limitCents: 0 }); setRefresh(n=>n+1); if(category===name){setCategory('');setAmount('');} }
     catch { setError('Bütçe kaldırılamadı. Tekrar dene.'); } finally { setBusy(false); }
   }
 

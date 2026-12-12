@@ -115,8 +115,24 @@ pub fn set_completed(path: &Path, owner: &TaskOwner, id: &str, completed: bool) 
     if !valid_id(id) { return Err(TaskError::InvalidInput); }
     let (db, _) = connect(path)?;
     let transaction = Transaction::begin(&db)?;
-    if !db.query("SELECT sequence FROM task_action_outbox WHERE project_ref=?1 AND user_id=?2 AND task_id=?3 AND state='pending'", &[&owner.project_ref,&owner.user_id,id])?.is_empty() { return Err(TaskError::Conflict); }
-    if !db.query("SELECT d.sequence FROM outbox_delivery d JOIN task_outbox o ON o.sequence=d.sequence WHERE o.project_ref=?1 AND o.user_id=?2 AND o.task_id=?3", &[&owner.project_ref,&owner.user_id,id])?.is_empty() { return Err(TaskError::Conflict); }
+    let current = find(&db, owner, id)?;
+    if current.completed == completed { transaction.commit()?; return Ok(current); }
+    let keys = [&owner.project_ref[..], &owner.user_id[..], id];
+    // The local checkbox and its durable intent must survive a crash together.
+    // A frozen operation may already have reached the server. Never replace it.
+    super::merge::ensure_clear(&plan_cache,owner,"task",id)?;
+    let pending = db.query("SELECT kind,started,completed FROM task_action_outbox WHERE project_ref=?1 AND user_id=?2 AND task_id=?3 AND state='pending'", &keys)?;
+    if let Some(row) = pending.first() {
+        if row[0]!="complete" || row[1]!="0" || (row[2]=="1")!=current.completed { return Err(TaskError::Conflict); }
+        db.query("DELETE FROM task_action_outbox WHERE project_ref=?1 AND user_id=?2 AND task_id=?3 AND state='pending' AND started=0", &keys)?;
+    } else if let Some(revision) = super::outbox::latest_revision(&db,owner,id)? {
+        super::backup::ensure_send_allowed(&db,owner)?;
+        if !db.query("SELECT sequence FROM task_outbox WHERE project_ref=?1 AND user_id=?2 AND task_id=?3 AND state='pending'", &keys)?.is_empty() { return Err(TaskError::Conflict); }
+        db.query("INSERT INTO task_action_outbox(project_ref,user_id,task_id,operation_id,kind,expected_revision,completed) VALUES(?1,?2,?3,lower(hex(randomblob(16))),'complete',?4,?5)",
+            &[&owner.project_ref, &owner.user_id, id, &revision.to_string(), if completed {"1"} else {"0"}])?;
+    } else if !db.query("SELECT d.sequence FROM outbox_delivery d JOIN task_outbox o ON o.sequence=d.sequence WHERE o.project_ref=?1 AND o.user_id=?2 AND o.task_id=?3", &keys)?.is_empty() {
+        return Err(TaskError::Conflict);
+    }
     db.query("UPDATE tasks SET completed=?4,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?1 AND project_ref=?2 AND user_id=?3 AND completed<>?4",
         &[id, &owner.project_ref, &owner.user_id, if completed { "1" } else { "0" }])?;
     let task = find(&db, owner, id)?;
