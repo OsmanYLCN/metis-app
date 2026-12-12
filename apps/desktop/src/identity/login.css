@@ -2,7 +2,7 @@
   --ink: light-dark(#18181b, #f6f6f7);
   --soft: light-dark(#5e6067, #b1b1b7);
   --line: light-dark(#d8d9dc, #3b3b3e);
-  --field: light-dark(#ffffffdb, #232325);
+  --field: light-dark(#fff, #232325);
   --base: light-dark(#f7f7f8, #151516);
   position: relative;
   isolation: isolate;
@@ -88,7 +88,15 @@
   font-size: 15px;
   font-weight: 420;
 }
-.auth-input input::placeholder { color: light-dark(#797b82, #929298); }
+/* Keep WebView2 autocomplete and password managers, including Tab completion. */
+@media (forced-colors: none) {
+  .auth-input input:is(:autofill, :-webkit-autofill) {
+    -webkit-text-fill-color: var(--ink);
+    caret-color: var(--ink);
+    box-shadow: inset 0 0 0 100px var(--field);
+  }
+  .auth-input input::selection { background: color-mix(in srgb, var(--ink) 20%, var(--field)); }
+}
 .auth-input input::-ms-reveal { display: none; }
 .auth-input button { color: var(--soft); width: 34px; height: 34px; margin-right: -6px; }
 .auth-input button:hover:enabled { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }

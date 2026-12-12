@@ -280,6 +280,32 @@ async fn portable_activate(app:tauri::AppHandle,ticket:String)->Result<(),TaskEr
  let root=storage_directory(&app)?;tauri::async_runtime::spawn_blocking(move||storage::portable::schedule(&root,&ticket)).await.map_err(|_|storage::StorageError::Unavailable)??;
  app.request_restart(); Ok(())
 }
+// Use the work area in physical pixels so taskbar placement and display scaling
+// are both respected. Only the initial size is constrained, not maximization.
+fn open_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
+    if let Ok(Some(monitor)) = window.current_monitor() {
+        let area = monitor.work_area();
+        let scale = monitor.scale_factor();
+        let fit = |logical: u32, available: u32| {
+            ((logical as f64 * scale).round() as u32).min(available * 9 / 10)
+        };
+        let width = fit(1140, area.size.width);
+        let height = fit(740, area.size.height);
+        if width > 0 && height > 0 {
+            let minimum = tauri::PhysicalSize::new(fit(760, area.size.width), fit(620, area.size.height));
+            let _ = window.set_min_size(Some(minimum));
+            let _ = window.set_size(tauri::PhysicalSize::new(width, height));
+            let _ = window.set_position(tauri::PhysicalPosition::new(
+                area.position.x + ((area.size.width - width) / 2) as i32,
+                area.position.y + ((area.size.height - height) / 2) as i32,
+            ));
+        }
+    }
+    window.show()?;
+    window.set_focus()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
@@ -291,6 +317,7 @@ fn main() {
             let path=storage::portable::startup(&root).map_err(|_|std::io::Error::other("Metis kurtarma kopyası doğrulanamadı; mevcut veriler korunuyor"))?;
             app.manage(DeviceStorage{path,_lock:lock});
             desktop_runtime::setup(app.handle())?;
+            open_main_window(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![assistant_list,assistant_get,assistant_update,assistant_context,assistant_begin,assistant_finish,assistant_share,assistant_action,desktop_session,desktop_status,desktop_config,desktop_pause,desktop_retry,desktop_test,desktop_exit,automations_list,automations_save,automations_run,automations_settings,automations_messages,automations_read,files_list,files_get,files_save,files_import,files_export,files_chunk,files_ack,files_verify,notes_get,notes_save,notes_list,notes_import,notes_export,money_cards,money_get,money_save,money_page,cadence_get, cadence_list, cadence_save, cadence_check, cadence_generate, cadence_auto, events_commit, events_occurrences, goal_plan_get, goal_plan_save, work_create_child, work_get, work_save, work_catalog, portable_export, portable_inspect, portable_activate, merge_receive, merge_run, merge_conflicts, merge_resolve, task_reject, sync_status, sync_enable, sync_pending, sync_scan, recovery_begin, recovery_preview, recovery_apply, recovery_finish, outbound_removed, outbound_delete, outbound_reject, outbound_discard, outbound_list, outbound_prepare, outbound_ack, inbox_apply, inbox_status, inbox_stage, inbox_compare, delivery_status, backup_create, backup_list, backup_preview, backup_restore, notifications_page, finance_get, finance_save, finance_categories, events_overlaps, tasks_get, workspace_summary, goals_summary, goals_page, goals_get, events_get, workspace_get, workspace_search, workspace_list, workspace_create, workspace_save, workspace_delete, outbox_count, outbox_statuses, outbox_pending, outbox_pending_for_task, outbox_begin, outbox_acknowledge, task_actions_pending, task_action_prepare, task_action_begin, task_action_acknowledge, local_storage_status, session_vault_read, session_vault_write, session_vault_clear, tasks_list, tasks_create, tasks_set_completed, tasks_rename, tasks_delete, tasks_set_planning, tasks_scheduled, project_progress, goals_list, goals_create, goals_save, goals_delete, finance_page, finance_list, finance_totals, finance_create, finance_delete, events_list, events_create, events_save, events_delete, notifications_list, notifications_set, budgets_list, budgets_set])

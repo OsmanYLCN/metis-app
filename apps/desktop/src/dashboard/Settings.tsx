@@ -1,6 +1,12 @@
-import {useState} from 'react';
-import {ArrowDown, ArrowUp, GripVertical, RotateCcw, Settings2} from 'lucide-react';
-import {defaults,widgets,type Widget,type Layout,type Theme} from './preferences';
+import {useState,type ReactNode} from 'react';
+import {DesktopPreferences} from '../desktop/DesktopPreferences';
+import type {TaskOwner} from '../tasks/client';
+import {AccountCard} from '../identity/AccountCard';
+import {StorageCard} from '../storage/StorageCard';
+import './settings.css';
+import {ArrowDown, ArrowUp, GripVertical, RotateCcw, Monitor, CalendarDays, PlusCircle, AlignJustify, Eye,
+  PanelLeft, Sparkles, Palette, BarChart3, Keyboard, LayoutDashboard, Check, type LucideIcon} from 'lucide-react';
+import {defaults,everyday,workAndStudy,quickTypes,widgets,type Widget,type Layout,type Theme} from './preferences';
 
 type Controls={layout:Layout;change:(next:Layout)=>void};
 export function LayoutEditor({layout,change}:Controls) {
@@ -27,31 +33,136 @@ export function LayoutEditor({layout,change}:Controls) {
    })}</ol>
  </section>;
 }
-export function SettingsView({layout,change,theme,setTheme,modules,navigate}:Controls&{
- theme:Theme;setTheme:(value:Theme)=>void;modules:{name:string;label:string}[];navigate:(route:string)=>void
+const sections = [
+  ['','Genel'],['appearance','Görünüm'],['menu','Sol menü'],['overview','Genel bakış'],
+  ['notifications','Bildirimler'],['account','Hesap'],['data','Veri ve yedekler'],
+] as const;
+type Module = {name:string;label:string;icon:LucideIcon};
+
+function Row({icon:Icon,title,hint,children}:{icon:LucideIcon;title:string;hint:string;children:ReactNode}){
+  return <div className="pref-row">
+    <Icon size={18} aria-hidden="true"/>
+    <div><strong>{title}</strong><p>{hint}</p></div>
+    {children}
+  </div>;
+}
+function Toggle({label,checked,change}:{label:string;checked:boolean;change:(v:boolean)=>void}){
+  return <button type="button" className="pref-toggle" role="switch" aria-label={label}
+    aria-checked={checked} onClick={()=>change(!checked)}><span/></button>;
+}
+
+function MenuPreferences({layout,change,modules}:Controls&{modules:Module[]}){
+  const {pinned}=layout;
+  const available=modules.filter(m=>m.name!=='Dashboard'&&m.name!=='Settings');
+  const all=available.map(m=>m.name);
+  const order=[...pinned,...all.filter(name=>!pinned.includes(name))];
+  function move(i:number,by:number){
+    const next=[...pinned];
+    next.splice(i+by,0,...next.splice(i,1));
+    change({...layout,pinned:next});
+  }
+  return <>
+    <h2>Sol menüyü düzenle</h2>
+    <p>Sık kullandığın bölümleri seç ve sırala. Diğerlerine “Diğer” menüsünden ulaşabilirsin.</p>
+    <div className="pref-presets">
+      {([['Günlük',everyday],['İş ve okul',workAndStudy],['Tümü',all]] as const).map(([title,items])=>
+        <button key={title} aria-pressed={pinned.join()===items.join()} onClick={()=>change({...layout,pinned:items})}>{title}</button>)}
+    </div>
+    {order.map((name,i)=>{
+      const {label,icon:Icon}=available.find(m=>m.name===name)!;
+      const visible=i<pinned.length;
+      return <div className="pref-menu-item" key={name}>
+        <Icon size={17}/><span>{label}</span>
+        {visible&&<>
+          <button className="icon-button" disabled={i===0} aria-label={label+' yukarı'} onClick={()=>move(i,-1)}><ArrowUp size={15}/></button>
+          <button className="icon-button" disabled={i===pinned.length-1} aria-label={label+' aşağı'} onClick={()=>move(i,1)}><ArrowDown size={15}/></button>
+        </>}
+        <Toggle label={label} checked={visible} change={on=>change({...layout,pinned:on?[...pinned,name]:pinned.filter(n=>n!==name)})}/>
+      </div>
+    })}
+  </>;
+}
+
+export function SettingsView({layout,change,theme,setTheme,modules,navigate,section,owner,children,connection,refresh}:Controls&{
+ theme:Theme;setTheme:(value:Theme)=>void;modules:Module[];navigate:(route:string)=>void;
+ section?:string;owner:TaskOwner|null;children:ReactNode;connection:string;refresh:()=>void;
 }){
- return <div className="settings-grid">
-   <section className="panel settings-preferences">
-     <h2><Settings2 size={17}/> Görünüm ve başlangıç</h2>
-     <p>Bu cihazdaki tüm hesaplarda geçerlidir. Değişiklikler otomatik kaydedilir.</p>
-     <label>Tema<select value={theme} onChange={e=>setTheme(e.target.value as Theme)}>
-       <option value="system">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option>
-     </select></label>
-     <label>Açılış sayfası<select value={layout.start} onChange={e=>change({...layout,start:e.target.value})}>
-       {modules.map(m=><option key={m.name} value={m.name}>{m.label}</option>)}
-     </select></label>
-     <label>Kart ve menü aralığı<select value={layout.compact?'compact':'regular'} onChange={e=>change({...layout,compact:e.target.value==='compact'})}>
-       <option value="regular">Rahat</option><option value="compact">Sıkı</option>
-     </select></label>
-     <label>Varsayılan analiz dönemi<select value={layout.months} onChange={e=>change({...layout,months:Number(e.target.value) as Layout['months']})}>
-       {[3,6,12].map(n=><option key={n} value={n}>Son {n} ay</option>)}
-     </select></label>
-     <button className="text-button" onClick={()=>{change(defaults);setTheme('system');}}>Görünüm ve başlangıç ayarlarını sıfırla</button>
-   </section>
-   <LayoutEditor layout={layout} change={change}/>
-   <section className="panel settings-links"><h2>Hesap ve sistem</h2>
-     {Object.entries({'Dashboard:account':'Hesap ve bağlantı',Notifications:'Bildirimler ve sessiz saatler',Automations:'Otomasyon izinleri','Settings:data':'Veri ve yedekler'}).map(([route,label])=><button key={route} className="text-button" onClick={()=>navigate(route)}>{label} →</button>)}
-     <h2>Klavye kısayolları</h2><p><kbd>Ctrl + B</kbd> Sol menüyü daralt veya genişlet</p><p><kbd>Ctrl + K</kbd> Ara ve komut çalıştır</p><p><kbd>Ctrl + Shift + A</kbd> Hızlı ekle</p><p><kbd>Alt + ← / →</kbd> Geri ve ileri git</p>
+ const active=sections.find(([id])=>id===section)?.[0]??'';
+ const update=(patch:Partial<Layout>)=>change({...layout,...patch});
+ return <div className="preferences">
+   <nav className="pref-tabs" aria-label="Ayar bölümleri">
+     {sections.map(([id,label])=><button key={id} aria-current={active===id?'page':undefined}
+       onClick={()=>navigate(id?'Settings:'+id:'Settings')}>{label}</button>)}
+   </nav>
+   <section className="pref-content" key={active} aria-label={sections.find(([id])=>id===active)?.[1]}>
+     {active===''&&<>
+       <h2>Başlangıç ve kullanım</h2>
+       <Row icon={Monitor} title="Açılış sayfası" hint="Metis’i açtığında ilk göreceğin sayfa.">
+         <select aria-label="Açılış sayfası" value={layout.start} onChange={e=>update({start:e.target.value})}>
+           {modules.map(m=><option key={m.name} value={m.name}>{m.label}</option>)}
+         </select>
+       </Row>
+       <Row icon={PlusCircle} title="Hızlı ekle" hint="Yeni bir kayıt eklerken ilk açılacak form.">
+         <select aria-label="Hızlı ekleme türü" value={layout.quick} onChange={e=>update({quick:e.target.value as Layout['quick']})}>
+           {Object.entries(quickTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+         </select>
+       </Row>
+       <Row icon={BarChart3} title="Analiz dönemi" hint="Analizler sayfasında gösterilecek süre.">
+         <select aria-label="Varsayılan analiz dönemi" value={layout.months} onChange={e=>update({months:Number(e.target.value) as Layout['months']})}>
+           {[3,6,12].map(n=><option key={n} value={n}>Son {n} ay</option>)}
+         </select>
+       </Row>
+       <Row icon={CalendarDays} title="Bugünün tarihi" hint="Sayfa başlıklarının üzerinde tarihi göster.">
+         <Toggle label="Bugünün tarihi" checked={layout.showDate} change={showDate=>update({showDate})}/>
+       </Row>
+       <Row icon={Sparkles} title="Otomatik işler" hint="Tekrarlayan işler ve izinler için kurallarını düzenle.">
+         <button className="text-button" onClick={()=>navigate('Automations')}>Kuralları aç →</button>
+       </Row>
+       <details className="pref-keys"><summary><Keyboard size={18}/>Klavye kısayolları</summary>
+         {Object.entries({'Ctrl + B':'Sol menüyü daralt veya genişlet','Ctrl + K':'Ara','Ctrl + Shift + A':'Hızlı ekle','Alt + ← / →':'Geri veya ileri git'}).map(([key,label])=><p key={key}>{label}<kbd>{key}</kbd></p>)}
+       </details>
+       <button className="text-button pref-reset" onClick={()=>update({start:defaults.start,quick:defaults.quick,months:defaults.months,showDate:true})}><RotateCcw size={14}/> Genel ayarları sıfırla</button>
+     </>}
+     {active==='appearance'&&<>
+       <h2>Görünüm ve okunabilirlik</h2>
+       <Row icon={Palette} title="Tema" hint="Sistem seçeneği Windows’un görünümünü izler.">
+         <select aria-label="Tema" value={theme} onChange={e=>setTheme(e.target.value as Theme)}>
+           <option value="system">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option>
+         </select>
+       </Row>
+       <Row icon={Eye} title="İçerik boyutu" hint="Yazıları ve denetimleri birlikte büyüt.">
+         <select aria-label="İçerik boyutu" value={layout.scale} onChange={e=>update({scale:Number(e.target.value) as Layout['scale']})}>
+           <option value="100">Normal</option><option value="110">Büyük</option><option value="120">Çok büyük</option>
+         </select>
+       </Row>
+       <Row icon={AlignJustify} title="Satır aralığı" hint="Menü ve listelerdeki boşlukları ayarla.">
+         <select aria-label="Satır aralığı" value={layout.compact?'compact':'regular'} onChange={e=>update({compact:e.target.value==='compact'})}>
+           <option value="regular">Rahat</option><option value="compact">Sıkı</option>
+         </select>
+       </Row>
+       <Row icon={PanelLeft} title="Hareketi azalt" hint="Geçişleri ve hareketli efektleri sınırla.">
+         <Toggle label="Hareketi azalt" checked={layout.reduceMotion} change={reduceMotion=>update({reduceMotion})}/>
+       </Row>
+       <button className="text-button pref-reset" onClick={()=>{update({compact:false,scale:100,reduceMotion:false});setTheme('system')}}><RotateCcw size={14}/> Görünümü sıfırla</button>
+     </>}
+     {active==='menu'&&<MenuPreferences layout={layout} modules={modules} change={change}/>}
+     {active==='overview'&&<>
+       <Row icon={LayoutDashboard} title="Hızlı işlem düğmeleri" hint="Genel bakışta görev, not, proje ve takvim kısayollarını göster.">
+         <Toggle label="Hızlı işlem düğmeleri" checked={layout.showShortcuts} change={showShortcuts=>update({showShortcuts})}/>
+       </Row>
+       <LayoutEditor layout={layout} change={change}/>
+     </>}
+     {active==='notifications'&&(owner?<DesktopPreferences owner={owner}/>:<p>Bildirim ayarları Windows uygulamasında kullanılabilir.</p>)}
+     {active==='account'&&<>
+       <h2>Hesap ve bağlantı</h2>
+       <AccountCard/>
+       <Row icon={Monitor} title="Bağlantı" hint={connection}>
+         <button className="text-button" onClick={refresh}>Yeniden kontrol et</button>
+       </Row>
+       <StorageCard/>
+     </>}
+     {active==='data'&&children}
+     {['','appearance','menu','overview'].includes(active)&&<p className="pref-note"><Check size={14}/>Bu tercihler aynı Windows profilini kullanan hesaplarda geçerlidir.</p>}
    </section>
  </div>
 }

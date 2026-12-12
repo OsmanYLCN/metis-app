@@ -11,13 +11,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Activity, ArrowUpRight, Bell, CalendarDays, ChartNoAxesCombined,
   CheckCheck, Files, FolderKanban,
-  House, RefreshCw, Sparkles, StickyNote,
+  House, Ellipsis, Sparkles, StickyNote,
   Sun, Target, Wallet, Workflow,
 } from 'lucide-react';
 import { checkHealth } from './api/health';
-import { StorageCard } from './storage/StorageCard';
 import { LoginScreen } from './identity/LoginScreen';
-import { AccountCard } from './identity/AccountCard';
 import { loginStore } from './identity/login';
 import { WindowBar } from './desktop/WindowBar';
 import { SyncIndicator } from './storage/SyncRuntime';
@@ -94,7 +92,11 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const [history,setHistory]=useState(()=>({paths:[layout.start],pos:0}));
   const route=history.paths[history.pos];
   const [selected,mode,record,detail]=route.split(':');
-  const dataPage=route==='Settings:data';
+  const [expandedMore,setExpandedMore]=useState(false);
+  const pinned=layout.pinned.map(name=>modules.find(m=>m.name===name)!);
+  const other=modules.filter(m=>!['Dashboard','Settings',...layout.pinned].includes(m.name));
+  const inMore=other.some(m=>m.name===selected);
+  useEffect(()=>{if(inMore)setExpandedMore(true)},[selected,inMore]);
   useEffect(()=>{
     const handler=()=>{
       if(selected==='Settings')return;
@@ -121,13 +123,12 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
       const key=e.key.toLowerCase();
       if((e.ctrlKey||e.metaKey)&&key==='k'){e.preventDefault();setSearchOpen(v=>!v);return}
       if(searchOpen)return;
-      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&key==='a'){e.preventDefault();setQuick('task')}
+      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&key==='a'){e.preventDefault();setQuick(layout.quick)}
       if((e.ctrlKey||e.metaKey)&&key==='b'&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable]'))){e.preventDefault();toggleSidebar()}
       if(e.altKey&&(key==='arrowleft'||key==='arrowright')){e.preventDefault();step(key==='arrowleft'?-1:1)}
     }
     window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);
   });
-  const [accountOpen, setAccountOpen] = useState(false);
   const [collapsed,setCollapsed]=useState(()=>{
     try{return localStorage.getItem('metis-sidebar')==='compact'||matchMedia('(max-width:850px)').matches}catch{return false}
   });
@@ -182,10 +183,9 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     if(destination!==route)setRemoteUpdate(false);
     setSearchOpen(false);setQuick(null);
     if(matchMedia('(max-width:850px)').matches)setCollapsed(true);
-    setAccountOpen(destination==='Dashboard:account');
+
     requestAnimationFrame(()=>{
-      if(destination==='Dashboard:account')document.querySelector('.dashboard-account')?.scrollIntoView({block:'start'});
-      else pageTitle.current?.focus();
+      if(destination!==route){window.scrollTo(0,0);pageTitle.current?.focus({preventScroll:true})}
     });
   }
   function step(delta:number){
@@ -197,10 +197,16 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     else setViewVersion(v=>v+1);
   }
 
-  const status = { checking: 'Kontrol ediliyor', online: 'Yerel API bağlı', offline: 'Yerel API kapalı' }[connection];
+  const status = { checking: 'Kontrol ediliyor', online: 'Bu cihazdaki Metis hizmeti çalışıyor.', offline: 'Bağlantı kurulamadı. Kayıtların bu cihazda korunuyor.' }[connection];
 
+  function menuButton({name,label,icon:Icon}:typeof modules[number]){
+    const active=selected===name;
+    return <button key={name} aria-label={label} title={collapsed?label:undefined}
+      className={'nav-item'+(active?' active':'')} aria-current={active?'page':undefined}
+      onClick={()=>navigate(name)}><Icon size={18}/><span>{label}</span></button>;
+  }
   return (
-    <div className="app-shell" data-collapsed={collapsed} data-density={layout.compact?"compact":"regular"}>
+    <div className="app-shell" data-scale={layout.scale} data-reduced-motion={layout.reduceMotion} data-collapsed={collapsed} data-density={layout.compact?"compact":"regular"}>
       <WindowBar collapsed={collapsed} toggle={toggleSidebar}/>
       <SyncRuntime/><DesktopRuntime navigate={navigate}/>
       {searchOpen&&<GlobalSearch key={scope} owner={owner} modules={modules} onClose={()=>setSearchOpen(false)} navigate={navigate} quick={kind=>{setSearchOpen(false);setQuick(kind)}}/>}
@@ -208,34 +214,41 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <aside className="sidebar" id="primary-sidebar" aria-label="Ana gezinme">
         <div className="brand">Metis</div>
-        <nav>{modules.map(({ name, label, icon: Icon }) => (
-          <button key={name} aria-label={label} title={collapsed?label:undefined} className={`nav-item ${selected === name ? 'active' : ''}`} aria-current={selected === name ? 'page' : undefined} onClick={() => navigate(name)}>
-            <Icon size={18} /><span>{label}</span>
-          </button>
-        ))}</nav>
+        <nav aria-label="Sayfalar">
+          {menuButton(modules[0])}
+          {pinned.map(menuButton)}
+          {other.length>0&&<>
+            <button className={'nav-item more-toggle'+(!expandedMore&&inMore?' active':'')} aria-label="Diğer"
+              aria-expanded={expandedMore} title={collapsed?'Diğer':undefined} onClick={()=>setExpandedMore(!expandedMore)}>
+              <Ellipsis size={18}/><span>Diğer</span>
+            </button>
+            {expandedMore&&other.map(menuButton)}
+          </>}
+        </nav>
+        {menuButton(modules[modules.length-1])}
         {owner&&<SyncIndicator owner={owner} open={()=>navigate('Settings:data')}/>}
       </aside>
 
       <div className="main-layout">
         <header className="topbar">
-          <div className="breadcrumb"><button className="icon-button" aria-label="Geri" disabled={!history.pos} onClick={()=>step(-1)}><ArrowLeft size={16}/></button><button className="icon-button" aria-label="İleri" disabled={history.pos===history.paths.length-1} onClick={()=>step(1)}><ArrowRight size={16}/></button><strong>{dataPage?<><button className="text-button" onClick={()=>navigate('Settings')}>Ayarlar</button> / Veri ve yedekler</>:current.label}</strong></div>
-          <div className="topbar-actions"><button className="secondary-button" aria-label="Ara ve komut çalıştır" onClick={()=>setSearchOpen(true)}><Search size={15}/><span>Ara</span><kbd>Ctrl K</kbd></button><button className="primary-button" aria-label="Hızlı ekle" onClick={()=>setQuick('task')}><Plus size={16}/><span>Hızlı ekle</span></button><label className="theme-control"><Sun size={15} /><span className="sr-only">Görünüm</span><select aria-label="Görünüm" value={theme} onChange={(event) => setTheme(event.target.value as typeof theme)}><option value="system">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option></select></label></div>
+          <div className="breadcrumb"><button className="icon-button" aria-label="Geri" disabled={!history.pos} onClick={()=>step(-1)}><ArrowLeft size={16}/></button><button className="icon-button" aria-label="İleri" disabled={history.pos===history.paths.length-1} onClick={()=>step(1)}><ArrowRight size={16}/></button><strong>{current.label}</strong></div>
+          <div className="topbar-actions"><button className="secondary-button" aria-label="Ara ve komut çalıştır" onClick={()=>setSearchOpen(true)}><Search size={15}/><span>Ara</span><kbd>Ctrl K</kbd></button><button className="primary-button" aria-label="Hızlı ekle" onClick={()=>setQuick(layout.quick)}><Plus size={16}/><span>Hızlı ekle</span></button><label className="theme-control"><Sun size={15} /><span className="sr-only">Görünüm</span><select aria-label="Görünüm" value={theme} onChange={(event) => setTheme(event.target.value as typeof theme)}><option value="system">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option></select></label></div>
         </header>
 
         <main id="main" tabIndex={-1} key={viewVersion}>
           {(volatile||themeError)&&<p role="alert">Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.</p>}
           {remoteUpdate&&<p role="status">Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>görünümü yenile</button>.</p>}
-          <div className="page-heading"><div><div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div><h1 ref={pageTitle} tabIndex={-1}>{dataPage?'Veri ve yedekler':selected === 'Dashboard' ? 'Genel bakış' : current.label}</h1><p>{dataPage?'Yedeklerini yönet ve eşitleme durumunu kontrol et.':selected === 'Dashboard' ? 'Bugünkü planların ve yaklaşan işler.' : selected === 'Settings' ? 'Görünümü, açılış sayfanı ve kartlarını düzenle.' : selected === 'Tasks' ? 'Küçük adımlar, sana ait bir düzen.' : selected === 'Calendar' ? 'Zamanını ve yaklaşan işlerini tek bakışta gör.' : selected === 'Habits' ? 'Alışkanlıkların, rutinlerin ve tekrar eden işlerin.' : selected === 'Goals' ? 'Yönünü belirle, ilerlemeni görünür kıl.' : selected === 'Notes' ? 'Düşüncelerini sakla, aradığını kolayca bul.' : selected === 'Projects' ? 'Fikirlerini projeye dönüştür, ilerlemeyi görünür kıl.' : selected === 'Finance' ? 'Gelir, gider ve bütçeni tek yerde izle.' : selected === 'Assistant' ? 'Bağlamı sen seç, birlikte düşünelim.' : selected === 'Automations' ? 'Tekrarlayan küçük işleri düzenli akışlara dönüştür.' : selected === 'Files' ? 'Dosyalarını ve not eklerini bir arada tut.' : selected === 'Analytics' ? 'Kayıtlarının sana gösterdiği resmi gör.' : selected === 'Notifications' ? 'Yaklaşan planlarını ve hatırlatmalarını takip et.' : 'Bu alan ürün planında yer alıyor; henüz geliştirilmedi.'}</p></div></div>
+          {selected==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:
+          <div className="page-heading"><div>{layout.showDate&&<div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}<h1 ref={pageTitle} tabIndex={-1}>{current.label}</h1><p>{selected === 'Dashboard' ? 'Bugünkü planların ve yaklaşan işler.' : selected === 'Tasks' ? 'Küçük adımlar, sana ait bir düzen.' : selected === 'Calendar' ? 'Zamanını ve yaklaşan işlerini tek bakışta gör.' : selected === 'Habits' ? 'Alışkanlıkların, rutinlerin ve tekrar eden işlerin.' : selected === 'Goals' ? 'Yönünü belirle, ilerlemeni görünür kıl.' : selected === 'Notes' ? 'Düşüncelerini sakla, aradığını kolayca bul.' : selected === 'Projects' ? 'Fikirlerini projeye dönüştür, ilerlemeyi görünür kıl.' : selected === 'Finance' ? 'Gelir, gider ve bütçeni tek yerde izle.' : selected === 'Assistant' ? 'Bağlamı sen seç, birlikte düşünelim.' : selected === 'Automations' ? 'Tekrarlayan küçük işleri düzenli akışlara dönüştür.' : selected === 'Files' ? 'Dosyalarını ve not eklerini bir arada tut.' : selected === 'Analytics' ? 'Kayıtlarının sana gösterdiği resmi gör.' : selected === 'Notifications' ? 'Yaklaşan planlarını ve hatırlatmalarını takip et.' : 'Bu alan ürün planında yer alıyor; henüz geliştirilmedi.'}</p></div></div>}
 
           <Suspense fallback={<p role="status">Sayfa açılıyor…</p>}>
-          {dataPage ? <DataSafetyView onAccount={()=>navigate('Dashboard:account')}/> : selected === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme} modules={modules} navigate={navigate}/> : selected === 'Dashboard' ? <>
-            <div className="dashboard-actions" aria-label="Hızlı oluştur"><button className="primary-button" onClick={()=>navigate('Tasks:new')}><CheckCheck size={17}/> Görev ekle</button><button className="secondary-button" onClick={()=>navigate('Notes:new')}><StickyNote size={17}/> Not yaz</button><button className="secondary-button" onClick={()=>navigate('Projects:new')}><FolderKanban size={17}/> Proje oluştur</button><button className="secondary-button" onClick={()=>navigate('Calendar')}><CalendarDays size={17}/> Takvimi aç</button></div>
+          {selected === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme}
+            modules={modules} navigate={navigate} section={mode} owner={owner} connection={status} refresh={()=>void refresh()}>
+            <DataSafetyView onAccount={()=>navigate('Settings:account')}/>
+          </SettingsView> : selected === 'Dashboard' ? <>
+            {layout.showShortcuts&&<div className="dashboard-actions" aria-label="Hızlı oluştur"><button className="primary-button" onClick={()=>navigate('Tasks:new')}><CheckCheck size={17}/> Görev ekle</button><button className="secondary-button" onClick={()=>navigate('Notes:new')}><StickyNote size={17}/> Not yaz</button><button className="secondary-button" onClick={()=>navigate('Projects:new')}><FolderKanban size={17}/> Proje oluştur</button><button className="secondary-button" onClick={()=>navigate('Calendar')}><CalendarDays size={17}/> Takvimi aç</button></div>}
             <ProductOverview navigate={navigate} layout={layout} change={change}/>
-            <details className="dashboard-account" open={accountOpen} onToggle={event=>setAccountOpen(event.currentTarget.open)}><summary>Hesap ve bağlantı · {status}</summary>
-            <section className="status-grid" aria-label="Temel durumları"><article className="status-card"><span className="card-icon mint"><Activity size={19} /></span><span className="card-caption">Bağlantı</span><h3 aria-live="polite">{status}</h3><p>Yalnızca API sürecinin sağlık kontrolü.</p><button className="text-button" onClick={() => void refresh()} disabled={connection === 'checking'}><RefreshCw size={14} className={connection === 'checking' ? 'spin' : ''} /> Yeniden kontrol et</button></article><StorageCard /><AccountCard /></section>
-
-            </details>
-          </> : selected === 'Assistant' ? <AssistantView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Dashboard:account')} navigate={navigate}/> : selected === 'Tasks' ? <TasksView key={taskIntent} intent={taskIntent} onList={()=>navigate('Tasks')} onAccount={() => navigate('Dashboard:account')} /> : selected === 'Calendar' ? <CalendarView key={entryIntent} initialId={entryIntent} onAccount={() => navigate('Dashboard:account')} onTasks={(intent='') => navigate(intent?`Tasks:${intent}`:'Tasks')} /> : selected === 'Habits' ? <CadenceView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Dashboard:account')}/> : selected === 'Goals' ? <GoalsView key={entryIntent} initialId={entryIntent} onAccount={() => navigate('Dashboard:account')} /> : selected === 'Finance' ? <FinanceView key={`${financeMonth}:${entryIntent}`} initialMonth={financeMonth} initialId={entryIntent} onAccount={() => navigate('Dashboard:account')} /> : selected === 'Automations' ? <AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Dashboard:account')} navigate={navigate}/> : selected === 'Files' ? <FilesView key={entryIntent} initialId={entryIntent} initialKind={detail==='folder'?'folder':'file'} onAccount={()=>navigate('Dashboard:account')} onOpenNote={id=>navigate('Notes:record:'+id)}/> : selected === 'Analytics' ? <AnalyticsView defaultMonths={layout.months} onAccount={() => navigate('Dashboard:account')} navigate={navigate} /> : selected === 'Notifications' ? <NotificationsView onAccount={() => navigate('Dashboard:account')} navigate={navigate} /> : selected === 'Notes' || selected === 'Projects' ? <WorkspaceView key={`${selected}:${entryIntent}`} startNew={entryIntent==='new'} initialId={entryIntent==='new'?'':entryIntent} kind={selected === 'Notes' ? 'note' : 'project'} onAccount={() => navigate('Dashboard:account')} onTasks={(projectId) => navigate(`Tasks:project:${projectId}`)} onOpenTask={id=>navigate(`Tasks:record:${id}`)} /> : <section className="empty-state"><span className="empty-icon"><current.icon size={32} strokeWidth={1.4} /></span><span className="small-tag">Planlandı</span><h2>{current.label} için yerimiz hazır.</h2><p>Bu bölüm şu an yalnızca gezinme iskeletidir.<br />Gerçek kayıtlar ve işlemler, ilgili geliştirme diliminde eklenecek.</p><button className="primary-button" onClick={() => navigate('Dashboard')}>Genel bakışa dön <ArrowUpRight size={17} /></button></section>}
+          </> : selected === 'Assistant' ? <AssistantView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/> : selected === 'Tasks' ? <TasksView key={taskIntent} intent={taskIntent} onList={()=>navigate('Tasks')} onAccount={() => navigate('Settings:account')} /> : selected === 'Calendar' ? <CalendarView key={entryIntent} initialId={entryIntent} onAccount={() => navigate('Settings:account')} onTasks={(intent='') => navigate(intent?`Tasks:${intent}`:'Tasks')} /> : selected === 'Habits' ? <CadenceView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/> : selected === 'Goals' ? <GoalsView key={entryIntent} initialId={entryIntent} onAccount={() => navigate('Settings:account')} /> : selected === 'Finance' ? <FinanceView key={`${financeMonth}:${entryIntent}`} initialMonth={financeMonth} initialId={entryIntent} onAccount={() => navigate('Settings:account')} /> : selected === 'Automations' ? <AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/> : selected === 'Files' ? <FilesView key={entryIntent} initialId={entryIntent} initialKind={detail==='folder'?'folder':'file'} onAccount={()=>navigate('Settings:account')} onOpenNote={id=>navigate('Notes:record:'+id)}/> : selected === 'Analytics' ? <AnalyticsView defaultMonths={layout.months} onAccount={() => navigate('Settings:account')} navigate={navigate} /> : selected === 'Notifications' ? <NotificationsView onAccount={() => navigate('Settings:account')} navigate={navigate} /> : selected === 'Notes' || selected === 'Projects' ? <WorkspaceView key={`${selected}:${entryIntent}`} startNew={entryIntent==='new'} initialId={entryIntent==='new'?'':entryIntent} kind={selected === 'Notes' ? 'note' : 'project'} onAccount={() => navigate('Settings:account')} onTasks={(projectId) => navigate(`Tasks:project:${projectId}`)} onOpenTask={id=>navigate(`Tasks:record:${id}`)} /> : <section className="empty-state"><span className="empty-icon"><current.icon size={32} strokeWidth={1.4} /></span><span className="small-tag">Planlandı</span><h2>{current.label} için yerimiz hazır.</h2><p>Bu bölüm şu an yalnızca gezinme iskeletidir.<br />Gerçek kayıtlar ve işlemler, ilgili geliştirme diliminde eklenecek.</p><button className="primary-button" onClick={() => navigate('Dashboard')}>Genel bakışa dön <ArrowUpRight size={17} /></button></section>}
 
           </Suspense>
         </main>

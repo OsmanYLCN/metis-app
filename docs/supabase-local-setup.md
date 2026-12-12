@@ -31,7 +31,7 @@ API terminalinde daha önceden `Identity__Provider` veya `Identity__Authority` a
 
 Metis açılışında e-posta ve parolanla giriş yap. Yerel API oturumu doğrulayana kadar çalışma alanı, komut paleti ve modüller açılmaz. Oturum olmadan giriş veya kayıt formuna erişebilirsin. API kapalıysa önce API'yi çalıştırıp tekrar dene.
 
-**Beni hatırla** isteğe bağlıdır. İşaretlersen yenileme bilgisi, hesap kimliği ve yerel erişimin bitiş zamanı Windows hesabınla şifreli saklanır. Son çevrimiçi doğrulamadan sonra en çok yedi gün çevrimdışı açabilirsin. Yerel oturum bulut erişiminden önce yeniden doğrulanır. Parola uygulama tarafından kaydedilmez. Çıkış yapmak için **Genel bakış → Hesap ve bağlantı → Bu cihazdan çıkış yap** yolunu izle. Bu işlem kayıtlı oturumu siler. Pencereyi sistem tepsisine küçültmek çıkış yapmaz.
+**Beni hatırla** isteğe bağlıdır. İşaretlersen yenileme bilgisi, hesap kimliği ve yerel erişimin bitiş zamanı Windows hesabınla şifreli saklanır. Son çevrimiçi doğrulamadan sonra en çok yedi gün çevrimdışı açabilirsin. Yerel oturum bulut erişiminden önce yeniden doğrulanır. Parola uygulama tarafından kaydedilmez. Çıkış yapmak için **Ayarlar → Hesap → Bu cihazdan çıkış yap** yolunu izle. Bu işlem kayıtlı oturumu siler. Pencereyi sistem tepsisine küçültmek çıkış yapmaz.
 
 ## EXE ve ayar değişiklikleri
 

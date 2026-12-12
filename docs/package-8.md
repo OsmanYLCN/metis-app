@@ -6,12 +6,27 @@
 
 **Genel bakış → Kartları düzenle** bölümünde kartları sürükle veya ok düğmeleriyle taşı. Görmek istediğin kartları işaretle. On karttan en az biri açık kalır. Aylık finans özeti ve aktif projeler ilk açılışta gizlidir.
 
-**Ayarlar** bölümünden açılış sayfasını, temayı, ekran yoğunluğunu, varsayılan analiz dönemini ve kart düzenini seçebilirsin. Bu tercihler aynı Windows profilinde Metis hesapları arasında ortaktır. Eşitleme ve veri yedeği bu tercihleri içermez. Hesap değişince gezinme geçmişi temizlenir.
+## Ayarlar
+
+Ayarlar başlığının altındaki sekmelerden istediğin bölüme geç. Genel kullanım ve görünüm tercihlerin otomatik kaydedilir. Bunlar aynı Windows profilini kullanan Metis hesaplarında ortaktır. Bulut eşitlemesine ve veri yedeğine dahil edilmez. Hesap değişince gezinme geçmişi temizlenir.
+
+| Bölüm | Yapabileceklerin |
+| --- | --- |
+| Genel | Açılış sayfasını, Hızlı ekle formunu, analiz süresini ve tarihin gösterilmesini seç. Kısayollara ve otomatik işlere ulaş. |
+| Görünüm | Temayı, içerik boyutunu, satır aralığını ve hareketli efektleri ayarla. |
+| Sol menü | Günlük, İş ve okul veya Tümü düzenlerinden birini seç. Düğmelerle bölümleri ekle ve çıkar, oklarla sırala. Çıkardıklarına Diğer üzerinden erişebilirsin. |
+| Genel bakış | Kısayol düğmelerini ve kartları göster, gizle veya kartların yerini değiştir. |
+| Bildirimler | Windows bildirimleri, sessiz saatler ve arka plan seçeneklerini düzenle. Bu cihazdaki hesabına uygulamak için **Ayarları kaydet** düğmesine bas. |
+| Hesap | Bu cihazdan çıkış yap veya bağlantı ve yerel depolama durumunu incele. |
+| Veri ve yedekler | Eşitleme sorunlarını incele, yedek al veya geri yükle. |
+
+Başlangıç penceresi en fazla 1140 × 740 mantıksal piksel boyutundadır. Windows’ta görev çubuğu dışındaki kullanılabilir alanın her iki yönde en çok %90’ını kaplar. Pencereyi büyütebilir veya tam ekran boyutuna getirebilirsin.
 
 ## Klavyeyle çalış
 
 | Kısayol | İşlev |
 | --- | --- |
+| Ctrl+B | Sol menüyü daralt veya genişlet |
 | Ctrl+K | Arama ve komut paletini aç veya kapat |
 | > ayarlar | Palette yalnızca komutları ara ve Ayarlar'a git |
 | ↑ / ↓ ve Enter | Sonuç seç ve aç |

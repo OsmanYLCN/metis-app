@@ -6,8 +6,8 @@ import {createGoal} from '../goals/client';
 import {createEvent} from '../calendar/client';
 import {summaryDates} from '../workspace/summary';
 
-export const quickTypes={task:'Görev',note:'Not',project:'Proje',goal:'Hedef',event:'Etkinlik'};
-export type QuickKind=keyof typeof quickTypes;
+import {quickTypes,type QuickKind} from '../dashboard/preferences';
+export {quickTypes,type QuickKind};
 const destinations={task:'Tasks',note:'Notes',project:'Projects',goal:'Goals',event:'Calendar'};
 const newId=()=>crypto.randomUUID().replaceAll('-','');
 
@@ -52,7 +52,7 @@ export function QuickAdd({owner,initial,onClose,navigate,saved}:{
  }
  return <dialog className="global-search quick-add" ref={dialog} aria-labelledby="quick-title" onCancel={e=>{e.preventDefault();close()}}>
    <div className="section-heading"><h2 id="quick-title"><Plus size={18}/> Hızlı ekle</h2><button className="icon-button" disabled={busy} aria-label="Hızlı eklemeyi kapat" onClick={close}><X size={17}/></button></div>
-   {!owner?<><p>Kayıt oluşturmak için Windows uygulamasında oturum aç.</p><button className="primary-button" onClick={()=>navigate('Dashboard:account')}>Hesabıma git</button></>:
+   {!owner?<><p>Kayıt oluşturmak için Windows uygulamasında oturum aç.</p><button className="primary-button" onClick={()=>navigate('Settings:account')}>Hesabıma git</button></>:
    <form data-workspace-dirty={dirty||busy} aria-busy={busy} onSubmit={e=>{e.preventDefault();void save()}}>
     <fieldset disabled={busy}>
      <div className="search-kinds">{(Object.keys(quickTypes) as QuickKind[]).map(k=><button type="button" key={k} aria-pressed={kind===k} onClick={()=>{

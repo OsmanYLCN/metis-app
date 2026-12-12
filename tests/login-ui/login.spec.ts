@@ -21,6 +21,7 @@ async function fixtures(page: Page) {
 test('Metis login persists across navigation, clears on logout and never persists across reload', async ({ page }) => {
   await fixtures(page);
   await expect(page).toHaveTitle('Giriş yap · Metis');
+  await expect(page.locator('.auth-input input[placeholder]')).toHaveCount(0);
   await page.keyboard.press('Control+k');
   await page.keyboard.press('Control+Shift+A');
   await page.evaluate(()=>window.dispatchEvent(new Event('metis-open-notifications')));
@@ -33,7 +34,8 @@ test('Metis login persists across navigation, clears on logout and never persist
   await page.getByRole('button', { name: 'Görevler' }).click();
   await page.getByRole('button', { name: 'Genel bakış', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
-  await page.locator('.dashboard-account:not([open]) summary').click();
+  await page.getByRole('button',{name:'Ayarlar',exact:true}).click();
+  await page.getByRole('button',{name:'Hesap',exact:true}).click();
   await page.getByRole('button', { name: 'Bu cihazdan çıkış yap' }).click();
   await expect(page.getByRole('heading', { name: 'Metis', exact: true })).toBeVisible();
   await expect(page.getByLabel('Parola', { exact: true })).toHaveValue('');
@@ -98,7 +100,8 @@ test('explicit remember restores after reload through mocked native vault and fr
     window.dispatchEvent(new Event('online'));
   });
   await expect.poll(token).toBe('rotated-ui-refresh');
-  await page.locator('.dashboard-account:not([open]) summary').click();
+  await page.getByRole('button',{name:'Ayarlar',exact:true}).click();
+  await page.getByRole('button',{name:'Hesap',exact:true}).click();
   await page.getByRole('button', { name: 'Bu cihazdan çıkış yap' }).click();
   await expect(page.getByRole('heading', { name: 'Metis', exact: true })).toBeVisible();
   await expect(page.locator('.app-shell')).toHaveCount(0);

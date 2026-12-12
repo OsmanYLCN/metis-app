@@ -36,7 +36,14 @@ export function GlobalSearch({owner,onClose,navigate,quick,modules}:Props){
  },[owner?.projectRef,owner?.userId,query,kind,offset,refresh]);
  const commands:Command[]=[
    ...(Object.keys(quickTypes) as QuickKind[]).map(k=>({title:quickTypes[k]+' ekle',hint:'Hızlı ekle',run:()=>quick(k),icon:'add' as const})),
-   ...[...modules,{name:'Dashboard:account',label:'Hesap ve bağlantı'},{name:'Tasks:overdue',label:'Geciken görevler'},{name:'Tasks:week',label:'Yaklaşan görevler'}].map(m=>({title:m.label,hint:'Sayfaya git',run:()=>navigate(m.name),icon:'route' as const})),
+   ...[...modules,
+     {name:'Settings:account',label:'Hesap ve bağlantı'},
+     {name:'Settings:appearance',label:'Görünüm, tema ve içerik boyutu'},
+     {name:'Settings:menu',label:'Sol menüyü düzenle'},
+     {name:'Settings:overview',label:'Genel bakış kartları'},
+     {name:'Settings:notifications',label:'Bildirim ayarları ve sessiz saatler'},
+     {name:'Settings:data',label:'Veri ve yedekler, dışa aktarma'},
+     {name:'Tasks:overdue',label:'Geciken görevler'},{name:'Tasks:week',label:'Yaklaşan görevler'}].map(m=>({title:m.label,hint:'Sayfaya git',run:()=>navigate(m.name),icon:'route' as const})),
  ];
  const matches=(kind==='all'||commandOnly)&&offset===0?commands.filter(c=>fold(c.title+' '+c.hint).includes(needle)):[];
  const results:Command[]=[...matches,...items.map(i=>({

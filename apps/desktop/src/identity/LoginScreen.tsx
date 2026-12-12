@@ -92,14 +92,14 @@ export function LoginScreen({session}:{session:LoginView}) {
             <label htmlFor="account-email">E-posta</label>
             <div className="auth-input"><Mail size={18}/>
               <input id="account-email" name="email" type="email" value={email} onChange={e=>setEmail(e.target.value)}
-                placeholder="ornek@eposta.com" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} required/>
+                autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} required/>
             </div>
           </div>
           <div className="auth-field">
             <label htmlFor="account-password">Parola</label>
             <div className="auth-input"><LockKeyhole size={18}/>
               <input id="account-password" ref={password} name="password" type={visible?'text':'password'}
-                autoComplete={signup?'new-password':'current-password'} placeholder={signup?'Yeni bir parola belirle':'Parolanı gir'} maxLength={1024} required/>
+                autoComplete={signup?'new-password':'current-password'} maxLength={1024} required/>
               <button type="button" aria-label={visible?'Parolayı gizle':'Parolayı göster'} aria-pressed={visible}
                 onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button>
             </div>
@@ -108,7 +108,7 @@ export function LoginScreen({session}:{session:LoginView}) {
             <label htmlFor="account-confirm">Parola tekrarı</label>
             <div className="auth-input"><LockKeyhole size={18}/>
               <input id="account-confirm" name="confirm" type={visible?'text':'password'} autoComplete="new-password"
-                placeholder="Parolanı tekrar gir" maxLength={1024} required onChange={()=>setError('')}/>
+                maxLength={1024} required onChange={()=>setError('')}/>
             </div>
           </div> : loginStore.canRemember() && <label className="auth-remember">
             <input name="remember" type="checkbox" title="Bu cihazda son doğrulamadan sonra 7 gün çevrimdışı açabilirsin."/> Beni hatırla

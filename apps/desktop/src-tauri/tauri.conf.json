@@ -17,8 +17,9 @@
         "decorations": false,
         "shadow": true,
         "title": "Metis",
-        "width": 1360,
-        "height": 960,
+        "visible": false,
+        "width": 1140,
+        "height": 740,
         "minWidth": 760,
         "minHeight": 620,
         "center": true

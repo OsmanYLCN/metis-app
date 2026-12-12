@@ -6,7 +6,7 @@ Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sür
 
 Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLite ve merkezi PostgreSQL/Supabase. Android ve web henüz uygulanmadı.
 
-Sol menüyü üst çubuktaki düğmeyle veya **Ctrl+B** ile daraltabilirsin. **Ayarlar → Veri ve yedekler** içinden yedekleri, dışa aktarmayı ve çakışmaları yönetebilirsin.
+Sol menüyü üst çubuktaki düğmeyle veya **Ctrl+B** ile daraltabilirsin. **Ayarlar → Sol menü** altında sık kullandığın sayfaları seçip sıralayabilirsin. Geri kalanlar **Diğer** altında yer alır. Hesaptan çıkmak için **Ayarlar → Hesap** bölümünü aç. **Ayarlar → Veri ve yedekler** içinden yedekleri, dışa aktarmayı ve çakışmaları yönetebilirsin.
 
 Metis açıkken bağlantı varsa desteklenen kayıtlar ve silmeler otomatik eşitlenir. Önceden bekleyen yerel değişiklikler de buna dahildir. Çevrimdışıyken değişiklikler cihazda kalır. [Oturum, kapsam ve kurtarma](docs/automatic-sync-recovery.md).
 

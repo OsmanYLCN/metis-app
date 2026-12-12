@@ -6,6 +6,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  let scans=0,enabled=false,receiving=false;
  await page.exposeFunction('workspaceFixture',(command:string,args:any)=>{
    switch(command){
+     case 'desktop_config':return {digest:'fixture',history:[],preferences:{notifications:false,reminders:true,preview:false,quiet:true,quietStart:'22:00',quietEnd:'07:00',dailyAt:'08:00',leadMinutes:15,automationMessages:false,timeZone:'Europe/Istanbul',closeToTray:false}};
      case 'sync_status':return {enabled,receiving,paused:false,pending:0,rejected:0,mergeConflicts:0};
      case 'merge_receive':receiving=args.enabled;return;
      case 'sync_enable':enabled=args.enabled;return;
@@ -56,11 +57,28 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await expect(page.getByRole('button',{name:'Menüyü genişlet'})).toBeVisible();
  await page.keyboard.press('Control+b');
  await expect(page.locator('.brand')).toBeVisible();
- await page.locator('nav').getByRole('button',{name:'Ayarlar'}).click();
- await page.getByRole('button',{name:/^Veri ve yedekler/}).click();
- await expect(page.locator('h1')).toHaveText('Veri ve yedekler');
+ await page.getByRole('button',{name:'Ayarlar',exact:true}).click();
+ const tabs=page.getByRole('navigation',{name:'Ayar bölümleri'});
+ await page.setViewportSize({width:1140,height:740});
+ await page.mouse.move(0,0);
+ await page.screenshot({path:'test-results/settings.png',animations:'disabled'});
+ await tabs.getByText('Sol menü').click();
+ await page.getByRole('switch',{name:'Hedefler'}).click();
+ await tabs.getByText('Bildirimler').click();
+ await expect(page.getByLabel('Saat dilimi')).toHaveValue('Europe/Istanbul');
+ await page.reload();
+ await expect(page.locator('.sidebar').getByText('Hedefler')).toBeVisible();
+ await page.getByRole('button',{name:'Ayarlar',exact:true}).click();
+ await tabs.getByText('Görünüm').click();
+ await page.getByLabel('İçerik boyutu').selectOption('120');
+ await page.setViewportSize({width:760,height:620});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByLabel('İçerik boyutu').selectOption('100');
+ await page.setViewportSize({width:1140,height:740});
+ await tabs.getByText('Veri ve yedekler').click();
+ await expect(page.locator('h1')).toHaveText('Ayarlar');
  await expect(page.getByText('Şimdi yerel yedek al')).toBeVisible();
- await page.locator('nav').getByRole('button',{name:'Genel bakış'}).click();
+ await page.locator('.sidebar').getByRole('button',{name:'Genel bakış'}).click();
  await page.getByRole('button',{name:'Kartları düzenle'}).click();
  await page.getByRole('checkbox',{name:'Aylık finans özeti'}).check();
  await page.getByRole('button',{name:'Bugünün planı yukarı'}).click();
