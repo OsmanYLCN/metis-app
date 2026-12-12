@@ -14,7 +14,11 @@ export async function call<T>(command:string,owner:TaskOwner,args:Record<string,
  try{return await invokeLocal(command,{owner,...args}) as T;}catch(e){throw new Error(e==='conflict'?'Sohbet veya seçili kayıtlar değişti. Yenile ve bağlamı tekrar incele.':e==='notFound'?'Sohbet veya seçilen kayıt bulunamadı.':'Asistan kaydı tamamlanamadı. Metin uzunluğunu, seçimleri ve yerel veri alanını kontrol et.');}
 }
 export async function status(owner:TaskOwner,signal:AbortSignal):Promise<Status>{const s=await loginStore.assistantRequest(owner,null,signal) as Status;if(!s||typeof s.configured!=='boolean'||typeof s.model!=='string'||![s.requestsUsed,s.allowanceUsed,s.dailyRequests,s.dailyTokenAllowance,s.maxOutputTokens].every(Number.isSafeInteger))throw new Error('Sağlayıcı durumu doğrulanamadı.');return s;}
-export function demo(turn:Turn):string{return `DEMO · Bu, yapay zekâ modeli yanıtı değildir. Hiçbir veri harici sağlayıcıya gönderilmedi.\n\n${turn.context.length?`Seçtiğin ${turn.context.length} kayıt:\n${turn.context.map((c,i)=>`${i+1}. ${c.title}`).join('\n')}`:'Çalışma alanından kayıt paylaşmadın.'}\n\nPlanlama önerisi: Önce bir öncelik seç, onu küçük bir göreve böl ve takvimde bir zaman ayır. Kayıtlarında hiçbir değişiklik yapılmadı. Gerçek sağlayıcı açıldığında yazdığın soruya özel yanıt alabilirsin.`;}
+export function demo(turn:Turn):string{
+ const items=turn.context.map(c=>'• '+c.title).join('\n');
+ return (items?'Seçtiğin kayıtlar\n'+items+'\n\n':'')+
+   'Örnek plan\nÖnce bugünün en önemli işini seç. İlk adımı küçük bir göreve dönüştür ve takviminde ona zaman ayır.\n\nBu bir yerel demo yanıtıdır. Mesajın dışarı gönderilmedi.';
+}
 export async function answer(owner:TaskOwner,t:Turn,signal:AbortSignal){
  if(t.provider==='demo')return {text:demo(t),model:'local-demo',inputTokens:0,outputTokens:0,truncated:false};
  const r=await loginStore.assistantRequest(owner,{requestId:t.id,day:t.day,prompt:t.prompt,context:t.context,history:t.history,consent:true},signal) as {requestId:string;provider:string;model:string;text:string;inputTokens:number;outputTokens:number;truncated:boolean};

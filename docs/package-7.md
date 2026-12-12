@@ -8,15 +8,15 @@ Bu bölüm: sohbet ekranı, başlık/arşiv, kalıcı yerel geçmiş ve yedek, s
 
 ## Hemen kullan
 
-1. Metis'i yeniden başlat: `npm.cmd run desktop`.
-2. **Asistan → Yeni sohbet**. Başlığı yazıp **Başlığı kaydet**.
-3. **Yerel demo** seçili kalsın. Mesajını yaz → **Demo yanıtını oluştur**.
-4. **Paylaşılacak bağlamı seç** bölümünde türü seçip kayıt ara, istediğini ekle. En fazla 5 kayıt seçilir. **Gönderim önizlemesi** gerçek gönderilecek metin kopyalarını gösterir.
-5. İstersen **Bu sohbetin son 3 tamamlanmış mesajlaşmasını da paylaş** seçeneğini aç. Varsayılan kapalıdır; başka sohbetler veya tüm geçmiş gönderilmez.
+1. Üst çubuktaki **Asistan** simgesine tıkla. Kayıtlı mesajların varsa kaldığın yerden devam edersin.
+2. Mesajını alttaki kutuya yaz. **Enter** ile gönder, **Shift+Enter** ile yeni satıra geç.
+3. Bir kayıt eklemek için **+** düğmesini kullan. Bir mesajla en fazla beş kayıt paylaşabilirsin.
+4. Panelin üstündeki dişli simgesi **Ayarlar → Asistan** bölümünü açar. Yanıt kaynağını buradan seçebilirsin.
+5. İstersen **Önceki mesajları kullan** seçeneğini aç. Varsayılan olarak kapalıdır. Sağlayıcıya gönderilmeden önce paylaşılacak metinleri incele.
 
 Demo yalnızca akışı gösteren yerel bir şablondur; sorunu anlayan bir yapay zekâ modeli değildir. Demo yanıtında bu açıkça yazılır. API kapalıyken mevcut geçerli oturumla demo çalışır; mevcut uygulama oturum politikası değişmez.
 
-Sohbetleri tekrar açabilir, başlıklarını değiştirebilir, arşive alıp geri getirebilir, yanıtı kopyalayabilirsin. Arşiv silmez; arşivde yeni mesaj gönderilmez. Bu bölümde kalıcı silme ve dışa aktarım düğmesi yoktur. Hesap başına 200 sohbet, sohbet başına 50 mesajlaşma, tek sohbet için 1 MiB sınırı vardır. Uzun sohbet için yenisini aç.
+Sohbet geçmişi cihazda saklanır. **Önceki mesajları göster** düğmesi daha eski kayıtları aynı akışa getirir. Önceden arşivlenen mesajlar **Ayarlar → Asistan → Arşivdeki mesajları göster** ile okunabilir. Yeni mesajlar etkin kayda eklenir. 50 mesajlaşma veya boyut sınırı yaklaştığında Metis yerel olarak yeni bir kayıtla devam eder. Her kaydın boyutu en fazla 1 MiB, hesap başına kayıt sayısı en fazla 200’dür. Bu sınır dolduğunda Metis eski mesajları kendiliğinden silmez.
 
 ## Gerçek sağlayıcı — isteğe bağlı
 
@@ -32,8 +32,8 @@ Mevcut API hesabında kullanılabilir bir OpenAI API anahtarın ve Chat Completi
 3. İlk soruya hesabındaki **model kimliğini** yaz → Enter.
 4. İkinci soruya **API anahtarını terminaldeki gizli girişe** yapıştır → Enter. Anahtarı sohbete, `.env.local` içine, ekran görüntüsüne veya Git'e koyma.
 5. API terminalinde **Ctrl+C**, ardından `npm.cmd run dev:api`.
-6. Asistan ekranında **Yanıt kaynağı → OpenAI**, ardından **Sağlayıcı durumunu yenile**.
-7. Mesajı ve önizlemeyi kontrol et; **OpenAI sağlayıcısına göndermeyi onaylıyorum** kutusunu işaretle → **Gönder**. Her yeni mesaj veya bağlam değişikliği onayı sıfırlar.
+6. **Ayarlar → Asistan → Yanıt kaynağı** alanında **OpenAI** seç. Sunucunun tanımladığı model adını ve günlük sınırları kontrol et.
+7. Mesajı yaz, gönder okuna tıkla ve metinleri incele. **Onayla ve gönder** düğmesiyle gönderimi başlat. Mesaj veya ekler değişirse önizleme kapanır.
 
 Kapatmak için `.\scripts\configure-assistant.ps1 -Disable` çalıştırıp API'yi yeniden başlat. Bu işlem sağlayıcıyı devre dışı bırakır; anahtarı sağlayıcı hesabında iptal etmez veya önceki kayıtları silmez.
 
@@ -43,8 +43,8 @@ Anahtar, mevcut `metis-local-api` .NET User Secrets alanına standart girdi üze
 
 - Yalnızca seçilen görev, not, proje, aktif hedef veya etkinliğin başlığı ve en fazla 3000 karakter metni gönderilir. Görevde açıklama; not/projede gövde; hedefte açıklama; etkinlikte ayrıntı kullanılır. Tüm bağlı kayıtlar, görev grafiği, takvim oluşumları veya özel alanlar kendiliğinden eklenmez.
 - Finans, dosya içerikleri, anahtarlar, oturum verileri ve bildirim geçmişi bağlam seçicisine dahil değildir. Kullanıcının mesaja veya seçili nota kendisinin yazdığı bilgiler yine önizlemede yer alır.
-- Geçmiş açılırsa yalnızca bu sohbetin son 3 tamamlanmış soru/yanıt çifti gönderilir. Önceki yanıtlar daha eski paylaşılmış bilgileri içerebilir; önizleme bunu açıkça belirtir.
-- Seçili kayıt önizlemeden sonra değişirse gönderim durur. **Bağlamı yenile**, metni yeniden incele ve tekrar onayla. Eski onayla yeni içerik gönderilmez.
+- Geçmiş açılırsa etkin kayıttaki son üç tamamlanmış soru ve yanıt gönderilir. Önceki yanıtlar daha eski paylaşılmış bilgileri içerebilir; önizleme bunu açıkça belirtir.
+- Seçili kayıt önizlemeden sonra değişirse gönderim durur. **Yenile** düğmesine bas, metni yeniden incele ve tekrar onayla. Eski onayla yeni içerik gönderilmez.
 - Paylaşılan metin kopyaları, hangi bağlamla yanıt alındığının görülebilmesi için sohbetin içinde saklanır. Kaynak kaydı sonradan değiştirmek/silmek eski sohbet kopyasını silmez.
 - Sağlayıcı çıktısı metin olarak gösterilir; HTML, komut, bağlantı takibi veya araç eylemi çalıştırılmaz. Sistem istemi bağlamı güvenilmeyen referans veri olarak tanımlar. Sağlayıcının eylem uygulama yetkisi yoktur. Yerel görev/not oluşturma yalnızca aşağıdaki ayrı kullanıcı onayıyla çalışır.
 
@@ -52,7 +52,7 @@ Anahtar, mevcut `metis-local-api` .NET User Secrets alanına standart girdi üze
 
 Sunucu varsayılan olarak günde **20 istek**, **100.000 ihtiyatlı token payı**, yanıt başına **1200 çıkış tokenı** ile yapılandırılır. Gün UTC 00:00'da yenilenir. Bu sınır aynı günlük klasörünü kullanan API'nin bütün hesapları için ortaktır; bir hesap başka hesabın yanıtına erişemez. Durum ekranındaki sayaçlar ortak toplamdır.
 
-Token payı, gönderilecek UTF-8 veri boyutu + sabit mesaj çerçevesi payı + çıkış üst sınırından hesaplanan ihtiyatlı rezervasyondur; kesin token sayısı veya dolar/TL tutarı değildir. Gerçek giriş/çıkış kullanımı başarılı yanıtın altında ayrıca gösterilir. Sağlayıcıya gönderim başlamadan önce günlük pay kalıcı olarak ayrılır. Başarısız, iptal edilen veya sonucu belirsiz isteklerde pay geri verilmez. Fiyatlandırma ve fatura sağlayıcıya aittir; bu kontrol parasal fatura garantisi değildir.
+Token payı, gönderilecek UTF-8 veri boyutu + sabit mesaj çerçevesi payı + çıkış üst sınırından hesaplanan ihtiyatlı rezervasyondur; kesin token sayısı veya dolar/TL tutarı değildir. Günlük kullanım payı Asistan ayarlarında gösterilir. Sağlayıcıya gönderim başlamadan önce günlük pay kalıcı olarak ayrılır. Başarısız, iptal edilen veya sonucu belirsiz isteklerde pay geri verilmez. Fiyatlandırma ve fatura sağlayıcıya aittir; bu kontrol parasal fatura garantisi değildir.
 
 Aynı kimlik ve aynı içerikte tamamlanmış isteğin tekrarı, gün içindeki saklanmış yanıtı döndürür; yeni model çağrısı yapmaz. Aynı kimlikte farklı içerik/model reddedilir. Niyet kaydedilmiş fakat sonuç kesinleşmemişse otomatik tekrar yapılmaz. **Aynı isteğin sonucunu kontrol et** ile tamamlanan sonucu alabilirsin; belirsizlik sürüyorsa yeni mesaj göndermek yeni ücretli işlem olabilir. Önceki UTC gününe ait istek yeniden ücretli çağrıya dönüştürülmez; cevap yerelde yoksa yeni bir mesaj oluşturman gerekir.
 
@@ -86,8 +86,8 @@ Bir yanıt her türden en fazla bir kayıt oluşturabilir. İşlem ve kayıt ayn
 1. [0018_assistant.sql](../services/api/Database/Migrations/0018_assistant.sql) dosyasını açıp **tamamını** kopyala.
 2. Supabase'de bu projenin **SQL Editor** bölümüne gir → **New query** → yapıştır → **Run**. İçinde değiştirilecek parola veya yer tutucu yok. Önceki 0017 uygulanmış olmalı; dosyayı bir kez çalıştır.
 3. API terminalinde **Ctrl+C** → `npm.cmd run dev:api`. Masaüstünü yeniden aç: `npm.cmd run desktop`.
-4. Asistan'da istediğin sohbeti aç. Bulut bölümündeki kapsamı oku, onay kutusunu işaretle → **Sohbeti bulut eşitlemesine aç**.
-5. **Veri ve eşitleme** ekranından mevcut elle gönderim/alım veya otomatik eşitleme akışını kullan. SQL'i uygulamadan yerel sohbet ve onaylı görev/not oluşturma kullanılabilir.
+4. **Ayarlar → Asistan → Sohbet geçmişi** altında **Eşitlemeye aç** düğmesine tıkla. Kapsamı okuyup onayla. İzin yalnızca etkin kayıt için geçerlidir. Yeni kayıtlar varsayılan olarak cihazda kalır.
+5. Eşitleme durumunu **Ayarlar → Veri ve yedekler** bölümünde görebilirsin.
 
 Yeni ve eski yerel sohbetler varsayılan olarak paylaşılmaz. İzin yalnızca seçilen sohbetin mevcut/sonraki mesajlarını, bağlam kopyalarını ve işlem geçmişini kapsar. OpenAI'ye gönderim izninden ayrıdır; bulut izni model çağrısı yapmaz. Oluşan görev/not, sohbet izninden bağımsız olarak mevcut çalışma alanı eşitleme ayarına tabidir.
 

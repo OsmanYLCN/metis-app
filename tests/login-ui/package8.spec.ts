@@ -31,7 +31,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
      case 'workspace_summary':return {total:created.length,completed:0,weekTotal:0,weekCompleted:0,today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:0,doneProjects:0,todayEvents:0};
      case 'goals_summary':return {total:0,active:0,paused:0,done:0,overdue:0,averageProgress:0,upcoming:[]};
      case 'workspace_search':return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
-     case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[],actions:[],archived:false}};
+     case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[{id:'b'.repeat(32),at:'2026-12-01T11:00:00Z',prompt:'Seyahat fikri',context:[],state:'done',provider:'demo',reply:'Örnek plan'}],actions:[],archived:false}};
      case 'assistant_context':return {items:[],digest:'context'};
      case 'money_page':return {items:[],accounts:[],total:0,hasMore:false,incomeCents:0,expenseCents:0,transferCents:0,movementCount:0,unassignedCents:0,missingAccounts:0,balanced:true,expenseCategories:{}};
      case 'budgets_list':return [];
@@ -71,7 +71,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await expect(inline).toHaveValue('seyahat');
  await expect(page.locator('.instant-search')).toContainText('Seyahat fikri');
  await inline.press('Enter');
- await expect(page.getByLabel('Sohbet başlığı')).toHaveValue('Seyahat fikri');
+ await expect(page.locator('.chat-question')).toContainText('Seyahat fikri');
  await page.keyboard.press('Escape');
  await expect(page.locator('.assistant-drawer')).toHaveCount(0);
  await expect(page.locator('.sidebar .nav-item')).toHaveCount(8);
@@ -179,7 +179,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.keyboard.press('Control+k');
  const palette=page.locator('.command-palette');await palette.getByLabel('Arama metni').fill('seyahat');
  await expect(palette.locator('.search-results')).toContainText('Seyahat fikri');await page.keyboard.press('Enter');
- await expect(page.getByLabel('Sohbet başlığı')).toHaveValue('Seyahat fikri');
+ await expect(page.locator('.chat-question')).toContainText('Seyahat fikri');
  await page.keyboard.press('Escape');await expect(page.locator('.widget-today')).toBeVisible();
  await menu.getByText('Görevler').click();
  await sections.getByText('İstatistikler').click();

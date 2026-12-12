@@ -203,13 +203,9 @@
 .utility-body>header button {margin-left:auto}
 .utility-body :is(.panel,.notification-card) {background:none;border:0;border-radius:0;box-shadow:none;padding:14px 0;min-width:0;}
 .utility-body :is(.panel+.panel,.notification-card,.automation-messages){border-top:1px solid var(--border)}
-.utility-body :is(.assistant-layout,.notification-card,.goal-filters,.assistant-provider,.assistant-header) {
+.utility-body :is(.notification-card,.goal-filters) {
   display:grid;grid-template-columns:minmax(0,1fr);gap:12px;
 }
-.utility-body .assistant-library {position:static;border-block:1px solid var(--border)}
-.utility-body .assistant-library summary {cursor:pointer;font-weight:600;}
-.utility-body .assistant-thread-list {max-height:190px;overflow:auto}
-.utility-body .assistant-main {min-width:0}
 .utility-body :is(.workspace-toolbar,.section-heading,.notifications-controls,.work-actions){flex-wrap:wrap;gap:10px}
 .utility-body :is(input,select,textarea,fieldset) {min-width:0;max-width:100%}
 .utility-body :is(h2,h3) {font-size:16px}
@@ -231,3 +227,46 @@
 }
 @keyframes drawer-enter {from{transform:translateX(28px);opacity:0}}
 @keyframes inbox-enter {from{transform:translateY(-6px);opacity:0}}
+
+/* The history scrolls independently of the composer and toolbar. */
+.assistant-drawer {width:min(480px,100vw);overflow:hidden;}
+.assistant-drawer .utility-body {display:flex;flex-direction:column;height:100%;padding:0 20px;}
+.assistant-drawer .utility-body>header {margin:0;flex:none;padding:12px 0;gap:8px;}
+.assistant-drawer .utility-body>header button+button {margin-left:0}
+.assistant-board {display:flex;flex-direction:column;min-height:0;flex:1;}
+.chat-feed {overflow:auto;flex:1;min-height:0;overscroll-behavior:contain;overflow-anchor:none;padding-inline:3px;}
+.chat-welcome,.chat-wait {display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center}
+.chat-welcome svg {color:var(--muted);margin-bottom:18px}
+.chat-welcome h3 {font-size:25px;letter-spacing:-.8px;font-weight:600;margin:0}
+.chat-welcome p {margin:6px 0;font-size:14px}
+.chat-earlier {display:block;margin:14px auto}
+.chat-turn {display:flex;flex-direction:column;gap:18px;margin:22px 0;}
+.chat-turn p {margin:0;white-space:pre-wrap;color:var(--text);line-height:1.6;font-size:15px;}
+.chat-question {align-self:flex-end;background:var(--accent-soft);border-radius:18px 18px 4px 18px;padding:9px 15px;max-width:86%}
+.chat-answer small,.chat-tools,.chat-links {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0}
+.chat-answer small {font-size:12px;}
+.chat-tools {gap:12px;}
+.chat-tools button.text-button {font-size:12px;font-weight:500;color:var(--muted)}
+.chat-tools button:hover {color:var(--text)}
+.chat-footer {flex:none;max-height:70%;overflow:auto;padding:10px 0 12px;}
+.chat-footer:has(.assistant-action-editor) {max-height:90%}
+.chat-footer .assistant-action-editor {padding:12px 2px;}
+.chat-form {padding:2px;}
+.chat-options {max-height:32vh;overflow:auto;padding:12px 2px;margin-bottom:8px;border-top:1px solid var(--border)}
+.chat-options pre {font-size:13px;background:var(--surface)}
+.assistant-search {grid-template-columns:minmax(90px,1fr) minmax(0,1.5fr)}
+.chat-input {
+  display:flex;align-items:flex-end;gap:8px;padding:10px;
+  background:color-mix(in srgb,var(--text) 4%,var(--page));border:1px solid var(--border-strong);
+  border-radius:20px;transition:border-color .16s;
+}
+.chat-input:focus-within {border-color:var(--muted)}
+.assistant-board .chat-input textarea {
+  flex:1;background:transparent;padding:5px 0;border:none;border-radius:0;resize:none;outline:0;
+  max-height:min(145px,20vh);min-height:32px;line-height:22px;font-size:15px;
+}
+.chat-input button {display:grid;place-items:center;width:32px;height:32px;flex:none;border:0;border-radius:50%}
+.chat-submit {color:var(--page);background:var(--text)}
+.chat-submit:disabled {opacity:.35;cursor:default}
+.chat-hint {display:block;text-align:center;margin-top:8px;font-size:11px}
+.assistant-open {margin-top:18px}

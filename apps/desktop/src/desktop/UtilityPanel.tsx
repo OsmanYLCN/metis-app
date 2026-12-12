@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
-import {Bell, Sparkles, X} from 'lucide-react';
+import {Bell, Sparkles, Settings, X} from 'lucide-react';
 import {localCommit} from '../storage/localCommit';
 import {reminders} from '../notifications/client';
 import {call} from '../automations/client';
@@ -36,8 +36,8 @@ export function InboxButton({owner,open,show}:{owner:TaskOwner|null;open:boolean
   </button>;
 }
 
-export function UtilityPanel({assistant,context,close,children}:{
-  assistant:boolean;context:string;close:()=>void;children:ReactNode;
+export function UtilityPanel({assistant,settings,close,children}:{
+  assistant:boolean;settings:()=>void;close:()=>void;children:ReactNode;
 }){
   const ref=useRef<HTMLDialogElement>(null);
   useLayoutEffect(()=>{
@@ -51,7 +51,7 @@ export function UtilityPanel({assistant,context,close,children}:{
     onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{if(e.target===ref.current)close()}}>
     <div className="utility-body">
-      <header><Icon size={18}/><h2>{title}</h2>{assistant&&<small>{context}</small>}
+      <header><Icon size={18}/><h2>{title}</h2> {assistant&&<button className="icon-button" aria-label="Asistan ayarları" title="Asistan ayarları" onClick={settings}><Settings size={17}/></button>}
         <button className="icon-button" aria-label="Kapat" onClick={close}><X size={18}/></button>
       </header>
       {children}

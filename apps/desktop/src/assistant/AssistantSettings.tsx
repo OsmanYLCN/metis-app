@@ -1,0 +1,77 @@
+import {useState,useEffect} from 'react';
+import {Cloud,History,MessageCircle,Settings2} from 'lucide-react';
+import type {TaskOwner} from '../tasks/client';
+import {call,status,type Thread,type Status} from './client';
+import {historyIndex,preferences,preferencesKey,readSegment,type Preferences} from './preferences';
+
+export function AssistantSettings({owner,navigate}:{owner:TaskOwner;navigate:(s:string)=>void}){
+  const [options,setOptions]=useState(()=>preferences(owner));
+  const [info,setInfo]=useState<Status|null>(null);
+  const [error,setError]=useState(''),[apiError,setApiError]=useState('');
+  const [reload,setReload]=useState(0);
+  const [latest,setLatest]=useState<Thread|null>(null);
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let live=true;
+    historyIndex(owner).then(ids=>ids.length?readSegment(owner,ids[0]):null)
+      .then(t=>{if(live)setLatest(t)}).catch(e=>{if(live)setError(e.message)});
+    const changed=()=>setReload(n=>n+1);
+    window.addEventListener('metis-assistant-saved',changed);
+    return ()=>{live=false;window.removeEventListener('metis-assistant-saved',changed)};
+  },[owner.projectRef,owner.userId,reload]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setInfo(null);setApiError('');
+    if(options.provider==='openai'){
+      status(owner,controller.signal).then(s=>{if(!controller.signal.aborted)setInfo(s)})
+        .catch(e=>{if(!controller.signal.aborted)setApiError(e.message)});
+    }
+    return ()=>controller.abort();
+  },[owner.projectRef,owner.userId,reload,options.provider]);
+  function update(patch:Partial<Preferences>){
+    const next={...options,...patch};
+    try{localStorage.setItem(preferencesKey(owner),JSON.stringify(next));setOptions(next);setError('')}
+    catch{setError('Asistan tercihleri kaydedilemedi.')}
+  }
+  async function share(){
+    if(!latest||busy||latest.shared)return;
+    if(!window.confirm('Son '+latest.payload.turns.length+' mesajlaşma, eklediğin metinler ve bu kayda eklenecek yanıtlar buluta aktarılacak. Onaylıyor musun?'))return;
+    setBusy(true);setError('');
+    try{setLatest(await call<Thread>('assistant_share',owner,{id:latest.id,digest:latest.digest,consent:true}))}
+    catch(e){setError(e instanceof Error?e.message:'Paylaşım açılamadı.')}
+    finally{setBusy(false)}
+  }
+  return <>
+    <h2>Asistan ayarları</h2>
+    <p>Bu tercihler bu cihazdaki hesabın için kaydedilir.</p>
+    <div className="pref-row"><Settings2 size={18}/><div><strong>Yanıt kaynağı</strong>
+      <p>{options.provider==='demo'?'Ücretsiz örnek yanıtlar verir. Bir yapay zekâ modeli kullanmaz.':'Yalnızca onayladığın metinler gönderilir. API kullanımı ücretli olabilir.'}</p></div>
+      <select aria-label="Yanıt kaynağı" value={options.provider} onChange={e=>update({provider:e.target.value==='openai'?'openai':'demo'})}>
+        <option value="demo">Yerel demo</option><option value="openai">OpenAI</option>
+      </select>
+    </div>
+    {options.provider==='openai'&&<div className="pref-row"><MessageCircle size={18}/><div>
+      <strong>Model · {info?.configured?info.model:apiError||info?'Bağlı değil':'Kontrol ediliyor…'}</strong>
+      <p>Modeli ve kullanım sınırlarını Metis sunucusu belirler.</p>
+      {info?.configured&&<p>Bugün {info.requestsUsed} / {info.dailyRequests} istek · {info.allowanceUsed.toLocaleString('tr-TR')} / {info.dailyTokenAllowance.toLocaleString('tr-TR')} token ayrıldı.</p>}
+      {apiError&&<p role="alert">{apiError}</p>}
+    </div><button className="text-button" onClick={()=>setReload(n=>n+1)}>Yenile</button></div>}
+    <div className="pref-row"><History size={18}/><div><strong>Önceki mesajları kullan</strong>
+      <p>Yanıt için son üç tamamlanmış soru ve yanıtı gönderime ekler. Metinleri göndermeden önce inceleyebilirsin.</p></div>
+      <button role="switch" className="pref-toggle" aria-label="Önceki mesajları kullan" aria-checked={options.withHistory}
+        onClick={()=>update({withHistory:!options.withHistory})}><span/></button>
+    </div>
+    <div className="pref-row"><History size={18}/><div><strong>Arşivdeki mesajları göster</strong>
+      <p>Daha önce arşivlediğin mesajları da aynı akışta görebilirsin. Bu mesajlar modele gönderilmez.</p></div>
+      <button role="switch" className="pref-toggle" aria-label="Arşivdeki mesajları göster" aria-checked={options.includeArchived}
+        onClick={()=>update({includeArchived:!options.includeArchived})}><span/></button>
+    </div>
+    <div className="pref-row"><Cloud size={18}/><div><strong>Sohbet geçmişi</strong>
+      <p>Mesajların bu cihazda saklanır ve yerel yedeğe girer.</p>
+      {latest&&<p>{latest.shared?'Son kayıt eşitlemeye açık.':'Son kayıt yalnızca bu cihazda.'} İzin son {latest.payload.turns.length} mesajlaşmayı ve aynı kayda eklenecek mesajları kapsar. Yeni kayıtlar en geç 50 mesajlaşmada bir başlar ve ayrıca izin gerektirir.</p>}
+    </div>{latest&&!latest.shared?<button className="text-button" disabled={busy} onClick={()=>void share()}>Eşitlemeye aç</button>:
+      <button className="text-button" onClick={()=>navigate('Settings:data')}>Veri ve yedekler</button>}</div>
+    {error&&<p role="alert">{error}</p>}
+    <button className="text-button assistant-open" onClick={()=>navigate('Assistant')}>Asistanı aç →</button>
+  </>;
+}

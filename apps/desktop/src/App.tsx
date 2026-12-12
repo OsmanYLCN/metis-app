@@ -24,6 +24,7 @@ import { SyncIndicator } from './storage/SyncRuntime';
 import { ProductOverview } from './dashboard/ProductOverview';
 
 
+const AssistantSettings=lazy(()=>import('./assistant/AssistantSettings').then(m=>({default:m.AssistantSettings})));
 const AssistantView=lazy(()=>import('./assistant/AssistantView').then(m=>({default:m.AssistantView})));
 const AutomationsView=lazy(()=>import('./automations/AutomationsView').then(m=>({default:m.AutomationsView})));
 const FilesView=lazy(()=>import('./files/FilesView').then(m=>({default:m.FilesView})));
@@ -182,7 +183,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   useEffect(() => { document.title = `${current.label} · Metis`; }, [current.label]);
   function allowPanelClose(){
     return !document.querySelector('.utility-panel [data-workspace-dirty="true"]')||
-      window.confirm('Kaydedilmemiş mesaj veya başlık var. Vazgeçilsin mi?');
+      window.confirm('Kaydedilmemiş bir taslak veya bekleyen yanıt var. Vazgeçilsin mi?');
   }
   function navigate(destination:string,backTo?:number) {
     if(destination==='Analytics')destination='Finance:reports';
@@ -265,7 +266,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           </div>
         </header>
 
-        {panel&&<UtilityPanel key={panel} assistant={panel.startsWith('Assistant')} context={current.label}
+        {panel&&<UtilityPanel key={panel} assistant={panel.startsWith('Assistant')} settings={()=>navigate('Settings:assistant')}
           close={()=>{if(allowPanelClose())setPanel('')}}>
           <Suspense fallback={<p role="status">Açılıyor…</p>}>
             {panel==='Notifications'?<NotificationsView navigate={navigate} onAccount={()=>navigate('Settings:account')}/>:
@@ -287,7 +288,8 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           <Suspense fallback={<p role="status">Sayfa açılıyor…</p>}>
           {root === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme}
             modules={sidebar} navigate={navigate} section={selected==='Automations'?'automations':mode} owner={owner} connection={status} refresh={()=>void refresh()}>
-            {selected==='Automations'?<AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>:
+            {mode==='assistant'&&owner?<AssistantSettings key={scope} owner={owner} navigate={navigate}/>:
+              selected==='Automations'?<AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>:
               <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
           </SettingsView> : selected === 'Dashboard' ? <>
             {layout.showShortcuts&&<div className="dashboard-actions" aria-label="Hızlı oluştur"><button className="primary-button" onClick={()=>navigate('Tasks:new')}><CheckCheck size={17}/> Görev ekle</button><button className="secondary-button" onClick={()=>navigate('Notes:new')}><StickyNote size={17}/> Not yaz</button><button className="secondary-button" onClick={()=>navigate('Projects:new')}><FolderKanban size={17}/> Proje oluştur</button><button className="secondary-button" onClick={()=>navigate('Calendar')}><CalendarDays size={17}/> Takvimi aç</button></div>}

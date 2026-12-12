@@ -47,6 +47,7 @@ export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modul
      {name:'Settings:menu',label:'Sol menüyü düzenle'},
      {name:'Settings:overview',label:'Genel bakış bölümleri'},
      {name:'Settings:notifications',label:'Bildirim ayarları ve sessiz saatler'},
+     {name:'Settings:assistant',label:'Asistan ayarları ve model'},
      {name:'Settings:data',label:'Veri ve yedekler, dışa aktarma'},
      {name:'Tasks:overdue',label:'Geciken görevler'},{name:'Tasks:week',label:'Yaklaşan görevler'}].map(m=>({title:m.label,hint:'Sayfaya git',run:()=>navigate(m.name),icon:'route' as const})),
  ];

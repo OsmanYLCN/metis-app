@@ -35,7 +35,7 @@ export function LayoutEditor({layout,change}:Controls) {
 }
 const sections = [
   ['','Genel'],['appearance','Görünüm'],['menu','Sol menü'],['overview','Genel bakış'],
-  ['notifications','Bildirimler'],['automations','Otomasyonlar'],['account','Hesap'],['data','Veri ve yedekler'],
+  ['notifications','Bildirimler'],['assistant','Asistan'],['automations','Otomasyonlar'],['account','Hesap'],['data','Veri ve yedekler'],
 ] as const;
 type Module = {name:string;label:string;icon:LucideIcon};
 
@@ -161,7 +161,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
        </Row>
        <StorageCard/>
      </>}
-     {(active==='data'||active==='automations')&&children}
+     {(active==='data'||active==='automations'||active==='assistant')&&children}
      {['','appearance','menu','overview'].includes(active)&&<p className="pref-note"><Check size={14}/>Bu tercihler aynı Windows profilini kullanan hesaplarda geçerlidir.</p>}
    </section>
  </div>

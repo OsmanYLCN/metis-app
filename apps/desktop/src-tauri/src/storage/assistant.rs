@@ -43,11 +43,34 @@ fn context(db:&Connection,o:&TaskOwner,refs:&[Reference])->Result<Vec<Context>,T
  }Ok(out)
 }
 pub fn begin(path:&Path,o:&TaskOwner,id:&str,digest:&str,request:&str,prompt:&str,refs:&[Reference],expected_context:&str,with_history:bool,provider:&str)->Result<Value,TaskError>{
- o.validate()?;if !planning::id(request)||!title(prompt,4000)||!matches!(provider,"demo"|"openai"){return Err(bad())}let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let mut t=read(&db,o,id)?;cas(&t,digest)?;if t.archived||t.turns.len()>=50||t.turns.iter().any(|r|r.id==request){return Err(TaskError::Conflict)}
+ o.validate()?;
+ if !planning::id(id)||!planning::id(request)||!title(prompt,4000)||!matches!(provider,"demo"|"openai"){return Err(bad())}
+ let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;
+ // A fresh conversation is only persisted with its first validated message.
+ let fresh=||Thread{title:"Metis".into(),archived:false,turns:vec![],actions:vec![]};
+ let mut t=if digest.is_empty(){fresh()}else{
+   let existing=read(&db,o,id)?;
+   cas(&existing,digest)?;
+   existing
+ };
+ if t.archived||t.turns.iter().any(|r|r.id==request){return Err(TaskError::Conflict)}
  let ctx=context(&db,o,refs)?;if inbox::digest(&serde_json::to_value(&ctx).map_err(|_|bad())?)?!=expected_context{return Err(TaskError::Conflict)}
  let history=if with_history{t.turns.iter().filter(|r|r.state=="done").rev().take(3).collect::<Vec<_>>().into_iter().rev().flat_map(|r|vec![History{role:"user".into(),content:r.prompt.clone()},History{role:"assistant".into(),content:r.reply.clone()}]).collect()}else{vec![]};
  let now=jiff::Timestamp::now();let turn=Turn{id:request.into(),day:now.to_zoned(jiff::tz::TimeZone::UTC).date().to_string(),prompt:prompt.trim().into(),context:ctx,history,provider:provider.into(),state:"pending".into(),reply:String::new(),model:String::new(),input_tokens:0,output_tokens:0,truncated:false,at:now.to_string()};
- let body=json!({"requestId":turn.id,"day":turn.day,"prompt":turn.prompt,"context":turn.context,"history":turn.history,"consent":true});if serde_json::to_vec(&body).map_err(|_|bad())?.len()>32000{return Err(bad())}t.turns.push(turn);let value=write(&db,o,id,&t)?;tx.commit()?;Ok(value)
+ let body=json!({"requestId":turn.id,"day":turn.day,"prompt":turn.prompt,"context":turn.context,"history":turn.history,"consent":true});if serde_json::to_vec(&body).map_err(|_|bad())?.len()>32000{return Err(bad())}
+ // Keep the wire format and reserve room for a reply and action receipts.
+ // Compute history before rolling over. New storage segments are local by default.
+ let rollover=t.turns.len()>=50 || serde_json::to_vec(&t).map_err(|_|bad())?.len()>896*1024;
+ let key=if rollover{
+   t=fresh();
+   inbox::digest(&json!(["assistant-continuation-v1",o.project_ref,o.user_id,id,request]))?[..32].to_string()
+ }else{id.to_owned()};
+ if digest.is_empty()||rollover{
+   let rows=db.query("SELECT id FROM assistant_threads WHERE project_ref=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?;
+   if rows.len()>=200{return Err(bad())}
+   if rows.iter().any(|row|row[0]==key){return Err(TaskError::Conflict)}
+ }
+ t.turns.push(turn);let value=write(&db,o,&key,&t)?;tx.commit()?;Ok(value)
 }
 pub fn finish(path:&Path,o:&TaskOwner,id:&str,request:&str,reply:&str,model:&str,input:u32,output:u32,truncated:bool)->Result<Value,TaskError>{o.validate()?;if !title(reply,6000)||model.len()>100||input>1000000||output>1000000{return Err(bad())}let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let mut t=read(&db,o,id)?;let r=t.turns.iter_mut().find(|r|r.id==request).ok_or(TaskError::NotFound)?;
  if r.state=="done"{if r.reply!=reply||r.model!=model||r.input_tokens!=input||r.output_tokens!=output||r.truncated!=truncated{return Err(TaskError::Conflict)}}else{r.state="done".into();r.reply=reply.into();r.model=model.into();r.input_tokens=input;r.output_tokens=output;r.truncated=truncated;}
@@ -105,6 +128,24 @@ pub fn apply_action(path:&Path,o:&TaskOwner,id:&str,digest:&str,turn:&str,kind:&
   finish(&path,&o,&chat,&request,"A suggestion","local-demo",0,0,false).unwrap();finish(&path,&o,&chat,&request,"A suggestion","local-demo",0,0,false).unwrap();assert!(finish(&path,&o,&chat,&request,"Overwrite","local-demo",0,0,false).is_err());
   let(db,_)=connect(&path).unwrap();assert_eq!(db.scalar("SELECT count(*) FROM tasks").unwrap(),"1");assert_eq!(db.scalar("SELECT title FROM tasks").unwrap(),"Changed");
   let snapshot=super::super::backup::collect(&db,&o).unwrap();let tx=Transaction::begin(&db).unwrap();super::super::backup::install(&db,&o,&snapshot).unwrap();tx.commit().unwrap();assert_eq!(get(&path,&o,&chat).unwrap()["payload"]["turns"][0]["reply"],"A suggestion");
+ }
+ #[test]fn continuous_chat_preserves_older_messages_and_consent(){
+  let tmp=Temp::new();let path=tmp.db();let o=owner();let chat="a".repeat(32);
+  let ctx=context_packet(&path,&o,&[]).unwrap();
+  let mut digest=String::new();
+  for n in 1..=51{
+   let request=format!("{n:032x}");
+   let current=begin(&path,&o,&chat,&digest,&request,"Question",&[],ctx["digest"].as_str().unwrap(),true,"demo").unwrap();
+   let key=current["id"].as_str().unwrap();
+   if n==51{
+    assert_ne!(key,chat);assert_eq!(current["payload"]["turns"][0]["history"].as_array().unwrap().len(),6);
+    assert_eq!(current["shared"],false);
+   }
+   let done=finish(&path,&o,key,&request,"OK","demo",0,0,false).unwrap();
+   digest=done["digest"].as_str().unwrap().into();
+  }
+  assert_eq!(get(&path,&o,&chat).unwrap()["payload"]["turns"].as_array().unwrap().len(),50);
+  assert!(begin(&path,&o,&chat,"",&"b".repeat(32),"overwrite",&[],ctx["digest"].as_str().unwrap(),false,"demo").is_err());
  }
  #[test]fn history_is_explicit_bounded_and_archive_blocks_send(){
   let t=Temp::new();let path=t.db();let o=owner();let chat="a".repeat(32);let mut record=update(&path,&o,&chat,"","History",false).unwrap();let ctx=context_packet(&path,&o,&[]).unwrap();
