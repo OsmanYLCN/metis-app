@@ -8,13 +8,20 @@ pub struct SearchItem { pub id:String,pub title:String,pub text:String,pub kind:
 #[derive(Serialize)]
 #[serde(rename_all="camelCase")]
 pub struct SearchPage { pub items:Vec<SearchItem>,pub total:usize,pub has_more:bool }
-fn fold(value:&str)->String { value.replace('I',"ı").replace('İ',"i").to_lowercase() }
+// Common Turkish keyboard alternatives also match when typed without accents.
+fn fold(value: &str) -> String {
+    value.chars().map(|c| match c {
+        'ı' | 'İ' => 'i', 'Ş' | 'ş' => 's', 'Ç' | 'ç' => 'c',
+        'Ğ' | 'ğ' => 'g', 'Ö' | 'ö' => 'o', 'Ü' | 'ü' => 'u', _ => c,
+    }).collect::<String>().to_lowercase()
+}
 
 pub fn search(path:&Path,owner:&TaskOwner,query:&str,kind:&str,offset:u32)->Result<SearchPage,TaskError>{
  owner.validate()?;
  if query.chars().count()>100||query.chars().any(char::is_control)||!matches!(kind,"all"|"task"|"note"|"project"|"goal"|"event"|"finance"|"practice"|"file"|"folder"|"automation"|"assistant"){return Err(TaskError::InvalidInput)}
  let needle=fold(query.trim());
  if needle.is_empty(){return Ok(SearchPage{items:vec![],total:0,has_more:false})}
+ let words: Vec<_> = needle.split_whitespace().collect();
  let(db,_)=connect(path)?;
  let sources=[
  ("task","Tasks","SELECT t.id,t.title,COALESCE(json_extract(w.payload,'$.description'),'')||' '||COALESCE((SELECT group_concat(value,' ') FROM json_each(w.payload,'$.labels')),''),t.updated_at FROM active_tasks t LEFT JOIN work_details w ON w.project_ref=t.project_ref AND w.user_id=t.user_id AND w.kind='task' AND w.id=t.id WHERE t.project_ref=?1 AND t.user_id=?2"),
@@ -34,8 +41,15 @@ pub fn search(path:&Path,owner:&TaskOwner,query:&str,kind:&str,offset:u32)->Resu
   for row in db.query(sql,&[&owner.project_ref,&owner.user_id])? {
    if row.len()!=4{return Err(StorageError::InvalidSchema.into())}
    let title=fold(&row[1]);
-   if !title.contains(&needle)&&!fold(&row[2]).contains(&needle){continue}
-   let rank=if title==needle{0}else if title.starts_with(&needle){1}else if title.contains(&needle){2}else{3};
+   let rank = if title == needle { 0 }
+     else if title.starts_with(&needle) { 1 }
+     else if title.contains(&needle) { 2 }
+     else if words.iter().all(|word| title.contains(*word)) { 3 }
+     else {
+       let body = fold(&row[2]);
+       if !words.iter().all(|word| title.contains(*word) || body.contains(*word)) { continue; }
+       4
+     };
    matches.push((rank,SearchItem{id:row[0].clone(),title:row[1].clone(),text:row[2].trim().chars().take(160).collect(),kind:source.into(),route:route.into(),date:row[3].clone()}));
   }
  }

@@ -34,6 +34,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
   const [search, setSearch] = useState('');
   const [hasMore, setHasMore] = useState(false);
   const [editing, setEditing] = useState<Entry | 'new' | null>(startNew ? 'new' : null);
+  useEffect(()=>{if(editing)window.scrollTo(0,0)},[editing==='new'?'new':editing?.id]);
   const [draft, setDraft] = useState<EntryDraft>(blank);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -100,7 +101,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
   }
   function discard() { setEditing(null); setDraft(blank()); setConfirmDelete(false); setPreview(false); setError(''); newId.current = null; }
   function template(name: string) {
-    if (dirty || busy) { setError('Önce açık kaydı kaydet veya vazgeç.'); return; }
+    if (dirty || busy || hasWorkDraft()) { setError('Önce açık kaydı kaydet veya vazgeç.'); return; }
     open('new');
     const templates: Record<string, EntryDraft> = {
       daily: { ...blank(), title: 'Günlük plan', body: '# Bugün\n- [ ] Öncelikli iş\n- [ ] İkinci iş\n\n## Günün notları\n\n## Gün sonunda\n' },
@@ -143,20 +144,23 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
   }
   const visible = items;
   return <section className="workspace-board" data-workspace-dirty={dirty} aria-label={notes ? 'Notlar çalışma alanı' : 'Projeler çalışma alanı'} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); event.currentTarget.querySelector<HTMLFormElement>('form.workspace-editor')?.requestSubmit(); } }}>
-    <div className="workspace-toolbar"><div><h2>{notes ? 'Fikirlerin için bir alan' : 'Üzerinde çalıştıkların'}</h2><p>{notes ? 'Yaz, düzenle ve önemli notları sabitle.' : 'Projelerini tanımla, durumlarını güncelle ve ilerlemeyi takip et.'}</p></div>
-      <button className="primary-button" disabled={busy} onClick={() => open('new')}><Plus size={16} /> {notes ? 'Yeni not' : 'Yeni proje'}</button></div>
-    <p className="workspace-local-note">Kayıtların bu cihazda saklanır. Bağlantı olduğunda değişiklikler otomatik eşitlenir.</p>
-    <div className="workspace-quick-links">{notes ? <><button className="secondary-button" disabled={busy} onClick={()=>template('daily')}>Günlük plan şablonu</button><button className="secondary-button" disabled={busy} onClick={()=>template('meeting')}>Toplantı şablonu</button></> : <button className="secondary-button" disabled={busy} onClick={()=>template('project')}>Proje planı şablonu</button>}<span className="section-description">Ctrl+S ile kaydet</span></div>
+    <div className="library-actions">
+      <button className="primary-button" disabled={busy} onClick={() => {open('new');setPortfolio(false)}}><Plus size={16} /> {notes ? 'Yeni not' : 'Yeni proje'}</button>
+      {notes ? <><button className="text-button" disabled={busy} onClick={()=>template('daily')}>Günlük plan</button><button className="text-button" disabled={busy} onClick={()=>template('meeting')}>Toplantı</button></>
+       : <button className="text-button" disabled={busy} onClick={()=>{template('project');setPortfolio(false)}}>Şablonla başla</button>}
+    </div>
     {targetError&&<p className="workspace-error" role="alert">{targetError}</p>}
     {notice && <p className="workspace-notice" role="status">{notice}</p>}
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    {!notes&&<div className="work-tabs"><button className="secondary-button" aria-pressed={!portfolio} onClick={()=>{if(!hasWorkDraft()||window.confirm('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?'))setPortfolio(false)}}>Proje listesi</button><button className="secondary-button" aria-pressed={portfolio} onClick={()=>{if(!dirty&&!hasWorkDraft())setPortfolio(true);else setError('Önce açık kaydı kaydet veya vazgeç.')}}>Portföy · Arşiv · Çöp kutusu</button></div>}
+    {!notes&&<div className="work-tabs"><button className="secondary-button" aria-pressed={!portfolio&&!editing} disabled={busy} onClick={()=>{if((!dirty&&!hasWorkDraft())||window.confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?')){discard();setPortfolio(false)}}}>Proje listesi</button><button className="secondary-button" aria-pressed={portfolio} onClick={()=>{if(!dirty&&!hasWorkDraft())setPortfolio(true);else setError('Önce açık kaydı kaydet veya vazgeç.')}}>Portföy · Arşiv · Çöp kutusu</button></div>}
     {!notes&&portfolio?<WorkBoard owner={owner} kind="project" onOpen={id=>{if(hasWorkDraft()){setError('Önce ayrıntıları kaydet veya vazgeç.');return;}void getEntry(owner,'project',id).then(entry=>{open(entry);setPortfolio(false)}).catch(e=>setError(message(e)))}}/>:<div className="workspace-columns">
-      <div className="workspace-list-panel">
+      <div className="workspace-list-panel" hidden={!!editing}>
         <label className="workspace-search"><Search size={17} /><span className="sr-only">{notes ? 'Notlarda ara' : 'Projelerde ara'}</span><input aria-label={notes ? 'Notlarda ara' : 'Projelerde ara'} value={search} maxLength={100} placeholder={notes ? 'Notlarda ara' : 'Projelerde ara'} onChange={event => setSearch(event.target.value)} /></label>
+        <details className="list-options"><summary>Filtrele ve sırala{filter!=='all'||sort!=='updated'?' · Etkin':''}</summary>
+        <div className="notes-filters"><label>Göster<select aria-label="Kayıt filtresi" value={filter} onChange={event=>setFilter(event.target.value)}><option value="all">Tümü</option>{notes?<option value="pinned">Sabit notlar</option>:<><option value="active">Aktif</option><option value="paused">Beklemede</option><option value="done">Tamamlanan</option></>}</select></label>
+        <label>Sırala<select aria-label="Kayıt sıralaması" value={sort} onChange={event=>setSort(event.target.value)}><option value="updated">Son güncellenen / sabit</option><option value="created">Yeni oluşturulan</option><option value="title">Ada göre</option></select></label></div></details>
         <div className="workspace-list-head"><span>{loading ? 'Yükleniyor…' : `${items.length} ${notes ? 'not' : 'proje'}`}</span><button className="text-button" onClick={() => void load()} disabled={loading}>Yenile</button></div>
-        <label className="workspace-search">Göster<select aria-label="Kayıt filtresi" value={filter} onChange={event=>setFilter(event.target.value)}><option value="all">Tümü</option>{notes?<option value="pinned">Sabit notlar</option>:<><option value="active">Aktif</option><option value="paused">Beklemede</option><option value="done">Tamamlanan</option></>}</select></label>
-        <label className="workspace-search">Sırala<select aria-label="Kayıt sıralaması" value={sort} onChange={event=>setSort(event.target.value)}><option value="updated">Son güncellenen / sabit</option><option value="created">Yeni oluşturulan</option><option value="title">Ada göre</option></select></label><p className="section-description">Filtreleme ve sıralama tüm kayıtları kapsar.</p><div className="workspace-list" role="list">
+        <div className="workspace-list" role="list">
           {visible.map(entry => <div role="listitem" key={entry.id}><button className={`workspace-item ${editing !== 'new' && editing?.id === entry.id ? 'selected' : ''}`} onClick={() => open(entry)}>
             <span className="workspace-item-icon">{notes ? <StickyNote size={17} /> : <FolderKanban size={17} />}</span>
             <span className="workspace-item-copy"><strong>{entry.title}</strong><small>{entry.body.trim().slice(0, 90) || (notes ? 'Boş not' : 'Açıklama yok')}</small>{!notes&&progress[entry.id]&&<span className="project-mini-progress"><i style={{width:`${Math.round(progress[entry.id].completed/progress[entry.id].total*100)}%`}}/></span>}<em>{new Date(entry.updatedAt).toLocaleDateString('tr-TR')}{!notes ? ` · ${entry.state === 'active' ? 'Aktif' : entry.state === 'paused' ? 'Beklemede' : 'Tamamlandı'}${progress[entry.id]?` · ${progress[entry.id].completed}/${progress[entry.id].total} görev`:''}` : ''}</em></span>
@@ -167,8 +171,8 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
         </div>
         {hasMore && <button className="text-button workspace-more" disabled={loading} onClick={() => void load(search, true)}>Daha fazla göster</button>}
       </div>
-      <div className="workspace-editor-panel">
-        {!editing ? <div className="workspace-editor-empty">{notes ? <StickyNote size={31} /> : <FolderKanban size={31} />}<h3>{notes ? 'Bir not seç veya yeni bir not yaz.' : 'Bir proje seç veya yenisini oluştur.'}</h3><p>Yazdıkların kaydettiğinde bu cihazda kalıcı olur.</p></div>
+      <div className="workspace-editor-panel" hidden={!editing}>
+        {!editing ? null
           : <form onSubmit={save} className="workspace-editor">
             <div className="workspace-editor-head"><span>{editing === 'new' ? notes ? 'YENİ NOT' : 'YENİ PROJE' : `SON GÜNCELLEME · ${new Date(editing.updatedAt).toLocaleString('tr-TR')}`}{dirty ? ' · KAYDEDİLMEDİ' : ''}</span><button type="button" className="text-button" disabled={busy} onClick={()=>{if((!dirty&&!hasWorkDraft())||window.confirm('Kaydedilmemiş değişiklikler silinsin mi?'))discard()}}>{dirty ? 'Vazgeç' : 'Kapat'}</button></div>
             <div className="workspace-quick-links">{editing!=='new'&&<button type="button" className="secondary-button" disabled={busy} onClick={duplicate}>Kopyasını oluştur</button>}</div><label htmlFor="workspace-title">{notes ? 'Not başlığı' : 'Proje adı'}</label>

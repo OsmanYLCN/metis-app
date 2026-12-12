@@ -3,7 +3,7 @@ import {SettingsView} from './dashboard/Settings';
 import {QuickAdd,type QuickKind} from './search/QuickAdd';
 import {loginSettings} from './identity/config';
 import {useLayoutEffect,useSyncExternalStore,lazy,Suspense} from 'react';
-import {ArrowLeft,ArrowRight,Settings,Plus,Search} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Settings,Plus,Moon,Monitor} from 'lucide-react';
 import {DesktopRuntime} from './desktop/DesktopRuntime';
 import { SyncRuntime } from './storage/SyncRuntime';
 import { GlobalSearch } from './search/GlobalSearch';
@@ -96,7 +96,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const pinned=layout.pinned.map(name=>modules.find(m=>m.name===name)!);
   const other=modules.filter(m=>!['Dashboard','Settings',...layout.pinned].includes(m.name));
   const inMore=other.some(m=>m.name===selected);
-  useEffect(()=>{if(inMore)setExpandedMore(true)},[selected,inMore]);
+  useEffect(()=>{setExpandedMore(inMore)},[selected,inMore]);
   useEffect(()=>{
     const handler=()=>{
       if(selected==='Settings')return;
@@ -197,6 +197,9 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     else setViewVersion(v=>v+1);
   }
 
+  const ThemeIcon=theme==='system'?Monitor:theme==='dark'?Moon:Sun;
+  const dark=theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  const themeLabel=({system:'Sistem',light:'Açık',dark:'Koyu'})[theme]+' · '+(dark?'Açık temaya geç':'Koyu temaya geç');
   const status = { checking: 'Kontrol ediliyor', online: 'Bu cihazdaki Metis hizmeti çalışıyor.', offline: 'Bağlantı kurulamadı. Kayıtların bu cihazda korunuyor.' }[connection];
 
   function menuButton({name,label,icon:Icon}:typeof modules[number]){
@@ -209,7 +212,6 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     <div className="app-shell" data-scale={layout.scale} data-reduced-motion={layout.reduceMotion} data-collapsed={collapsed} data-density={layout.compact?"compact":"regular"}>
       <WindowBar collapsed={collapsed} toggle={toggleSidebar}/>
       <SyncRuntime/><DesktopRuntime navigate={navigate}/>
-      {searchOpen&&<GlobalSearch key={scope} owner={owner} modules={modules} onClose={()=>setSearchOpen(false)} navigate={navigate} quick={kind=>{setSearchOpen(false);setQuick(kind)}}/>}
       {quick&&<QuickAdd key={scope} owner={owner} initial={quick} onClose={()=>setQuick(null)} navigate={navigate} saved={saved}/>}
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <aside className="sidebar" id="primary-sidebar" aria-label="Ana gezinme">
@@ -232,14 +234,23 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
       <div className="main-layout">
         <header className="topbar">
           <div className="breadcrumb"><button className="icon-button" aria-label="Geri" disabled={!history.pos} onClick={()=>step(-1)}><ArrowLeft size={16}/></button><button className="icon-button" aria-label="İleri" disabled={history.pos===history.paths.length-1} onClick={()=>step(1)}><ArrowRight size={16}/></button><strong>{current.label}</strong></div>
-          <div className="topbar-actions"><button className="secondary-button" aria-label="Ara ve komut çalıştır" onClick={()=>setSearchOpen(true)}><Search size={15}/><span>Ara</span><kbd>Ctrl K</kbd></button><button className="primary-button" aria-label="Hızlı ekle" onClick={()=>setQuick(layout.quick)}><Plus size={16}/><span>Hızlı ekle</span></button><label className="theme-control"><Sun size={15} /><span className="sr-only">Görünüm</span><select aria-label="Görünüm" value={theme} onChange={(event) => setTheme(event.target.value as typeof theme)}><option value="system">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option></select></label></div>
+          <div className="topbar-actions">
+            <GlobalSearch key={scope+route} expanded={searchOpen} expand={()=>setSearchOpen(true)}
+              owner={owner} modules={modules} onClose={()=>setSearchOpen(false)} navigate={navigate}
+              quick={kind=>{setSearchOpen(false);setQuick(kind)}}/>
+            <button className="primary-button" aria-label="Hızlı ekle" onClick={()=>setQuick(layout.quick)}>
+              <Plus size={16}/><span>Hızlı ekle</span>
+            </button>
+            <button className="icon-button theme-switch" aria-label={themeLabel} title={themeLabel}
+              onClick={()=>setTheme(dark?'light':'dark')}><ThemeIcon size={18}/></button>
+          </div>
         </header>
 
         <main id="main" tabIndex={-1} key={viewVersion}>
           {(volatile||themeError)&&<p role="alert">Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.</p>}
           {remoteUpdate&&<p role="status">Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>görünümü yenile</button>.</p>}
           {selected==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:
-          <div className="page-heading"><div>{layout.showDate&&<div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}<h1 ref={pageTitle} tabIndex={-1}>{current.label}</h1><p>{selected === 'Dashboard' ? 'Bugünkü planların ve yaklaşan işler.' : selected === 'Tasks' ? 'Küçük adımlar, sana ait bir düzen.' : selected === 'Calendar' ? 'Zamanını ve yaklaşan işlerini tek bakışta gör.' : selected === 'Habits' ? 'Alışkanlıkların, rutinlerin ve tekrar eden işlerin.' : selected === 'Goals' ? 'Yönünü belirle, ilerlemeni görünür kıl.' : selected === 'Notes' ? 'Düşüncelerini sakla, aradığını kolayca bul.' : selected === 'Projects' ? 'Fikirlerini projeye dönüştür, ilerlemeyi görünür kıl.' : selected === 'Finance' ? 'Gelir, gider ve bütçeni tek yerde izle.' : selected === 'Assistant' ? 'Bağlamı sen seç, birlikte düşünelim.' : selected === 'Automations' ? 'Tekrarlayan küçük işleri düzenli akışlara dönüştür.' : selected === 'Files' ? 'Dosyalarını ve not eklerini bir arada tut.' : selected === 'Analytics' ? 'Kayıtlarının sana gösterdiği resmi gör.' : selected === 'Notifications' ? 'Yaklaşan planlarını ve hatırlatmalarını takip et.' : 'Bu alan ürün planında yer alıyor; henüz geliştirilmedi.'}</p></div></div>}
+          <div className="page-heading"><div>{layout.showDate&&<div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}<h1 ref={pageTitle} tabIndex={-1}>{current.label}</h1></div></div>}
 
           <Suspense fallback={<p role="status">Sayfa açılıyor…</p>}>
           {selected === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme}

@@ -4,7 +4,11 @@
 
 ## Görünümü ayarla
 
-**Genel bakış → Kartları düzenle** bölümünde kartları sürükle veya ok düğmeleriyle taşı. Görmek istediğin kartları işaretle. On karttan en az biri açık kalır. Aylık finans özeti ve aktif projeler ilk açılışta gizlidir.
+**Genel bakış → Bölümleri düzenle** bölümünde bölümleri sürükle veya ok düğmeleriyle taşı. Görmek istediğin bölümleri işaretle. On bölümden en az biri açık kalır. Aylık finans özeti ve aktif projeler ilk açılışta gizlidir.
+
+Notlar ve Projeler sayfalarında önce liste açılır. **Filtrele ve sırala** ile ayrıntılı seçenekleri göster. Bir kaydı açtığında düzenleyici sayfanın genişliğini kullanır. **Kapat** ile listeye dön. Takvimde seçilen günün planı takvimin altındadır. Tarihin yanındaki aşağı okla doğrudan plana gidebilirsin.
+
+Üst çubuktaki simge geçerli tema tercihini gösterir. Tıklayınca açık ve koyu görünüm arasında geçiş yaparsın. Windows temasını yeniden takip etmek için **Ayarlar → Görünüm → Tema → Sistem** seç.
 
 ## Ayarlar
 
@@ -15,7 +19,7 @@ Ayarlar başlığının altındaki sekmelerden istediğin bölüme geç. Genel k
 | Genel | Açılış sayfasını, Hızlı ekle formunu, analiz süresini ve tarihin gösterilmesini seç. Kısayollara ve otomatik işlere ulaş. |
 | Görünüm | Temayı, içerik boyutunu, satır aralığını ve hareketli efektleri ayarla. |
 | Sol menü | Günlük, İş ve okul veya Tümü düzenlerinden birini seç. Düğmelerle bölümleri ekle ve çıkar, oklarla sırala. Çıkardıklarına Diğer üzerinden erişebilirsin. |
-| Genel bakış | Kısayol düğmelerini ve kartları göster, gizle veya kartların yerini değiştir. |
+| Genel bakış | Kısayol düğmelerini ve bölümleri göster, gizle veya bölümlerin yerini değiştir. |
 | Bildirimler | Windows bildirimleri, sessiz saatler ve arka plan seçeneklerini düzenle. Bu cihazdaki hesabına uygulamak için **Ayarları kaydet** düğmesine bas. |
 | Hesap | Bu cihazdan çıkış yap veya bağlantı ve yerel depolama durumunu incele. |
 | Veri ve yedekler | Eşitleme sorunlarını incele, yedek al veya geri yükle. |
@@ -34,7 +38,9 @@ Başlangıç penceresi en fazla 1140 × 740 mantıksal piksel boyutundadır. Win
 | Esc | Açık pencereyi kapat |
 | Alt+← / Alt+→ | Geri veya ileri git |
 
-Arama açık hesaba ait yerel görevleri, notları, projeleri, hedefleri, etkinlikleri, finans kayıtlarını, alışkanlık ve rutinleri, dosyaları, klasörleri, otomasyonları ve sohbet başlıklarını kapsar. Dosya içeriği ve sohbet mesajları taranmaz. Tür düğmeleriyle sonuçları daraltabilirsin. Komutlar oturum olmadan da bulunabilir.
+Üst çubuktaki **Metis’te ara** alanına yazmaya başla. Kayıtlara ve sayfalara doğrudan ulaşabilirsin. Örneğin “istanbul ulasim” araması “Ulaşım” başlıklı, “İstanbul” kategorisindeki kaydı bulur. Birden çok kelime başlık ve içerikte farklı sırayla da eşleşir. Tam başlık eşleşmeleri önce gelir. Ayrıntılı arama için alanın sağındaki filtre düğmesine tıkla veya **Ctrl+K** kullan. Yazdığın metin korunur.
+
+Arama açık hesaba ait yerel görevleri, notları, projeleri, hedefleri, etkinlikleri, finans kayıtlarını, alışkanlık ve rutinleri, dosyaları, klasörleri, otomasyonları ve sohbet başlıklarını kapsar. Dosya içeriği ve sohbet mesajları taranmaz. Tür düğmeleriyle sonuçları daraltabilirsin.
 
 ## Sayfadan ayrılmadan kayıt oluştur
 

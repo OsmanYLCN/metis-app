@@ -640,6 +640,9 @@ fn global_search_covers_sources_and_account_scope(){
  finance::create(&temp.db(),&owner,&"c".repeat(32),"expense","Ulaşım","İstanbul",100,"2026-11-17").unwrap();
  let results=search::search(&temp.db(),&owner,"istanbul","all",0).unwrap();assert_eq!(results.total,3);assert_eq!(results.items[0].kind,"task");
  assert_eq!(search::search(&temp.db(),&owner,"istanbul","finance",0).unwrap().total,1);
+ assert_eq!(search::search(&temp.db(),&owner,"istanbul  ulasim","all",0).unwrap().items[0].kind,"finance");
+ assert_eq!(search::search(&temp.db(),&owner,"plani not","all",0).unwrap().total,1);
+ assert_eq!(search::search(&temp.db(),&owner,"planı ulaşım","all",0).unwrap().total,0);
  assert!(search::search(&temp.db(),&other,"istanbul","all",0).unwrap().items.is_empty());
  assert!(search::search(&temp.db(),&owner,"istanbul","all",3).unwrap().items.is_empty());
  assert!(search::search(&temp.db(),&owner,"istanbul","invalid",0).is_err());

@@ -17,9 +17,9 @@ export function LayoutEditor({layout,change}:Controls) {
    change({...layout,order});
  }
  return <section className="layout-editor panel">
-   <div className="section-heading"><h2>Genel bakış kartları</h2>
+   <div className="section-heading"><h2>Genel bakış bölümleri</h2>
    <button className="text-button" onClick={()=>change({...layout,hidden:defaults.hidden,order:defaults.order})}><RotateCcw size={14}/> Düzeni sıfırla</button></div>
-   <p>Kartları sürükleyerek veya oklarla sırala. En az bir kart açık kalır.</p>
+   <p>Bölümleri sürükleyerek veya oklarla sırala. En az bir bölüm açık kalır.</p>
    <ol>{layout.order.map((key,i)=>{
      const visible=!layout.hidden.includes(key);
      return <li key={key} draggable onDragStart={e=>{setDrag(key);e.dataTransfer.setData('text/plain',key);}} onDragEnd={()=>setDrag(null)}

@@ -77,8 +77,8 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
       {money?<dl className="widget-money"><dt>Gelir</dt><dd>{currency(money.income)}</dd><dt>Gider</dt><dd>{currency(money.expense)}</dd><dt>Net</dt><dd>{currency(money.income-money.expense)}</dd></dl>:<p role="status">Finans özeti alınamadı. Yeniden dene.</p>}</article>,
   };
   return <section className="product-overview" aria-busy={loading}>
-    <div className="section-heading"><h2>Çalışma alanım</h2><div className="work-actions">
-      <button className="text-button" aria-expanded={editing} onClick={()=>setEditing(!editing)}><SlidersHorizontal size={15}/>{editing?'Düzeni kapat':'Kartları düzenle'}</button>
+    <div className="section-heading"><h2>Günlük özet</h2><div className="work-actions">
+      <button className="text-button" aria-expanded={editing} onClick={()=>setEditing(!editing)}><SlidersHorizontal size={15}/>{editing?'Düzeni kapat':'Bölümleri düzenle'}</button>
       <button className="text-button" disabled={loading} onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={14}/> Yenile</button>
     </div></div>
     {editing&&<LayoutEditor layout={layout} change={change}/>}

@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.61.0 · SQLite şema 25 · **Paket 8 hazır. Genel Bakış kartlarını düzenleyebilir, Ctrl+K ile arayabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
+Windows masaüstü v0.61.0 · SQLite şema 25 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -20,7 +20,7 @@ Metis açıkken bağlantı varsa desteklenen kayıtlar ve silmeler otomatik eşi
 | Alışkanlıklar, rutinler | Günlük sayaç/adım işaretleme, geçmiş ve seri; tekrar programı, hedef bağlantısı, elle veya uygulama açıkken isteğe bağlı görev üretimi | Plan ve gün/adım bazlı eşitleme, çakışma çözümü ve yedek desteği; 0012 kurulumu gerekli |
 | Finans, bütçeler | TRY nakit/banka/kredi kartı hesapları, gelir/gider, transfer, taksit planı, hesaplanan ekstre, kısmi/tam ödeme, düzeltme geçmişi, bütçe ve aylık analiz | Hesap/transfer için 0013, kart/taksit için 0014 gerekli; merkezi doğrulama, eşitleme, çakışma ve yedek desteği var |
 | Bildirimler | Uygulama içi hatırlatmalar, erteleme/filtre, Windows bildirimi, sessiz saatler, sistem tepsisi ve yerel arka plan | Tercihler ve teslim kayıtları cihaz bazlı; tam kapalı/uyku halinde çalışma yok |
-| Genel Bakış, analiz, arama ve ayarlar | 10 kart, 11 kayıt türünde arama, komutlar, hızlı ekleme ve dönem analizi | Görünüm tercihleri bu cihazda tutulur. Yeni kayıtlar kendi modüllerinin eşitleme kurallarını izler. |
+| Genel Bakış, analiz, arama ve ayarlar | 10 bölüm, 11 kayıt türünde arama, komutlar, hızlı ekleme ve dönem analizi | Görünüm tercihleri bu cihazda tutulur. Yeni kayıtlar kendi modüllerinin eşitleme kurallarını izler. |
 | Ayarlar → Veri ve yedekler | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | Otomatik alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
 | Dosyalar | Klasörler, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
 | Otomasyonlar | Gün/saat/proje koşulları, görev tarihi tetikleyicisi, görev/not/bildirim, önizleme ve geçmiş | Kural eşitlemesi için 0017; yerel işlem motoru, opt-in çalışma ve yedek. Uygulama kapalıyken çalışmaz |

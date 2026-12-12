@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Search,X,CornerDownLeft,Plus,ArrowUpRight} from 'lucide-react';
+import {SlidersHorizontal,Search,X,CornerDownLeft,Plus,ArrowUpRight} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
 import {quickTypes,type QuickKind} from './QuickAdd';
 
@@ -7,24 +7,29 @@ const kinds:Record<string,string>={all:'Tümü',commands:'Komutlar',...quickType
 const routes:Record<string,string>={task:'Tasks',note:'Notes',project:'Projects',goal:'Goals',event:'Calendar',finance:'Finance',practice:'Habits',file:'Files',folder:'Files',automation:'Automations',assistant:'Assistant'};
 type Result={id:string;title:string;text:string;kind:string;route:string;date:string};
 type Command={title:string;hint:string;run:()=>void;icon:'add'|'route'|'record'};
-type Props={owner:TaskOwner|null;onClose:()=>void;navigate:(route:string)=>void;quick:(k:QuickKind)=>void;modules:{name:string;label:string}[]};
-const fold=(v:string)=>v.toLocaleLowerCase('tr-TR').trim();
-export function GlobalSearch({owner,onClose,navigate,quick,modules}:Props){
+type Props={expanded:boolean;expand:()=>void;owner:TaskOwner|null;onClose:()=>void;navigate:(route:string)=>void;quick:(k:QuickKind)=>void;modules:{name:string;label:string}[]};
+const fold=(v:string)=>v.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i').trim();
+export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modules}:Props){
+ const [focused,setFocused]=useState(false);
+ const field=useRef<HTMLInputElement>(null);
  const dialog=useRef<HTMLDialogElement>(null),input=useRef<HTMLInputElement>(null);
  const [query,setQuery]=useState(''),[kind,setKind]=useState('all'),[offset,setOffset]=useState(0);
  const [items,setItems]=useState<Result[]>([]),[total,setTotal]=useState(0),[more,setMore]=useState(false);
  const [loading,setLoading]=useState(false),[error,setError]=useState(false),[refresh,setRefresh]=useState(0),[index,setIndex]=useState(0);
  useEffect(()=>{
+   if(!expanded){setKind('all');setOffset(0);setIndex(0);return}
+   setFocused(false);
    const previous=document.activeElement as HTMLElement|null;
    dialog.current?.showModal();input.current?.focus();
    return()=>{if(previous?.isConnected)previous.focus()};
- },[]);
- const commandOnly=query.trimStart().startsWith('>')||kind==='commands';
- const needle=fold(query.trimStart().replace(/^>/,''));
+ },[expanded]);
+ const commandOnly=expanded&&(query.trimStart().startsWith('>')||kind==='commands');
+ const searching=expanded||focused;
+ const needle=fold(commandOnly?query.trimStart().replace(/^>/,''):query);
  useEffect(()=>{
    let active=true;
    setError(false);setItems([]);setTotal(0);setMore(false);setIndex(0);
-   if(!owner||!needle||commandOnly){setLoading(false);return}
+   if(!searching||!owner||!needle||commandOnly){setLoading(false);return}
    setLoading(true);
    const timer=setTimeout(()=>void window.__TAURI__!.core.invoke('workspace_search',{owner,query:query.trim(),kind,offset}).then(raw=>{
      if(!active)return;
@@ -33,32 +38,83 @@ export function GlobalSearch({owner,onClose,navigate,quick,modules}:Props){
      setItems(page.items);setTotal(page.total);setMore(page.hasMore);
    }).catch(()=>{if(active)setError(true)}).finally(()=>{if(active)setLoading(false)}),180);
    return()=>{active=false;clearTimeout(timer)};
- },[owner?.projectRef,owner?.userId,query,kind,offset,refresh]);
+ },[owner?.projectRef,owner?.userId,query,kind,offset,refresh,searching]);
  const commands:Command[]=[
    ...(Object.keys(quickTypes) as QuickKind[]).map(k=>({title:quickTypes[k]+' ekle',hint:'Hızlı ekle',run:()=>quick(k),icon:'add' as const})),
    ...[...modules,
      {name:'Settings:account',label:'Hesap ve bağlantı'},
      {name:'Settings:appearance',label:'Görünüm, tema ve içerik boyutu'},
      {name:'Settings:menu',label:'Sol menüyü düzenle'},
-     {name:'Settings:overview',label:'Genel bakış kartları'},
+     {name:'Settings:overview',label:'Genel bakış bölümleri'},
      {name:'Settings:notifications',label:'Bildirim ayarları ve sessiz saatler'},
      {name:'Settings:data',label:'Veri ve yedekler, dışa aktarma'},
      {name:'Tasks:overdue',label:'Geciken görevler'},{name:'Tasks:week',label:'Yaklaşan görevler'}].map(m=>({title:m.label,hint:'Sayfaya git',run:()=>navigate(m.name),icon:'route' as const})),
  ];
- const matches=(kind==='all'||commandOnly)&&offset===0?commands.filter(c=>fold(c.title+' '+c.hint).includes(needle)):[];
- const results:Command[]=[...matches,...items.map(i=>({
+ const matches=(kind==='all'||commandOnly)&&offset===0?commands.filter(c=>{
+   const text=fold(c.title+' '+c.hint);
+   return needle.split(/\s+/).every(word=>text.includes(word));
+ }):[];
+ const records:Command[]=items.map(i=>({
    title:i.title,hint:[kinds[i.kind],i.date.slice(0,10),i.text].filter(Boolean).join(' · '),icon:'record' as const,
    run:()=>navigate(i.route+':record:'+i.id+(i.kind==='folder'?':folder':'')),
- }))];
+ }));
  function chooseKind(k:string){setKind(k);setOffset(0);setIndex(0);setItems([]);input.current?.focus()}
- return <dialog ref={dialog} className="global-search command-palette" aria-labelledby="global-search-title" onCancel={e=>{e.preventDefault();onClose()}}>
+ const results=[...matches,...records];
+ const pages=matches.filter(c=>c.icon==='route');
+ const suggestions=[...records.slice(0,5),...pages.slice(0,3)];
+ const shown=focused&&!expanded&&!!needle;
+ function openResult(item:Command){
+   setFocused(false);setQuery('');field.current?.blur();item.run();
+ }
+ function changeQuery(value:string){
+   setQuery(value);setOffset(0);setIndex(0);setItems([]);
+ }
+ return <div className="header-search" onBlur={event=>{
+   if(!event.currentTarget.contains(event.relatedTarget)){setFocused(false);setIndex(0)}
+ }}>
+   <div className="search-field">
+     <Search size={16} aria-hidden="true"/>
+     <input ref={field} type="search" role="combobox" aria-label="Metis’te ara" autoComplete="off"
+       aria-autocomplete="list" aria-expanded={shown} aria-controls={shown?'instant-results':undefined}
+       aria-activedescendant={shown&&suggestions[index]?'instant-'+index:undefined}
+       placeholder="Metis’te ara" maxLength={100} value={query}
+       onFocus={()=>setFocused(true)} onClick={()=>setFocused(true)}
+       onChange={e=>{changeQuery(e.target.value);setFocused(true)}}
+       onKeyDown={e=>{
+         if(e.nativeEvent.isComposing)return;
+         if(e.key==='Escape'){e.preventDefault();changeQuery('');setFocused(false);field.current?.blur();return}
+         if(!shown)return;
+         if(e.key==='Enter'&&suggestions[index]){e.preventDefault();openResult(suggestions[index]);return}
+         if((e.key==='ArrowDown'||e.key==='ArrowUp')&&suggestions.length){
+           e.preventDefault();
+           const next=(index+(e.key==='ArrowDown'?1:-1)+suggestions.length)%suggestions.length;
+           setIndex(next);document.getElementById('instant-'+next)?.scrollIntoView({block:'nearest'});
+         }
+       }}/>
+     <button className="advanced-trigger" title="Ayrıntılı arama (Ctrl + K)" aria-label="Ayrıntılı arama"
+       aria-haspopup="dialog" onClick={expand}><SlidersHorizontal size={16}/></button>
+   </div>
+   {shown&&<div className="instant-search" onMouseDown={e=>e.preventDefault()}>
+     <div id="instant-results" role="listbox" aria-label="Arama sonuçları">
+       {suggestions.map((item,i)=><button type="button" role="option" aria-selected={i===index} key={i}
+         tabIndex={-1} id={'instant-'+i} onMouseMove={()=>setIndex(i)} onClick={()=>openResult(item)}>
+         {item.icon==='route'?<ArrowUpRight size={16}/>:<Search size={15}/>}
+         <span><strong>{item.title}</strong><small>{item.hint}</small></span>
+       </button>)}
+     </div>
+     {loading?<p role="status">Aranıyor…</p>:error?<p role="alert">Kayıtlar aranamadı.</p>:
+       !suggestions.length?<p role="status">Sonuç bulunamadı.</p>:null}
+     {total>5&&<button className="text-button" onClick={expand}>Tüm kayıtları göster ({total})</button>}
+   </div>}
+   {expanded&&<dialog ref={dialog} className="global-search command-palette" aria-labelledby="global-search-title" onCancel={e=>{e.preventDefault();onClose()}}>
    <div className="section-heading"><h2 id="global-search-title"><Search size={18}/> Ara ve komut çalıştır</h2><button className="icon-button" aria-label="Aramayı kapat" onClick={onClose}><X size={18}/></button></div>
    <label className="workspace-search"><span className="sr-only">Arama metni</span>
     <input ref={input} type="search" maxLength={100} value={query} placeholder="Kayıt, sayfa veya komut ara…" aria-controls="palette-results" aria-describedby="palette-help"
-     onChange={e=>{setQuery(e.target.value);setOffset(0);setIndex(0);setItems([])}}
+     onChange={e=>changeQuery(e.target.value)}
      onKeyDown={e=>{
        if(e.nativeEvent.isComposing)return;
-       if(e.key==='Enter'){e.preventDefault();results[index]?.run();return}
+       if(e.key==='Escape'){e.preventDefault();onClose();return}
+       if(e.key==='Enter'){e.preventDefault();if(results[index])openResult(results[index]);return}
        if((e.key==='ArrowDown'||e.key==='ArrowUp')&&results.length){
          e.preventDefault();const next=(index+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;
          setIndex(next);document.getElementById('palette-'+next)?.scrollIntoView({block:'nearest'});
@@ -71,12 +127,13 @@ export function GlobalSearch({owner,onClose,navigate,quick,modules}:Props){
    {loading?<p role="status">Aranıyor…</p>:error?<p role="alert">Arama tamamlanamadı. <button className="text-button" onClick={()=>setRefresh(n=>n+1)}>Yeniden dene</button></p>:
      <small role="status">{!needle&&!commandOnly?'Kayıt aramak için yazmaya başla.':matches.length+' komut · '+total+' kayıt'}</small>}
    <ul id="palette-results" className="search-results">{results.map((item,i)=><li key={i}>
-     <button id={'palette-'+i} className={i===index?'highlighted':''} onClick={item.run} onFocus={()=>setIndex(i)}>
+     <button id={'palette-'+i} className={i===index?'highlighted':''} onClick={()=>openResult(item)} onFocus={()=>setIndex(i)}>
        {item.icon==='add'?<Plus size={16}/>:item.icon==='route'?<ArrowUpRight size={16}/>:<Search size={15}/>}
        <div><strong>{item.title}</strong><small>{item.hint}</small></div>{i===index&&<CornerDownLeft size={14}/>}
      </button>
    </li>)}</ul>
    {!loading&&!error&&needle&&!results.length&&<p>Sonuç bulunamadı. Farklı bir kelime veya tür dene.</p>}
    <div className="search-pagination">{offset>0&&<button className="secondary-button" onClick={()=>setOffset(n=>Math.max(0,n-50))}>Önceki 50</button>}{more&&<button className="secondary-button" onClick={()=>setOffset(n=>n+50)}>Sonraki 50</button>}</div>
- </dialog>;
+ </dialog>}
+ </div>;
 }

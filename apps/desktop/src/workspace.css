@@ -1,0 +1,176 @@
+/* The top bar leaves room for typing even when the navigation rail is open. */
+.topbar .topbar-actions { flex:1; justify-content:flex-end; min-width:0; }
+.breadcrumb { flex:none; }
+.header-search { position:relative; width:min(410px,100%); min-width:0; }
+.search-field {
+  display:flex; align-items:center; gap:9px; height:38px; padding:0 4px 0 12px;
+  color:var(--muted); border:1px solid var(--border); border-radius:9px;
+  background:color-mix(in srgb,var(--text) 4%,var(--page));
+  transition:border-color .16s,background .16s;
+}
+.search-field:focus-within { border-color:var(--muted); background:var(--page); }
+.search-field input {
+  background:none; color:var(--text); border:0; outline:none; padding:0;
+  font:inherit; font-size:14px; height:100%; flex:1; min-width:0;
+}
+.search-field input::placeholder { color:var(--muted); }
+.search-field>svg,.advanced-trigger { flex:none; }
+.search-field .advanced-trigger {
+  border:0; display:grid; place-items:center; width:30px; height:28px;
+  background:none; color:var(--muted); border-radius:6px;
+}
+.search-field .advanced-trigger:hover,.theme-switch:hover { color:var(--text);background:var(--accent-soft); }
+.topbar-actions .theme-switch { flex:none; width:34px; height:34px; }
+.instant-search {
+  position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:50;
+  padding:6px; max-height:min(460px,70vh); overflow:auto; overscroll-behavior:contain;
+  background:var(--surface); border:1px solid var(--border-strong); border-radius:10px;
+  box-shadow:0 12px 32px #0002;
+}
+.instant-search [role=option] {
+  display:flex; gap:11px; align-items:center; text-align:left; width:100%;
+  border:none; background:none; border-radius:6px; padding:10px;
+}
+.instant-search [role=option][aria-selected=true] {background:var(--accent-soft)}
+.instant-search [role=option] span {display:grid;min-width:0;gap:3px;}
+.instant-search :is(strong,small) {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.instant-search strong {font-size:14px; font-weight:550}
+.instant-search :is(svg,small,p) {color:var(--muted);flex:none;font-size:12px}
+.instant-search p,.instant-search .text-button {margin:9px}
+@media(max-width:1000px) {
+ .topbar .topbar-actions .instant-search button span {display:grid}
+ .topbar .breadcrumb strong {max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-width:720px) {
+ .topbar .breadcrumb strong {display:none}
+ .topbar .instant-search {right:auto;width:min(360px,calc(100vw - 180px))}
+}
+
+/* Page sections are separated by whitespace and rules. Inputs, selected rows,
+   date cells and modal dialogs keep their interaction cues. */
+.app-shell .main-layout main {padding-top:28px; padding-bottom:44px;}
+.page-heading {margin-bottom:21px;}
+.main-layout .page-heading .eyebrow {margin-bottom:8px}
+.main-layout main:not(:has(.preferences)) :is(.panel,.empty-state,.work-board,.work-editor,.workspace-editor-panel,.workspace-list-panel) {
+  border:0; border-radius:0; box-shadow:none; background:transparent;
+  padding:0; min-width:0; min-height:0;
+}
+.main-layout main :is(.goal-card,.finance-metrics article,.budget-list article,.notification-card,
+  .project-progress-card,.work-card,.automation-tile,.note-tile,.files-cloud,.automation-preview,
+  .assistant-action-receipt,.task-editor,.work-kanban>section,.work-kanban .work-card) {
+  border:0; border-top:1px solid var(--border); border-radius:0;
+  padding:16px 0; background:transparent;box-shadow:none;
+}
+.main-layout main :is(.note-tile,.automation-tile,.work-card,.workspace-item):is(:hover,.selected) { background:var(--accent-soft); }
+.main-layout main :is(.goal-cards,.work-cards,.budget-list,.analytics-columns,.finance-columns,.automation-library,.money-accounts) {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0;
+}
+.main-layout main :is(.finance-columns,.analytics-columns)>.panel+.panel,
+.main-layout main :is(.panel+.panel,.work-board+.work-editor,.work-editor+.work-board) {
+  border-top:1px solid var(--border); padding-top:20px;
+}
+.main-layout main :is(.analytics-columns,.finance-columns) {gap:22px}
+.main-layout main .work-kanban>section {padding:12px 4px}
+.main-layout main .work-kanban .work-card {padding:12px 6px}
+.main-layout main .workspace-item {border:0;border-top:1px solid var(--border);border-radius:0;padding:14px 5px}
+.main-layout main .work-tabs,.main-layout main .calendar-view-switch {
+  display:flex;flex-wrap:wrap;gap:18px;border:0;border-radius:0; padding:0;background:none;
+}
+.main-layout main :is(.work-tabs,.calendar-view-switch) button {
+  border:0; border-bottom:2px solid transparent; border-radius:0;
+  padding:10px 0; min-height:0; background:none; color:var(--muted); font-weight:500; font-size:14px;
+}
+.main-layout main :is(.work-tabs,.calendar-view-switch) button:is(:hover,[aria-pressed=true]) {color:var(--text)}
+.main-layout main :is(.work-tabs,.calendar-view-switch) button[aria-pressed=true] {border-bottom-color:var(--text);font-weight:600}
+.main-layout .dashboard-actions { margin:0 0 26px;gap:10px; }
+.main-layout .dashboard-actions button {min-height:36px; padding:9px 13px; font-size:13px}
+.main-layout .product-overview {display:block; margin:0}
+.main-layout .product-overview>.section-heading {margin:0 0 12px;gap:12px;flex-wrap:wrap;}
+.main-layout .product-overview>.section-heading h2 {font-size:18px;letter-spacing:-.3px;}
+.main-layout .product-overview .widget-grid {display:block}
+.widget-grid>.widget {padding:18px 0; border-top:1px solid var(--border)}
+.widget-grid>.widget .panel {height:auto}
+.widget-grid>.widget .panel>p {margin:8px 0 0}
+.widget-grid>.widget .panel :is(h2,h3) {margin:0;font-size:15px}
+.widget-grid>.widget .overview-metrics {gap:0; grid-template-columns:repeat(4,minmax(0,1fr))}
+.widget-grid>.widget .overview-metrics button {
+  border:0; border-radius:0; background:none; padding:6px 15px;
+  min-height:52px; gap:10px; text-align:left;
+}
+.widget-grid>.widget .overview-metrics button+button {border-left:1px solid var(--border)}
+.widget-grid>.widget .overview-metrics button:first-child {padding-left:0}
+.widget-grid>.widget .overview-metrics button:hover {background:var(--accent-soft)}
+.widget-grid>.widget .overview-metrics strong {font-size:21px}
+.widget-grid>.widget .overview-metrics svg {width:20px;flex:none}
+.widget-grid .cadence-card :is(h2,h3) {padding:0}
+.widget-grid>.widget .panel .overview-list { margin-bottom:0; }
+.widget-grid>.widget .panel .overview-list li { border-top:0;padding-block:7px; }
+.main-layout .product-overview .layout-editor { margin:18px 0; }
+.main-layout .product-overview .layout-editor h2 { font-size:16px; }
+
+/* Keep a single list or editor in view. Secondary controls unfold in place. */
+.main-layout main :is(.workspace-columns,.notes-layout) {display:block}
+.main-layout main :is(.workspace-columns,.notes-layout)>[hidden] {display:none}
+.main-layout main .notes-library {position:static;}
+.main-layout main .notes-layout .notes-editor {border:0;padding:0}
+.main-layout .workspace-editor {padding:0}
+.main-layout main :is(.notes-list,.workspace-list) {max-height:none;overflow:visible;gap:0}
+.library-actions { display:flex; align-items:center; flex-wrap:wrap;gap:14px;margin-bottom:16px; }
+.notes-board .library-actions {margin-bottom:0}
+.main-layout main .library-actions select {width:auto;max-width:100%;min-height:36px;padding:8px 10px}
+.library-actions .primary-button {min-height:36px;padding:9px 14px}
+.main-layout main :is(.notes-library,.workspace-list-panel)>.workspace-search {
+  padding:0 10px;max-width:100%;background:transparent;border:1px solid var(--border-strong);border-radius:8px;
+}
+.main-layout main :is(.notes-library,.workspace-list-panel)>.workspace-search input {
+  color:var(--text); border:none;flex:1; min-width:0; padding:10px 0;
+  background:none;box-shadow:none;outline:none; font-size:14px;
+}
+.main-layout main .workspace-search:focus-within {border-color:var(--muted)}
+.list-options {margin-block:12px;min-width:0}
+.list-options summary {
+  cursor:pointer;display:flex;align-items:center;gap:8px;
+  font-size:13px;color:var(--muted);font-weight:550;width:fit-content;
+}
+.list-options summary::after {content:'›';transform:rotate(90deg);font-size:16px}
+.list-options[open] summary::after {transform:rotate(-90deg)}
+.list-options summary:hover {color:var(--text)}
+.main-layout main .list-options .notes-filters {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:12px; margin-block:12px;
+}
+.list-options .notes-filters label {display:grid; gap:6px; min-width:0; font-size:13px}
+.main-layout main .list-options .notes-filters select {
+  display:block;max-width:100%;width:100%;min-width:0;
+  background:var(--page);color:var(--text);padding:9px;border:1px solid var(--border-strong);border-radius:7px;
+}
+.main-layout main :is(.notes-library,.workspace-list-panel) :is(.section-heading,.workspace-list-head) {margin:14px 0;color:var(--muted)}
+.main-layout .notes-library .note-tile {width:100%;text-align:left;padding-inline:6px}
+.main-layout .notes-library .note-tile p {margin:5px 0;line-height:1.5}
+.main-layout .notes-library .note-tile small {color:var(--muted)}
+.main-layout .notes-library>p,.main-layout .workspace-list-empty {padding:25px 0;margin:0;color:var(--muted);font-size:14px;text-align:left;border-top:1px solid var(--border)}
+.main-layout main .task-form .list-options {margin:0}
+.main-layout main .list-options .task-planning-fields {margin-top:14px}
+.main-layout main .calendar-layout {display:block;}
+.main-layout main .calendar-agenda {position:static;margin-top:24px;}
+.main-layout main .calendar-agenda>.cadence-card {border-top:1px solid var(--border);margin:18px 0;padding-top:18px}
+.main-layout main .calendar-agenda h2 {margin:0 0 15px; font-size:18px;}
+.calendar-options {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:8px 0 14px;}
+.main-layout main .calendar-view-switch,.main-layout main .calendar-zone {margin:0}
+.main-layout main .calendar-zone select {max-width:180px; padding:6px 8px; font-size:13px;}
+.main-layout main .calendar-toolbar h2 {font-size:20px}
+.main-layout main .calendar-grid>button {min-height:74px;}
+.main-layout main .calendar-week-grid>button {min-height:140px;}
+@media(max-width:940px){
+  .widget-grid>.widget .overview-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}
+  .widget-grid>.widget .overview-metrics button:nth-child(odd) {border:0;padding-left:0}
+}
+
+.calendar-tools {display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.calendar-tools .primary-button {min-height:36px;font-size:13px;padding:8px 12px;}
+.calendar-agenda {scroll-margin-top:18px}
+.calendar-agenda:focus {outline:none}
+.main-layout main .workspace-list-head {padding:0;align-items:center;font-size:12px;}
+.main-layout main .notes-library .workspace-search {display:flex;gap:9px;align-items:center}
+.main-layout main .notes-library .workspace-search input {width:auto}
+.main-layout main .notes-library .workspace-search:focus-within {border-color:var(--muted)}
+.main-layout .widget-grid>.widget .overview-metrics button {min-width:0}
