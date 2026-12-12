@@ -6,7 +6,11 @@ Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sür
 
 Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLite ve merkezi PostgreSQL/Supabase. Android ve web henüz uygulanmadı.
 
-Sol menüyü üst çubuktaki düğmeyle veya **Ctrl+B** ile daraltabilirsin. **Ayarlar → Sol menü** altında sık kullandığın sayfaları seçip sıralayabilirsin. Geri kalanlar **Diğer** altında yer alır. Hesaptan çıkmak için **Ayarlar → Hesap** bölümünü aç. **Ayarlar → Veri ve yedekler** içinden yedekleri, dışa aktarmayı ve çakışmaları yönetebilirsin.
+Sol menüde Genel bakış, Takvim, Görevler, Notlar, Takip, Finans, Dosyalar ve Ayarlar bulunur. Projeler ve pano Görevler altında, alışkanlıklar, hedefler ve rutinler Takip altında yer alır. İstatistikleri ilgili bölümden, finans raporlarını **Finans → Raporlar** sekmesinden açabilirsin. Genel bakışta haftalık ilerleme pazartesiden pazara kadar son tarihi olan görevleri sayar. Son düzenlenen notları **Bölümleri düzenle** ile gösterebilirsin.
+
+Üst çubuktaki zil bildirimleri, yıldız simgesi asistanı açar. Esc ile sayfana dönebilirsin. Kuralları **Ayarlar → Otomasyonlar** altında yönetebilirsin. Dosya favorileri ve son kullanılan 100 dosyanın listesi bu cihazda hesaba özel tutulur ve eşitlenmez.
+
+Sol menüyü üst çubuktaki düğmeyle veya **Ctrl+B** ile daraltabilirsin. **Ayarlar → Sol menü** altında sık kullandığın sayfaları seçip sıralayabilirsin. Gizlediğin bölümleri aramadan veya aynı ayar sayfasından açabilirsin. Hesaptan çıkmak için **Ayarlar → Hesap** bölümünü aç. **Ayarlar → Veri ve yedekler** içinden yedekleri, dışa aktarmayı ve çakışmaları yönetebilirsin.
 
 Metis açıkken bağlantı varsa desteklenen kayıtlar ve silmeler otomatik eşitlenir. Önceden bekleyen yerel değişiklikler de buna dahildir. Çevrimdışıyken değişiklikler cihazda kalır. [Oturum, kapsam ve kurtarma](docs/automatic-sync-recovery.md).
 

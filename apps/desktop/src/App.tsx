@@ -1,3 +1,5 @@
+import {InboxButton,UtilityPanel} from './desktop/UtilityPanel';
+import {sections,sectionFor} from './navigation';
 import {useLayout} from './dashboard/preferences';
 import {SettingsView} from './dashboard/Settings';
 import {QuickAdd,type QuickKind} from './search/QuickAdd';
@@ -9,9 +11,9 @@ import { SyncRuntime } from './storage/SyncRuntime';
 import { GlobalSearch } from './search/GlobalSearch';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Activity, ArrowUpRight, Bell, CalendarDays, ChartNoAxesCombined,
+  Activity, Bell, CalendarDays, ChartNoAxesCombined,
   CheckCheck, Files, FolderKanban,
-  House, Ellipsis, Sparkles, StickyNote,
+  House, Sparkles, StickyNote,
   Sun, Target, Wallet, Workflow,
 } from 'lucide-react';
 import { checkHealth } from './api/health';
@@ -42,7 +44,7 @@ const modules = [
   { name: 'Projects', label: 'Projeler', icon: FolderKanban },
   { name: 'Finance', label: 'Finans', icon: Wallet },
   { name: 'Notes', label: 'Notlar', icon: StickyNote },
-  { name: 'Habits', label: 'Alışkanlıklar', icon: Activity },
+  { name: 'Habits', label: 'Takip', icon: Activity },
   { name: 'Goals', label: 'Hedefler', icon: Target },
   { name: 'Files', label: 'Dosyalar', icon: Files },
   { name: 'Notifications', label: 'Bildirimler', icon: Bell },
@@ -50,6 +52,15 @@ const modules = [
   { name: 'Analytics', label: 'Analizler', icon: ChartNoAxesCombined },
   { name: 'Assistant', label: 'Asistan', icon: Sparkles },
   { name: 'Settings',label:'Ayarlar',icon:Settings },
+];
+
+const sidebar=['Dashboard','Calendar','Tasks','Notes','Habits','Finance','Files','Settings'].map(name=>modules.find(m=>m.name===name)!);
+const searchable=[...modules.filter(m=>m.name!=='Analytics'),...sidebar.flatMap(m=>(sections[m.name]??[])
+  .filter(([name])=>name.includes(':')||name==='Habits')
+  .map(([name,label])=>({name,label:m.label+' · '+label}))),
+  {name:'Tasks:stats',label:'Görev ve proje analizleri'},
+  {name:'Habits:stats',label:'Alışkanlık ve hedef analizleri'},
+  {name:'Finance:reports',label:'Finans analizleri'},
 ];
 
 type Theme = 'light' | 'dark' | 'system';
@@ -84,7 +95,7 @@ export function App() {
 
 function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>void;themeError:boolean}) {
   const [remoteUpdate,setRemoteUpdate]=useState(false),[viewVersion,setViewVersion]=useState(0);
-  const {layout,change,volatile}=useLayout(modules.map(m=>m.name));
+  const {layout,change,volatile}=useLayout(sidebar.map(m=>m.name));
   const session=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
   const owner=window.__TAURI__&&session.phase==='signedIn'&&session.expiresAt>Date.now()&&loginSettings.kind==='ready'
     ?{projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()}:null;
@@ -92,11 +103,12 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const [history,setHistory]=useState(()=>({paths:[layout.start],pos:0}));
   const route=history.paths[history.pos];
   const [selected,mode,record,detail]=route.split(':');
-  const [expandedMore,setExpandedMore]=useState(false);
-  const pinned=layout.pinned.map(name=>modules.find(m=>m.name===name)!);
-  const other=modules.filter(m=>!['Dashboard','Settings',...layout.pinned].includes(m.name));
-  const inMore=other.some(m=>m.name===selected);
-  useEffect(()=>{setExpandedMore(inMore)},[selected,inMore]);
+  const {root,tabs,active}=sectionFor(route);
+  const [panel,setPanel]=useState('');
+  const [practiceMode,setPracticeMode]=useState('');
+  const [lastMonth,setLastMonth]=useState('');
+  const activeTab=selected==='Habits'&&mode==='record'&&practiceMode==='routine'?'Habits:routines':active;
+  const pinned=layout.pinned.map(name=>sidebar.find(m=>m.name===name)!);
   useEffect(()=>{
     const handler=()=>{
       if(selected==='Settings')return;
@@ -140,7 +152,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
 
   const request = useRef<AbortController | null>(null);
   const pageTitle = useRef<HTMLHeadingElement>(null);
-  const current = modules.find((module) => module.name === selected)!;
+  const current = modules.find((module) => module.name === root)!;
 
   useEffect(()=>{const handler=(event:Event)=>{const d=(event as CustomEvent).detail;if(!d||typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id))return;const target:Record<string,string>={task:'Tasks:record:',project:'Projects:record:',note:'Notes:record:',goal:'Goals:record:',practice:'Habits:record:',event:'Calendar:record:',finance:'Finance:record:'};if(target[d.kind])navigate(target[d.kind]+d.id)};window.addEventListener('metis-open-record',handler);return()=>window.removeEventListener('metis-open-record',handler)});
   async function refresh() {
@@ -168,20 +180,31 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     };
   }, []);
   useEffect(() => { document.title = `${current.label} · Metis`; }, [current.label]);
+  function allowPanelClose(){
+    return !document.querySelector('.utility-panel [data-workspace-dirty="true"]')||
+      window.confirm('Kaydedilmemiş mesaj veya başlık var. Vazgeçilsin mi?');
+  }
   function navigate(destination:string,backTo?:number) {
+    if(destination==='Analytics')destination='Finance:reports';
+    if(destination==='Settings:automations')destination='Automations';
     if(destination==='Data')destination='Settings:data';
     if(!modules.some(m=>m.name===destination.split(':')[0]))return;
     if(document.querySelector('.quick-add form[aria-busy="true"]'))return;
     const dirtyQuick=document.querySelector('.quick-add [data-workspace-dirty="true"]');
-    const leavingEditor=destination!==route&&document.querySelector('main [data-workspace-dirty="true"]');
+    const overlay=['Assistant','Notifications'].includes(destination.split(':')[0]);
+    if(panel===destination||!allowPanelClose())return;
+    const leavingEditor=!overlay&&destination!==route&&document.querySelector('main [data-workspace-dirty="true"]');
     if((dirtyQuick||leavingEditor)&&!window.confirm('Kaydedilmemiş değişiklikler var. Değişiklikler silinsin mi?'))return;
+    setSearchOpen(false);setQuick(null);
+    setPanel(overlay?destination:'');
+    if(overlay)return;
+    if(destination!==route)setPracticeMode('');
     if(backTo!==undefined)setHistory({...history,pos:backTo});
     else if(destination!==route){
       const paths=[...history.paths.slice(0,history.pos+1),destination].slice(-60);
       setHistory({paths,pos:paths.length-1});
     }
     if(destination!==route)setRemoteUpdate(false);
-    setSearchOpen(false);setQuick(null);
     if(matchMedia('(max-width:850px)').matches)setCollapsed(true);
 
     requestAnimationFrame(()=>{
@@ -203,7 +226,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const status = { checking: 'Kontrol ediliyor', online: 'Bu cihazdaki Metis hizmeti çalışıyor.', offline: 'Bağlantı kurulamadı. Kayıtların bu cihazda korunuyor.' }[connection];
 
   function menuButton({name,label,icon:Icon}:typeof modules[number]){
-    const active=selected===name;
+    const active=root===name;
     return <button key={name} aria-label={label} title={collapsed?label:undefined}
       className={'nav-item'+(active?' active':'')} aria-current={active?'page':undefined}
       onClick={()=>navigate(name)}><Icon size={18}/><span>{label}</span></button>;
@@ -219,13 +242,6 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
         <nav aria-label="Sayfalar">
           {menuButton(modules[0])}
           {pinned.map(menuButton)}
-          {other.length>0&&<>
-            <button className={'nav-item more-toggle'+(!expandedMore&&inMore?' active':'')} aria-label="Diğer"
-              aria-expanded={expandedMore} title={collapsed?'Diğer':undefined} onClick={()=>setExpandedMore(!expandedMore)}>
-              <Ellipsis size={18}/><span>Diğer</span>
-            </button>
-            {expandedMore&&other.map(menuButton)}
-          </>}
         </nav>
         {menuButton(modules[modules.length-1])}
         {owner&&<SyncIndicator owner={owner} open={()=>navigate('Settings:data')}/>}
@@ -236,31 +252,67 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           <div className="breadcrumb"><button className="icon-button" aria-label="Geri" disabled={!history.pos} onClick={()=>step(-1)}><ArrowLeft size={16}/></button><button className="icon-button" aria-label="İleri" disabled={history.pos===history.paths.length-1} onClick={()=>step(1)}><ArrowRight size={16}/></button><strong>{current.label}</strong></div>
           <div className="topbar-actions">
             <GlobalSearch key={scope+route} expanded={searchOpen} expand={()=>setSearchOpen(true)}
-              owner={owner} modules={modules} onClose={()=>setSearchOpen(false)} navigate={navigate}
+              owner={owner} modules={searchable} onClose={()=>setSearchOpen(false)} navigate={navigate}
               quick={kind=>{setSearchOpen(false);setQuick(kind)}}/>
             <button className="primary-button" aria-label="Hızlı ekle" onClick={()=>setQuick(layout.quick)}>
               <Plus size={16}/><span>Hızlı ekle</span>
             </button>
-            <button className="icon-button theme-switch" aria-label={themeLabel} title={themeLabel}
+            <button className="icon-button assistant-trigger" aria-label="Asistan" title="Asistan"
+              aria-haspopup="dialog" aria-expanded={panel.startsWith('Assistant')} onClick={()=>navigate('Assistant')}><Sparkles size={18}/></button>
+            <InboxButton owner={owner} open={panel==='Notifications'} show={()=>navigate('Notifications')}/>
+            <button className="icon-button theme-switch"  aria-label={themeLabel} title={themeLabel}
               onClick={()=>setTheme(dark?'light':'dark')}><ThemeIcon size={18}/></button>
           </div>
         </header>
 
+        {panel&&<UtilityPanel key={panel} assistant={panel.startsWith('Assistant')} context={current.label}
+          close={()=>{if(allowPanelClose())setPanel('')}}>
+          <Suspense fallback={<p role="status">Açılıyor…</p>}>
+            {panel==='Notifications'?<NotificationsView navigate={navigate} onAccount={()=>navigate('Settings:account')}/>:
+              <AssistantView initialId={/^Assistant:record:[a-f0-9]{32}$/.test(panel)?panel.split(':')[2]:''}
+                onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}
+          </Suspense>
+        </UtilityPanel>}
+
         <main id="main" tabIndex={-1} key={viewVersion}>
           {(volatile||themeError)&&<p role="alert">Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.</p>}
           {remoteUpdate&&<p role="status">Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>görünümü yenile</button>.</p>}
-          {selected==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:
+          {root==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:
           <div className="page-heading"><div>{layout.showDate&&<div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}<h1 ref={pageTitle} tabIndex={-1}>{current.label}</h1></div></div>}
 
+          {!!tabs.length&&<nav aria-label={current.label+' bölümleri'} className="pref-tabs section-tabs">
+            {tabs.map(([path,label])=><button key={path} aria-current={activeTab===path?'page':undefined}
+              onClick={()=>navigate(path==='Tasks:board'&&mode==='project'?path+':'+record:path)}>{label}</button>)}
+          </nav>}
           <Suspense fallback={<p role="status">Sayfa açılıyor…</p>}>
-          {selected === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme}
-            modules={modules} navigate={navigate} section={mode} owner={owner} connection={status} refresh={()=>void refresh()}>
-            <DataSafetyView onAccount={()=>navigate('Settings:account')}/>
+          {root === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme}
+            modules={sidebar} navigate={navigate} section={selected==='Automations'?'automations':mode} owner={owner} connection={status} refresh={()=>void refresh()}>
+            {selected==='Automations'?<AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>:
+              <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
           </SettingsView> : selected === 'Dashboard' ? <>
             {layout.showShortcuts&&<div className="dashboard-actions" aria-label="Hızlı oluştur"><button className="primary-button" onClick={()=>navigate('Tasks:new')}><CheckCheck size={17}/> Görev ekle</button><button className="secondary-button" onClick={()=>navigate('Notes:new')}><StickyNote size={17}/> Not yaz</button><button className="secondary-button" onClick={()=>navigate('Projects:new')}><FolderKanban size={17}/> Proje oluştur</button><button className="secondary-button" onClick={()=>navigate('Calendar')}><CalendarDays size={17}/> Takvimi aç</button></div>}
             <ProductOverview navigate={navigate} layout={layout} change={change}/>
-          </> : selected === 'Assistant' ? <AssistantView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/> : selected === 'Tasks' ? <TasksView key={taskIntent} intent={taskIntent} onList={()=>navigate('Tasks')} onAccount={() => navigate('Settings:account')} /> : selected === 'Calendar' ? <CalendarView key={entryIntent} initialId={entryIntent} onAccount={() => navigate('Settings:account')} onTasks={(intent='') => navigate(intent?`Tasks:${intent}`:'Tasks')} /> : selected === 'Habits' ? <CadenceView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/> : selected === 'Goals' ? <GoalsView key={entryIntent} initialId={entryIntent} onAccount={() => navigate('Settings:account')} /> : selected === 'Finance' ? <FinanceView key={`${financeMonth}:${entryIntent}`} initialMonth={financeMonth} initialId={entryIntent} onAccount={() => navigate('Settings:account')} /> : selected === 'Automations' ? <AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/> : selected === 'Files' ? <FilesView key={entryIntent} initialId={entryIntent} initialKind={detail==='folder'?'folder':'file'} onAccount={()=>navigate('Settings:account')} onOpenNote={id=>navigate('Notes:record:'+id)}/> : selected === 'Analytics' ? <AnalyticsView defaultMonths={layout.months} onAccount={() => navigate('Settings:account')} navigate={navigate} /> : selected === 'Notifications' ? <NotificationsView onAccount={() => navigate('Settings:account')} navigate={navigate} /> : selected === 'Notes' || selected === 'Projects' ? <WorkspaceView key={`${selected}:${entryIntent}`} startNew={entryIntent==='new'} initialId={entryIntent==='new'?'':entryIntent} kind={selected === 'Notes' ? 'note' : 'project'} onAccount={() => navigate('Settings:account')} onTasks={(projectId) => navigate(`Tasks:project:${projectId}`)} onOpenTask={id=>navigate(`Tasks:record:${id}`)} /> : <section className="empty-state"><span className="empty-icon"><current.icon size={32} strokeWidth={1.4} /></span><span className="small-tag">Planlandı</span><h2>{current.label} için yerimiz hazır.</h2><p>Bu bölüm şu an yalnızca gezinme iskeletidir.<br />Gerçek kayıtlar ve işlemler, ilgili geliştirme diliminde eklenecek.</p><button className="primary-button" onClick={() => navigate('Dashboard')}>Genel bakışa dön <ArrowUpRight size={17} /></button></section>}
-
+          </> : active==='Tasks:stats'||active==='Habits:stats'||active==='Finance:reports' ?
+            <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}
+              defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>
+          : selected === 'Tasks' ?
+            <TasksView key={taskIntent} intent={taskIntent} onList={()=>navigate('Tasks')} onAccount={()=>navigate('Settings:account')}/>
+          : selected === 'Calendar' ?
+            <CalendarView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}
+              onTasks={(intent='')=>navigate(intent?'Tasks:'+intent:'Tasks')}/>
+          : selected === 'Habits' ?
+            <CadenceView key={route} initialId={entryIntent} routines={mode==='routines'} onMode={setPracticeMode} onAccount={()=>navigate('Settings:account')}/>
+          : selected === 'Goals' ?
+            <GoalsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/>
+          : selected === 'Finance' ?
+            <FinanceView key={route} view={active.split(':')[1]??'overview'} initialMonth={financeMonth||lastMonth}
+              rememberMonth={setLastMonth} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/>
+          : selected === 'Files' ?
+            <FilesView key={route} view={mode} initialId={entryIntent} initialKind={detail==='folder'?'folder':'file'}
+              onAccount={()=>navigate('Settings:account')} onOpenNote={id=>navigate('Notes:record:'+id)}/>
+          : <WorkspaceView key={route} noteView={mode} startNew={entryIntent==='new'} initialId={entryIntent==='new'?'':entryIntent}
+              kind={selected==='Notes'?'note':'project'} onAccount={()=>navigate('Settings:account')}
+              onTasks={projectId=>navigate('Tasks:project:'+projectId)} onOpenTask={id=>navigate('Tasks:record:'+id)}/>}
           </Suspense>
         </main>
       </div>

@@ -28,11 +28,20 @@ test('personal layout, account-scoped search, quick capture, history and analyti
        const task={...args,createdAt:stamp,updatedAt:stamp,completed:false,projectId:null};
        created.push(task);return task;
      }
-     case 'workspace_summary':return {total:created.length,completed:0,today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:0,doneProjects:0,todayEvents:0};
+     case 'workspace_summary':return {total:created.length,completed:0,weekTotal:0,weekCompleted:0,today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:0,doneProjects:0,todayEvents:0};
      case 'goals_summary':return {total:0,active:0,paused:0,done:0,overdue:0,averageProgress:0,upcoming:[]};
      case 'workspace_search':return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
      case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[],actions:[],archived:false}};
      case 'assistant_context':return {items:[],digest:'context'};
+     case 'money_page':return {items:[],accounts:[],total:0,hasMore:false,incomeCents:0,expenseCents:0,transferCents:0,movementCount:0,unassignedCents:0,missingAccounts:0,balanced:true,expenseCategories:{}};
+     case 'budgets_list':return [];
+     case 'automations_list':return {rules:[],projects:[],history:[],hasMore:false};
+     case 'automations_messages':return {items:[],total:0,hasMore:false};
+     case 'files_list':{
+       const file={kind:'file',id:'b'.repeat(32),payload:{title:'Örnek belge',bytes:0,chunks:[],lifecycle:'active'},parts:[],uploaded:[]};
+       const items=args.trashed||args.orderedIds&&!args.orderedIds.includes(file.id)?[]:[file];
+       return {items,total:items.length,hasMore:false,folders:[]};
+     }
      case 'assistant_list':case 'workspace_list':case 'notifications_page':case 'cadence_list':case 'events_occurrences':return {items:[],hasMore:false,total:0,unread:0,truncated:false};
      case 'tasks_scheduled':case 'project_progress':return [];
      case 'finance_totals':return [{kind:'expense',category:'Örnek kategori',count:1,amountCents:1000}];
@@ -63,12 +72,19 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await expect(page.locator('.instant-search')).toContainText('Seyahat fikri');
  await inline.press('Enter');
  await expect(page.getByLabel('Sohbet başlığı')).toHaveValue('Seyahat fikri');
+ await page.keyboard.press('Escape');
+ await expect(page.locator('.assistant-drawer')).toHaveCount(0);
+ await expect(page.locator('.sidebar .nav-item')).toHaveCount(8);
+ await page.locator('.inbox-trigger').click();
+ await expect(page.locator('.inbox-popup .notifications-board')).toBeVisible();
+ await page.keyboard.press('Escape');
  await page.locator('.theme-switch').click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
  await page.locator('.theme-switch').click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
  for(const [name,selector,file] of [['Notlar','.notes-library','notes'],['Projeler','.workspace-list-panel','projects'],['Takvim','.calendar-grid','calendar'],['Genel bakış','.widget-grid','overview']]){
-   await page.locator('.sidebar').getByRole('button',{name,exact:true}).click();
+   await page.locator('.sidebar').getByRole('button',{name:file==='projects'?'Görevler':name,exact:true}).click();
+   if(file==='projects')await page.locator('.section-tabs').getByText('Projeler').click();
    await expect(page.locator(selector)).toBeVisible();
    if(file==='notes')await expect(page.getByText('Bu görünümde not yok.')).toBeVisible();
    if(file==='projects')await expect(page.locator('.workspace-list-empty')).toBeVisible();
@@ -85,6 +101,21 @@ test('personal layout, account-scoped search, quick capture, history and analyti
      await expect(page.locator(selector)).toBeVisible();
    }
  }
+ const menu=page.locator('.sidebar');
+ const sections=page.locator('.section-tabs');
+ await menu.getByText('Takip').click();
+ await sections.getByText('Rutinler').click();
+ await page.getByRole('button',{name:'Rutin ekle'}).click();
+ await expect(page.locator('.cadence-editor')).toContainText('Rutin');
+ await sections.getByText('İstatistikler').click();
+ await expect(page.getByText('Planlanan günler')).toBeVisible();
+ await menu.getByText('Dosyalar').click();
+ await page.getByRole('button',{name:'Örnek belge · Favori'}).click();
+ await sections.getByText('Favoriler').click();
+ await expect(page.locator('.file-row')).toContainText('Örnek belge');
+ await page.getByRole('button',{name:'Örnek belge · Favori'}).click();
+ await expect(page.locator('.files-list')).toContainText('Bu görünümde kayıt yok.');
+ await menu.getByText('Genel bakış').click();
  await expect(page.locator('.widget-finance')).toHaveCount(0);
  await expect(page.locator('.sync-indicator')).toContainText('Eşitleme etkin');
  expect(enabled&&receiving).toBe(true);
@@ -101,11 +132,13 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.mouse.move(0,0);
  await page.screenshot({path:'test-results/settings.png',animations:'disabled'});
  await tabs.getByText('Sol menü').click();
- await page.getByRole('switch',{name:'Hedefler'}).click();
+ await page.getByRole('switch',{name:'Takip'}).click();
+ await tabs.getByText('Otomasyonlar').click();
+ await expect(page.locator('.automations-board')).toBeVisible();
  await tabs.getByText('Bildirimler').click();
  await expect(page.getByLabel('Saat dilimi')).toHaveValue('Europe/Istanbul');
  await page.reload();
- await expect(page.locator('.sidebar').getByText('Hedefler')).toBeVisible();
+ await expect(page.locator('.sidebar').getByText('Takip')).toHaveCount(0);
  await page.getByRole('button',{name:'Ayarlar',exact:true}).click();
  await tabs.getByText('Görünüm').click();
  await page.getByLabel('İçerik boyutu').selectOption('120');
@@ -147,11 +180,24 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  const palette=page.locator('.command-palette');await palette.getByLabel('Arama metni').fill('seyahat');
  await expect(palette.locator('.search-results')).toContainText('Seyahat fikri');await page.keyboard.press('Enter');
  await expect(page.getByLabel('Sohbet başlığı')).toHaveValue('Seyahat fikri');
- await page.keyboard.press('Alt+ArrowLeft');await expect(page.locator('.widget-today')).toBeVisible();
- await page.keyboard.press('Alt+ArrowRight');await expect(page.getByLabel('Sohbet başlığı')).toHaveValue('Seyahat fikri');
+ await page.keyboard.press('Escape');await expect(page.locator('.widget-today')).toBeVisible();
+ await menu.getByText('Görevler').click();
+ await sections.getByText('İstatistikler').click();
+ await expect(page.getByText('Görev ve proje ilerlemesi')).toBeVisible();
+ await page.keyboard.press('Alt+ArrowLeft');await expect(page.locator('.section-tabs [aria-current]')).toHaveText('Görevlerim');
+ await page.keyboard.press('Alt+ArrowRight');await expect(page.locator('.section-tabs [aria-current]')).toHaveText('İstatistikler');
  await page.keyboard.press('Control+k');await palette.getByLabel('Arama metni').fill('> ayarlar');await page.keyboard.press('Enter');
  await page.getByLabel('Varsayılan analiz dönemi').selectOption('3');
- await page.getByLabel('Açılış sayfası').selectOption('Analytics');await page.reload();
+ await page.getByLabel('Açılış sayfası').selectOption('Finance');await page.reload();
+ await expect(page.locator('.finance-metrics')).toBeVisible();
+ await page.getByLabel('Görüntülenen ay').fill('2026-04');
+ await sections.getByText('İşlemler').click();
+ await expect(page.getByLabel('Görüntülenen ay')).toHaveValue('2026-04');
+ await expect(page.locator('.money-movements')).toBeVisible();
+ await sections.getByText('Bütçeler').click();
+ await expect(page.locator('.budget-panel')).toBeVisible();
+ await sections.getByText('Raporlar').click();
+ await expect(page.getByLabel('Bitiş ayı')).toHaveValue('2026-04');
  await expect(page.getByLabel('Finans dönemi')).toHaveValue('3');
  await expect(page.locator('.period-detail')).toContainText('3 işlem');await page.locator('.period-detail summary').click();
  await expect(page.locator('.period-detail')).toContainText('Örnek kategori');

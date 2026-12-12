@@ -46,7 +46,7 @@ export function BudgetPanel({ owner, month, onMonthChange }: { owner: TaskOwner;
     catch { setError('Bütçe kaldırılamadı. Tekrar dene.'); } finally { setBusy(false); }
   }
 
-  return <section className="panel budget-panel">
+  return <section className="panel budget-panel" data-workspace-dirty={!!(category.trim()||amount.trim())}>
     <div className="section-heading"><div><h2>Kategori bütçeleri</h2><p className="section-description">Aylık gider sınırları ve gerçekleşen kullanım.</p></div><input aria-label="Bütçe ayı" type="month" value={month} onChange={e => {if(e.target.value)onMonthChange(e.target.value)}} /></div>
     {error && <p className="workspace-error" role="alert">{error}</p>}
     <form className="budget-form" onSubmit={save}><label>Kategori<input required maxLength={60} value={category} onChange={e => setCategory(e.target.value)} placeholder="Örn. Market" /></label><label>Aylık sınır (₺)<input required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" /></label><button className="primary-button" disabled={busy}>Bütçeyi kaydet</button></form>

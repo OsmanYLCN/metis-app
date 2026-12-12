@@ -10,7 +10,7 @@ import { syncEvent } from '../storage/sync';
 import { listEntries, type Entry } from '../workspace/client';
 
 export function TasksView({ onAccount, intent = '', onList }: { onAccount: () => void; intent?: string; onList:()=>void }) {
-  const [view,setView]=useState<'list'|'plan'>('list');
+
   const session = useSyncExternalStore(loginStore.subscribe, loginStore.getSnapshot);
   if (!globalThis.window?.__TAURI__) return <section className="empty-state">
     <CheckCheck size={32} /><h2>Görevlerin Windows uygulamasında.</h2>
@@ -25,8 +25,9 @@ export function TasksView({ onAccount, intent = '', onList }: { onAccount: () =>
   const userId = session.userId.toLowerCase();
   // Unmount on logout/account changes: stale async replies and drafts cannot cross accounts.
   const owner={projectRef,userId};
-  const switchView=(v:'list'|'plan')=>{if(!document.querySelector('[data-workspace-dirty="true"]')||window.confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'))setView(v)};
-  return <><div className="work-tabs"><button className="secondary-button" aria-pressed={view==='list'} onClick={()=>switchView('list')}>Görev listesi</button><button className="secondary-button" aria-pressed={view==='plan'} onClick={()=>switchView('plan')}>Planlama · Arşiv · Çöp kutusu</button></div>{view==='plan'?<WorkBoard key={`${projectRef}:${userId}:plan`} owner={owner} kind="task" projectId={intent.startsWith('project:')?intent.slice(8):''}/>:<TaskList key={`${projectRef}:${userId}`} owner={owner} intent={intent} onList={onList}/>}</>;
+  return intent==='board' || intent.startsWith('board:')
+    ? <WorkBoard owner={owner} kind="task" projectId={intent.slice(6)}/>
+    : <TaskList owner={owner} intent={intent} onList={onList}/>;
 }
 
 function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string; onList:()=>void }) {

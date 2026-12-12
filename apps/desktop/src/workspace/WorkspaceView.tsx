@@ -16,14 +16,14 @@ const fromEntry = (entry: Entry): EntryDraft => ({ title: entry.title, body: ent
 const hasWorkDraft=()=>!!document.querySelector('.work-editor[data-workspace-dirty="true"]');
 const message = (error: unknown) => error instanceof Error ? error.message : 'İşlem tamamlanamadı. Tekrar dene.';
 
-export function WorkspaceView({ kind, onAccount, onTasks, onOpenTask, startNew = false, initialId = '' }: { kind: EntryKind; startNew?: boolean; initialId?: string; onAccount: () => void; onOpenTask: (taskId:string)=>void; onTasks: (projectId: string) => void }) {
+export function WorkspaceView({ noteView, kind, onAccount, onTasks, onOpenTask, startNew = false, initialId = '' }: { noteView?:string; kind: EntryKind; startNew?: boolean; initialId?: string; onAccount: () => void; onOpenTask: (taskId:string)=>void; onTasks: (projectId: string) => void }) {
   const session = useSyncExternalStore(loginStore.subscribe, loginStore.getSnapshot);
   const name = kind === 'note' ? 'Notlarını' : 'Projelerini';
   if (!globalThis.window?.__TAURI__) return <section className="empty-state"><h2>{name} Windows uygulamasında.</h2><p>Tarayıcı önizlemesi kayıt tutmaz.</p></section>;
   if (session.phase !== 'signedIn' || session.expiresAt <= Date.now() || loginSettings.kind !== 'ready')
     return <section className="empty-state"><h2>{name} görmek için giriş yap.</h2><p>Kayıtlar bu cihazda ve hesabına ayrılmış alanda tutulur.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
   const owner = { projectRef: new URL(loginSettings.config.url).hostname.split('.')[0], userId: session.userId.toLowerCase() };
-  if(kind==='note')return <NotesBoard key={`${owner.projectRef}:${owner.userId}`} owner={owner} startNew={startNew} initialId={initialId}/>;
+  if(kind==='note')return <NotesBoard view={noteView} key={`${owner.projectRef}:${owner.userId}`} owner={owner} startNew={startNew} initialId={initialId}/>;
   return <EntryBoard key={`${owner.projectRef}:${owner.userId}:${kind}`} kind={kind} owner={owner} onTasks={onTasks} onOpenTask={onOpenTask} startNew={startNew} initialId={initialId} />;
 }
 

@@ -34,9 +34,16 @@ pub fn save(path:&Path,o:&TaskOwner,kind:&str,id:&str,expected:&str,p:&Value)->R
  if let Some(b)=&old{if b!=p{if inbox::digest(b)?!=expected{return Err(TaskError::Conflict)}if kind=="file"&&["bytes","sha256","chunks"].iter().any(|k|b[*k]!=p[*k]){return Err(bad())}}}else if !expected.is_empty(){return Err(TaskError::NotFound)}
  check_refs(&db,o,kind,id,p)?;write(&db,o,kind,id,p,false)?;let r=record(&db,o,kind,id)?;tx.commit()?;Ok(r)
 }
-pub fn list(path:&Path,o:&TaskOwner,folder:&str,note:&str,query:&str,trashed:bool,offset:u32)->Result<Value,TaskError>{
+pub fn list(path:&Path,o:&TaskOwner,folder:&str,note:&str,query:&str,trashed:bool,offset:u32,ordered_ids:Option<&[String]>)->Result<Value,TaskError>{
  o.validate()?;if !(folder.is_empty()||folder=="all"||planning::id(folder))||!(note.is_empty()||planning::id(note))||query.chars().count()>100||offset>200000{return Err(bad())}let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let mut items=vec![];let mut folders=vec![];
  for r in db.query("SELECT kind,id,payload FROM file_records WHERE project_ref=?1 AND user_id=?2 ORDER BY kind DESC,json_extract(payload,'$.title'),id",&[&o.project_ref,&o.user_id])?{let p:Value=serde_json::from_str(&r[2]).map_err(|_|bad())?;if r[0]=="folder"{folders.push(json!({"id":r[1],"payload":p}));}let parent=if r[0]=="folder"{&p["parentId"]}else{&p["folderId"]};if (p["lifecycle"]=="trashed")!=trashed||folder!="all"&&parent.as_str().unwrap_or("")!=folder||!note.is_empty()&&(r[0]!="file"||p["noteId"]!=note)||!p["title"].as_str().unwrap_or("").to_lowercase().contains(&query.to_lowercase()){continue}items.push((r[0].clone(),r[1].clone()));}
+ // Apply account-scoped filtering before pagination, preserving last-use order.
+ if let Some(ids)=ordered_ids {
+    if ids.len()>10000 || ids.iter().any(|id|!planning::id(id)){return Err(bad())}
+    let rank:std::collections::HashMap<_,_>=ids.iter().enumerate().map(|(i,id)|(id.as_str(),i)).collect();
+    items.retain(|(kind,id)| kind=="file" && rank.contains_key(id.as_str()));
+    items.sort_by_key(|(_,id)|rank[id.as_str()]);
+ }
  let total=items.len();let rows=items.into_iter().skip(offset as usize).take(50).map(|(k,id)|record(&db,o,&k,&id)).collect::<Result<Vec<_>,_>>()?;tx.commit()?;Ok(json!({"items":rows,"folders":folders,"total":total,"hasMore":total>offset as usize+50}))
 }
 fn hex(b:&[u8])->String{const H:&[u8]=b"0123456789abcdef";b.iter().flat_map(|v|[H[(v>>4)as usize]as char,H[(v&15)as usize]as char]).collect()}
@@ -73,6 +80,8 @@ pub(super) fn validate_storage(db:&Connection,o:&TaskOwner)->Result<(),TaskError
   let t=Temp::new();let path=t.db();let o=owner();let a="a".repeat(32);let b="b".repeat(32);let id="c".repeat(32);let p=json!({"title":"Folder","parentId":null,"lifecycle":"active"});let root=save(&path,&o,"folder",&a,"",&p).unwrap();let mut child=p.clone();child["parentId"]=json!(a);save(&path,&o,"folder",&b,"",&child).unwrap();let mut cycle=p.clone();cycle["parentId"]=json!(b);assert!(save(&path,&o,"folder",&a,root["digest"].as_str().unwrap(),&cycle).is_err());
   let r=ingest(&path,&o,&id,"data.txt",b"hello",Some(&a),None).unwrap();assert!(outbound::prepare(&path,&o,"file",&id,r["digest"].as_str().unwrap(),"","").is_err());let op=outbound::prepare(&path,&o,"folder",&a,root["digest"].as_str().unwrap(),"","").unwrap();outbound::acknowledge(&path,&o,"folder",&a,&op.operation_id,1).unwrap();let op=outbound::prepare(&path,&o,"file",&id,r["digest"].as_str().unwrap(),"","").unwrap();assert_eq!(op.payload["sha256"],hash(b"hello"));
   let other=TaskOwner{project_ref:o.project_ref.clone(),user_id:"22222222-2222-4222-8222-222222222222".into()};assert!(chunk(&path,&other,&id,0,None).is_err());assert!(ingest(&path,&other,&"d".repeat(32),"foreign",b"data",Some(&a),None).is_err());assert!(ingest(&path,&o,&"e".repeat(32),"../escape",b"data",None,None).is_err());
-  let mut trashed=r["payload"].clone();trashed["lifecycle"]=json!("trashed");save(&path,&o,"file",&id,r["digest"].as_str().unwrap(),&trashed).unwrap();assert_eq!(list(&path,&o,"all","","data",false,0).unwrap()["total"],0);assert_eq!(list(&path,&o,"all","","data",true,0).unwrap()["total"],1);assert_eq!(verify(&path,&o,&id).unwrap(),b"hello");
+  assert_eq!(list(&path,&o,"all","","",false,0,Some(&[])).unwrap()["total"],0);
+  assert_eq!(list(&path,&o,"all","","",false,0,Some(std::slice::from_ref(&id))).unwrap()["total"],1);
+  let mut trashed=r["payload"].clone();trashed["lifecycle"]=json!("trashed");save(&path,&o,"file",&id,r["digest"].as_str().unwrap(),&trashed).unwrap();assert_eq!(list(&path,&o,"all","","data",false,0,None).unwrap()["total"],0);assert_eq!(list(&path,&o,"all","","data",true,0,None).unwrap()["total"],1);assert_eq!(verify(&path,&o,&id).unwrap(),b"hello");
  }
 }

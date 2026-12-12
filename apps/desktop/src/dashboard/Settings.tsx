@@ -35,7 +35,7 @@ export function LayoutEditor({layout,change}:Controls) {
 }
 const sections = [
   ['','Genel'],['appearance','Görünüm'],['menu','Sol menü'],['overview','Genel bakış'],
-  ['notifications','Bildirimler'],['account','Hesap'],['data','Veri ve yedekler'],
+  ['notifications','Bildirimler'],['automations','Otomasyonlar'],['account','Hesap'],['data','Veri ve yedekler'],
 ] as const;
 type Module = {name:string;label:string;icon:LucideIcon};
 
@@ -51,7 +51,7 @@ function Toggle({label,checked,change}:{label:string;checked:boolean;change:(v:b
     aria-checked={checked} onClick={()=>change(!checked)}><span/></button>;
 }
 
-function MenuPreferences({layout,change,modules}:Controls&{modules:Module[]}){
+function MenuPreferences({layout,change,modules,navigate}:Controls&{modules:Module[];navigate:(name:string)=>void}){
   const {pinned}=layout;
   const available=modules.filter(m=>m.name!=='Dashboard'&&m.name!=='Settings');
   const all=available.map(m=>m.name);
@@ -63,16 +63,16 @@ function MenuPreferences({layout,change,modules}:Controls&{modules:Module[]}){
   }
   return <>
     <h2>Sol menüyü düzenle</h2>
-    <p>Sık kullandığın bölümleri seç ve sırala. Diğerlerine “Diğer” menüsünden ulaşabilirsin.</p>
+    <p>Sık kullandığın bölümleri seç ve sırala. Gizlediğin bölümleri buradan veya aramadan açabilirsin.</p>
     <div className="pref-presets">
-      {([['Günlük',everyday],['İş ve okul',workAndStudy],['Tümü',all]] as const).map(([title,items])=>
-        <button key={title} aria-pressed={pinned.join()===items.join()} onClick={()=>change({...layout,pinned:items})}>{title}</button>)}
+      {([['Günlük',everyday],['İş ve okul',workAndStudy],['Sade',['Calendar','Tasks','Notes']]] as const).map(([title,items])=>
+        <button key={title} aria-pressed={pinned.join()===items.join()} onClick={()=>change({...layout,pinned:[...items]})}>{title}</button>)}
     </div>
     {order.map((name,i)=>{
       const {label,icon:Icon}=available.find(m=>m.name===name)!;
       const visible=i<pinned.length;
       return <div className="pref-menu-item" key={name}>
-        <Icon size={17}/><span>{label}</span>
+        <Icon size={17}/><span><button className="text-button" onClick={()=>navigate(name)}>{label}</button></span>
         {visible&&<>
           <button className="icon-button" disabled={i===0} aria-label={label+' yukarı'} onClick={()=>move(i,-1)}><ArrowUp size={15}/></button>
           <button className="icon-button" disabled={i===pinned.length-1} aria-label={label+' aşağı'} onClick={()=>move(i,1)}><ArrowDown size={15}/></button>
@@ -107,7 +107,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
            {Object.entries(quickTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}
          </select>
        </Row>
-       <Row icon={BarChart3} title="Analiz dönemi" hint="Analizler sayfasında gösterilecek süre.">
+       <Row icon={BarChart3} title="Analiz dönemi" hint="Finans raporlarında gösterilecek süre.">
          <select aria-label="Varsayılan analiz dönemi" value={layout.months} onChange={e=>update({months:Number(e.target.value) as Layout['months']})}>
            {[3,6,12].map(n=><option key={n} value={n}>Son {n} ay</option>)}
          </select>
@@ -145,7 +145,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
        </Row>
        <button className="text-button pref-reset" onClick={()=>{update({compact:false,scale:100,reduceMotion:false});setTheme('system')}}><RotateCcw size={14}/> Görünümü sıfırla</button>
      </>}
-     {active==='menu'&&<MenuPreferences layout={layout} modules={modules} change={change}/>}
+     {active==='menu'&&<MenuPreferences navigate={navigate} layout={layout} modules={modules} change={change}/>}
      {active==='overview'&&<>
        <Row icon={LayoutDashboard} title="Hızlı işlem düğmeleri" hint="Genel bakışta görev, not, proje ve takvim kısayollarını göster.">
          <Toggle label="Hızlı işlem düğmeleri" checked={layout.showShortcuts} change={showShortcuts=>update({showShortcuts})}/>
@@ -161,7 +161,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
        </Row>
        <StorageCard/>
      </>}
-     {active==='data'&&children}
+     {(active==='data'||active==='automations')&&children}
      {['','appearance','menu','overview'].includes(active)&&<p className="pref-note"><Check size={14}/>Bu tercihler aynı Windows profilini kullanan hesaplarda geçerlidir.</p>}
    </section>
  </div>

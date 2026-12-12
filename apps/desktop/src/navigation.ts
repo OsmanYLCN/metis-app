@@ -1,0 +1,17 @@
+// Record links keep their original names so saved searches and reminders still resolve.
+export const sections:Record<string,[string,string][]> = {
+  Tasks:[['Tasks','Görevlerim'],['Projects','Projeler'],['Tasks:board','Pano'],['Tasks:stats','İstatistikler']],
+  Habits:[['Habits','Alışkanlıklar'],['Goals','Hedefler'],['Habits:routines','Rutinler'],['Habits:stats','İstatistikler']],
+  Notes:[['Notes','Tüm notlar'],['Notes:pinned','Sabitlenenler'],['Notes:collections','Koleksiyonlar'],['Notes:archive','Arşiv']],
+  Finance:[['Finance','Özet'],['Finance:transactions','İşlemler'],['Finance:accounts','Hesaplar'],['Finance:budgets','Bütçeler'],['Finance:reports','Raporlar']],
+  Files:[['Files','Tüm dosyalar'],['Files:recent','Son kullanılanlar'],['Files:favorites','Favoriler'],['Files:trash','Çöp kutusu']],
+};
+
+export function sectionFor(route:string){
+  const [page,mode]=route.split(':');
+  const root=page==='Projects'?'Tasks':page==='Goals'?'Habits':page==='Automations'?'Settings':page;
+  const tabs=sections[root]??[];
+  const active=page==='Finance'&&mode==='record'?'Finance:transactions':
+    tabs.find(([key])=>key===page+':'+mode)?.[0]??page;
+  return {root,tabs,active};
+}

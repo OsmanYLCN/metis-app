@@ -1,7 +1,7 @@
 /* Preferences share the page surface. Controls align along the trailing edge. */
 .settings-title { margin:0 0 14px; }
 .preferences { container-type:inline-size; max-width:1000px; padding-bottom:36px; }
-.preferences .pref-tabs {
+.pref-tabs {
   display:flex; flex-direction:row; flex-wrap:wrap; gap:0 22px;
   border-bottom:1px solid var(--border); margin:0 0 28px;
 }
