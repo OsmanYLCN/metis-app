@@ -82,6 +82,10 @@ pub fn list_filtered(path:&Path,owner:&TaskOwner,offset:u32,project:Option<&str>
  let has_more=found.len()>100;found.truncate(100);Ok(TaskPage{items:found,has_more})
 }
 pub fn create(path: &Path, owner: &TaskOwner, id: &str, title: &str) -> Result<Task, TaskError> {
+    create_planned(path,owner,id,title,None,0)
+}
+pub fn create_planned(path:&Path,owner:&TaskOwner,id:&str,title:&str,due:Option<&str>,priority:u8)->Result<Task,TaskError>{
+    if priority>3||due.is_some_and(|d|!valid_date(d)){return Err(TaskError::InvalidInput)}
     owner.validate()?;
     let title = title.trim();
     if !valid_id(id) || !valid_title(title) { return Err(TaskError::InvalidInput); }
@@ -91,8 +95,12 @@ pub fn create(path: &Path, owner: &TaskOwner, id: &str, title: &str) -> Result<T
     let existed = !db.query("SELECT id FROM tasks WHERE id=?1", &[id])?.is_empty();
     db.query("INSERT INTO tasks(id,project_ref,user_id,title) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO NOTHING",
         &[id, &owner.project_ref, &owner.user_id, title])?;
+    if !existed && (due.is_some() || priority>0) {
+        db.query("INSERT INTO task_attributes(task_id,project_ref,user_id,due_date,priority) VALUES(?1,?2,?3,NULLIF(?4,''),?5)",
+            &[id,&owner.project_ref,&owner.user_id,due.unwrap_or(""),&priority.to_string()])?;
+    }
     let task = find(&db, owner, id).map_err(|error| if error == TaskError::NotFound { TaskError::Conflict } else { error })?;
-    if task.title != title { return Err(TaskError::Conflict); }
+    if task.title != title || (due.is_some() || priority>0) && (task.priority!=priority || task.due_date.as_deref()!=due) { return Err(TaskError::Conflict); }
     if !existed {
         // Create ID is also its stable operation ID. No backfill of pre-existing tasks.
         db.query("INSERT INTO task_outbox(project_ref,user_id,operation_id,task_id,kind,expected_revision,title) VALUES(?1,?2,?3,?3,'create',0,?4)",

@@ -2,12 +2,12 @@ import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Sparkles,Plus,Send,Square,Search,RefreshCw} from 'lucide-react';
 import {loginStore} from '../identity/login';import {loginSettings} from '../identity/config';import type {TaskOwner} from '../tasks/client';
 import {call,id,status,answer,label,route,type Ref,type Context,type Turn,type Thread,type Page,type Status,type Action} from './client';
-export function AssistantView({onAccount,navigate}:{onAccount:()=>void;navigate:(s:string)=>void}){
+export function AssistantView({onAccount,navigate,initialId=""}:{initialId?:string;onAccount:()=>void;navigate:(s:string)=>void}){
  const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
  if(!window.__TAURI__||s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><Sparkles size={32}/><h2>Asistan alanın için giriş yap.</h2><p>Sohbetlerin bu cihazdaki hesabında saklanır.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
- const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <AssistantBoard key={owner.projectRef+owner.userId} owner={owner} navigate={navigate}/>;
+ const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <AssistantBoard key={owner.projectRef+owner.userId} owner={owner} navigate={navigate} initialId={initialId}/>;
 }
-export function AssistantBoard({owner,navigate}:{owner:TaskOwner;navigate:(s:string)=>void}){
+export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;owner:TaskOwner;navigate:(s:string)=>void}){
  const[page,setPage]=useState<Page>({items:[],hasMore:false}),[thread,setThread]=useState<Thread|null>(null),[offset,setOffset]=useState(0),[archived,setArchived]=useState(false),[refresh,setRefresh]=useState(0);
  const[prompt,setPrompt]=useState(''),[name,setName]=useState(''),[provider,setProvider]=useState<'demo'|'openai'>('demo'),[info,setInfo]=useState<Status|null>(null),[statusError,setStatusError]=useState('');
  const[refs,setRefs]=useState<Ref[]>([]),[context,setContext]=useState<{items:Context[];digest:string}|null>(null),[withHistory,setHistory]=useState(false),[consent,setConsent]=useState(false);
@@ -27,6 +27,12 @@ export function AssistantBoard({owner,navigate}:{owner:TaskOwner;navigate:(s:str
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){if(alive.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.');}finally{lock.current=false;if(alive.current){setBusy(false);setRefresh(n=>n+1);}}}
  function select(t:Thread){setActionDraft(null);setSharingConsent(false);setThread(t);setName(t.payload.title);setPrompt('');setRefs([]);setHistory(false);setConsent(false);setNotice('');}
  function abandon(){return !dirty||window.confirm('Kaydedilmemiş mesaj veya başlık var. Vazgeçilsin mi?');}
+ useEffect(()=>{
+  if(!initialId)return;
+  let live=true;
+  call<Thread>('assistant_get',owner,{id:initialId}).then(t=>{if(live){select(t);setArchived(t.payload.archived);}}).catch(e=>{if(live)setError(e.message);});
+  return()=>{live=false};
+ },[initialId,owner.projectRef,owner.userId]);
  async function create(){if(!abandon())return;await run(async()=>{const t=await call<Thread>('assistant_update',owner,{id:id(),digest:'',title:'Yeni sohbet',archived:false});if(alive.current){select(t);setArchived(false);setOffset(0);}});}
  async function load(key:string){if(!abandon())return;await run(async()=>{const t=await call<Thread>('assistant_get',owner,{id:key});if(alive.current)select(t);});}
  async function complete(t:Thread,turn:Turn){const c=new AbortController();request.current=c;try{const r=await answer(owner,turn,c.signal);if(!alive.current||c.signal.aborted)return;const updated=await call<Thread>('assistant_finish',owner,{id:t.id,request:turn.id,reply:r.text,model:r.model,input:r.inputTokens,output:r.outputTokens,truncated:r.truncated});if(alive.current){setThread(updated);setNotice(turn.provider==='demo'?'Demo yanıtı kaydedildi; dış bağlantı kullanılmadı.':'Yanıt kaydedildi. Hiçbir çalışma alanı kaydı değiştirilmedi.');}}finally{request.current=null;if(turn.provider==='openai')void refreshStatus();}}

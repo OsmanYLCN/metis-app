@@ -1,6 +1,6 @@
 # Windows sürümü için kabul edilen paketler
 
-25 Kasım 2026 sohbetindeki toplu paket planının kalıcı kaydı; durum 6 Aralık 2026.
+25 Kasım 2026 sohbetindeki toplu paket planının kalıcı kaydı; durum 12 Aralık 2026.
 
 | Paket | Kapsam | Geliştirme durumu |
 | --- | --- | --- |
@@ -11,8 +11,8 @@
 | 5 | Gelişmiş not editörü, koleksiyon/etiket/sürüm, Markdown; dosya yükleme/indirme, klasör/ekler, özel bulut erişimi ve sürdürme | 2/2 geliştirme tamamlandı; 0015–0016 SQL, canlı R2 kurulumu/aktarımı ve son cihaz kabulü kullanıcı ortamında doğrulanacak |
 | 6 | Windows bildirimleri, zamanlama/arka plan; tetikleyici–koşul–eylem otomasyonları, geçmiş ve güvenli yeniden deneme | 2/2 geliştirme tamamlandı; gerçek Windows bildirimi/tepsi kabulü son kuruluma ertelendi |
 | 7 | Asistan sağlayıcısı, izinli bağlam, sohbet geçmişi, öneriler/onaylı eylemler, maliyet sınırları | 2/2 geliştirme tamamlandı: onaylı görev/not işlemleri, işlem geçmişi, sohbet bazlı bulut izni, eşitleme/çakışma ve yedek. 0018 SQL kullanıcı ortamında uygulanacak; canlı sağlayıcı ve son fiziksel cihaz kabulü henüz yapılmadı |
-| 8 | Dashboard özelleştirme/widget, analiz, ortak arama, hızlı ekleme, komut paleti, ayarlar ve tutarlı gezinme | Paket kapsamıyla başlanmadı; mevcut temel özellikler korunuyor |
-| 9 | Terminal açmadan kullanım, barındırma, merkezi bakım/yedek, hata kayıtları, güncelleme, setup ve son cihaz kabulü | Başlanmadı |
+| 8 | Dashboard özelleştirme/widget, analiz, ortak arama, hızlı ekleme, komut paleti, ayarlar ve tutarlı gezinme | [Geliştirme tamamlandı](package-8.md). Görünüm tercihleri cihazda saklanır. Yeni SQL gerekmez. |
+| 9 | Terminal açmadan kullanım, barındırma, merkezi bakım/yedek, hata kayıtları, güncelleme, setup ve son cihaz kabulü | Kullanıcının toplu arayüz ve sistem talepleri tamamlandıktan sonra başlanacak |
 
 Her paket ekran, veri, API, yetki, gerekli eşitleme ve yedek değişiklikleriyle birlikte ilerler. Normal paket en fazla iki, çok büyük paket en fazla üç çalışma turu hedeflenir; kota kesintisi aynı bölümün devamıdır. Yeni paket için kullanıcı onayı beklenir. Her turda EXE üretilmez; değişen kritik akışlara odaklı kontroller yapılır.
 

@@ -2,13 +2,13 @@ import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {FolderPlus,Upload,Download,FolderOpen,File,Cloud,ArrowLeft} from 'lucide-react';
 import {loginStore} from '../identity/login';import {loginSettings} from '../identity/config';import type {TaskOwner} from '../tasks/client';
 import {call,transfer,size,type FileInfo,type FileRecord,type FilePage,type Folder} from './client';
-export function FilesView({onAccount,onOpenNote}:{onAccount:()=>void;onOpenNote:(id:string)=>void}){
+export function FilesView({onAccount,onOpenNote,initialId="",initialKind="file"}:{initialId?:string;initialKind?:string;onAccount:()=>void;onOpenNote:(id:string)=>void}){
  const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
  if(!window.__TAURI__)return <section className="empty-state"><h2>Dosyalar Windows uygulamasında.</h2></section>;
  if(s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><h2>Dosyalarını görmek için giriş yap.</h2><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
- const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <FileBoard key={owner.projectRef+owner.userId} owner={owner} onOpenNote={onOpenNote}/>;
+ const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <FileBoard key={owner.projectRef+owner.userId} owner={owner} initialId={initialId} initialKind={initialKind} onOpenNote={onOpenNote}/>;
 }
-export function FileBoard({owner,noteId='',onOpenNote}:{owner:TaskOwner;noteId?:string;onOpenNote?:(id:string)=>void}){
+export function FileBoard({owner,noteId='',onOpenNote,initialId='',initialKind='file'}:{initialId?:string;initialKind?:string;owner:TaskOwner;noteId?:string;onOpenNote?:(id:string)=>void}){
  const [folder,setFolder]=useState('all'),[query,setQuery]=useState(''),[trashed,setTrashed]=useState(false),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[data,setData]=useState<FilePage|null>(null);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState(''),[error,setError]=useState(''),[editing,setEditing]=useState<FileRecord|null>(null),[draft,setDraft]=useState<FileInfo|Folder|null>(null);
  const [cloud,setCloud]=useState('Bulut bağlantısı henüz kontrol edilmedi.'),[progress,setProgress]=useState<{title:string;n:number;total:number}|null>(null);
@@ -16,6 +16,16 @@ export function FileBoard({owner,noteId='',onOpenNote}:{owner:TaskOwner;noteId?:
  useEffect(()=>{mounted.current=true;const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-workspace-updated',wake);return()=>{mounted.current=false;abort.current?.abort();window.removeEventListener('metis-workspace-updated',wake)}},[]);
  useEffect(()=>{let live=true;setLoading(true);const timer=setTimeout(()=>call<FilePage>('files_list',owner,{folder:noteId?'all':folder,note:noteId,query,trashed,offset}).then(v=>{if(live)setData(v)}).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)}),150);return()=>{live=false;clearTimeout(timer)}},[owner.projectRef,owner.userId,folder,noteId,query,trashed,offset,refresh]);
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
+ useEffect(()=>{
+  if(!initialId)return;
+  let live=true;
+  call<FileRecord>('files_get',owner,{kind:initialKind,id:initialId}).then(r=>{
+   if(!live)return;
+   if(r.kind==='folder')setFolder(r.id);
+   else {setEditing(r);setDraft(structuredClone(r.payload));}
+  }).catch(()=>{if(live)setError('Aradığın dosya veya klasör artık kullanılamıyor.')});
+  return()=>{live=false};
+ },[initialId,initialKind,owner.projectRef,owner.userId]);
  function abandon(){return !dirty||window.confirm('Kaydedilmemiş dosya/klasör düzenlemesinden vazgeçilsin mi?')}
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');try{await fn()}catch(e){if(mounted.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{lock.current=false;if(mounted.current){setBusy(false);setProgress(null);setRefresh(n=>n+1)}}}
  function change(){window.dispatchEvent(new Event('metis-workspace-updated'));}

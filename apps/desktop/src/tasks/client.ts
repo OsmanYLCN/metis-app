@@ -122,8 +122,8 @@ export async function confirmTaskAction(owner: TaskOwner, action: PendingAction,
   const value = await invoke('task_action_acknowledge', { owner, operationId: action.operationId, taskId: action.taskId, revision });
   if (value !== null) throw new Error('Bulut işleminin yerel kaydı doğrulanamadı. Listeyi yenile.');
 }
-export async function createTask(owner: TaskOwner, id: string, title: string): Promise<Task> {
-  return parseTask(await invoke('tasks_create', { owner, id, title }));
+export async function createTask(owner: TaskOwner, id: string, title: string, plan?: {dueDate:string|null;priority:TaskPriority}): Promise<Task> {
+  return parseTask(await invoke('tasks_create', { owner, id, title, ...plan }));
 }
 export async function completeTask(owner: TaskOwner, id: string, completed: boolean): Promise<Task> {
   return parseTask(await invoke('tasks_set_completed', { owner, id, completed }));

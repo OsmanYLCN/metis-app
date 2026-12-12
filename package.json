@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.60.0",
+  "version": "0.61.0",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -49,6 +49,7 @@
     "test:automations-ui": "playwright test --config playwright.automations.config.ts",
     "test:desktop-ui": "playwright test --config playwright.desktop.config.ts",
     "test:assistant": "node scripts/test-assistant.mjs",
+    "test:package8-ui": "playwright test --config playwright.package8.config.ts",
     "test:assistant-ui": "playwright test --config playwright.assistant.config.ts"
   },
   "devDependencies": {

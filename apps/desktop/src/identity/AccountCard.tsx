@@ -46,7 +46,7 @@ export function AccountCard() {
       : state.value.status === 'verificationConfigured'
         ? configured ? 'Mevcut hesabınla giriş yap. Varsayılan olarak oturum uygulama kapanınca sona erer.'
           : 'Bu cihazın giriş ayarları eksik veya hesap servisiyle eşleşmiyor.'
-        : 'Oturum açık değil. Gerçek giriş ve cihazlar arası eşitleme sonraki dilimlerde.';
+        : 'Oturum açık değil. Hesap bağlantısını kontrol edip yeniden dene.';
 
   return <article className="status-card" aria-label="Hesap ve oturum">
     <span className="card-icon sand"><ShieldCheck size={19} /></span>

@@ -617,6 +617,22 @@ fn workspace_filter_sort_and_page(){
 }
 
 #[test]
+fn global_search_planned_capture_and_private_conversations(){
+ let temp=TestDirectory::new();let path=temp.db();let owner=task_owner("project-a",'1');let id="b".repeat(32);
+ assert!(tasks::create_planned(&path,&owner,&id,"Rapor",Some("2026-02-30"),2).is_err());
+ assert_eq!(outbox::count(&path,&owner).unwrap(),0);
+ let task=tasks::create_planned(&path,&owner,&id,"Rapor",Some("2026-12-18"),2).unwrap();
+ assert_eq!(task.priority,2);assert_eq!(task.due_date.as_deref(),Some("2026-12-18"));
+ assert!(tasks::create_planned(&path,&owner,&id,"Rapor",Some("2026-12-19"),2).is_err());
+ assert_eq!(outbox::count(&path,&owner).unwrap(),1);
+ let chat=assistant::update(&path,&owner,&"d".repeat(32),"","İstanbul",false).unwrap();
+ assert_eq!(search::search(&path,&owner,"istanbul","assistant",0).unwrap().total,1);
+ assert_eq!(search::search(&path,&task_owner("project-a",'2'),"istanbul","all",0).unwrap().total,0);
+ assistant::update(&path,&owner,&"d".repeat(32),chat["digest"].as_str().unwrap(),"İstanbul",true).unwrap();
+ assert_eq!(search::search(&path,&owner,"istanbul","all",0).unwrap().total,0);
+}
+
+#[test]
 fn global_search_covers_sources_and_account_scope(){
  let temp=TestDirectory::new();let owner=task_owner("project-a",'1');let other=task_owner("project-a",'2');
  tasks::create(&temp.db(),&owner,&"a".repeat(32),"İSTANBUL").unwrap();

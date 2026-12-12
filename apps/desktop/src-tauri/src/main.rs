@@ -188,9 +188,12 @@ async fn tasks_list(app: tauri::AppHandle, owner: TaskOwner, offset: u32, projec
         .await.map_err(|_| TaskError::from(storage::StorageError::Unavailable))?
 }
 #[tauri::command]
-async fn tasks_create(app: tauri::AppHandle, owner: TaskOwner, id: String, title: String) -> Result<Task, TaskError> {
+async fn tasks_create(app: tauri::AppHandle, owner: TaskOwner, id: String, title: String, due_date: Option<String>, priority: Option<u8>) -> Result<Task, TaskError> {
     let path = data_path(&app)?;
-    tauri::async_runtime::spawn_blocking(move || storage::tasks::create(&path, &owner, &id, &title))
+    tauri::async_runtime::spawn_blocking(move || match priority {
+        None if due_date.is_none()=>storage::tasks::create(&path,&owner,&id,&title),
+        _=>storage::tasks::create_planned(&path,&owner,&id,&title,due_date.as_deref(),priority.unwrap_or(0))
+    })
         .await.map_err(|_| TaskError::from(storage::StorageError::Unavailable))?
 }
 #[tauri::command]
