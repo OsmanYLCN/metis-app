@@ -97,13 +97,9 @@ dotnet restore PersonalOS.slnx --locked-mode
 npm.cmd run build:api
 ```
 
-Bir terminalde API:
+Windows’ta Metis.exe açıldığında yerel API görünür terminal olmadan otomatik başlar. Bu sürüm için .NET 10 ASP.NET Core Runtime gerekir. API, aynı Windows kullanıcısının mevcut Metis ayarlarını okur. Sistem tepsisine küçültünce çalışmaya devam eder. **Metis’ten tamamen çık** ile uygulamanın başlattığı API de kapanır.
 
-```powershell
-npm.cmd run dev:api
-```
-
-İkinci terminalde masaüstü:
+Geliştirme sırasında masaüstünü ve API’yi birlikte başlatmak için aşağıdaki komutu kullanabilirsin.
 
 ```powershell
 npm.cmd run desktop
@@ -116,7 +112,7 @@ npm.cmd run dev
 # http://127.0.0.1:1420
 ```
 
-İşlem bittiğinde her terminalde `Ctrl+C`. API uygulamayla otomatik paketlenmez/başlatılmaz; bu dilimde ayrı yerel geliştirme sürecidir.
+Tarayıcı önizlemesinde veya bağımsız API geliştirmesinde `npm.cmd run dev:api` ayrı çalıştırılabilir. Metis, 127.0.0.1 üzerindeki 5080 portu kullanımdayken ikinci bir süreç başlatmaz. Elle başlatılan servisi kapatmak için kendi terminalinde `Ctrl+C` kullan.
 
 Rust araçları proje kökündeki `work/rust` dizininde bulunuyorsa, aynı PowerShell oturumunda önce:
 
@@ -137,7 +133,7 @@ Giriş için `apps/desktop/.env.example` dosyasını `.env.local` olarak kopyala
 - Native depolama: yerel Rust araçlarıyla cargo test --offline --manifest-path apps/desktop/src-tauri/Cargo.toml
 - API değişince: npm.cmd run build:api ve ilgili API testleri.
 
-Her güncellemede dağıtım EXE’si üretilmez. outputs/ altındaki eski EXE’ler güncel kaynak kodunu temsil etmeyebilir. API hâlâ ayrı geliştirme sürecidir; hosting, installer ve otomatik güncelleme yoktur.
+`npm.cmd run build:desktop` Windows için API’yi yayımlar ve yalnızca API çalıştırılabilir dosyasını masaüstü uygulamasına gömer. Metis açılışta kullanıcı veri klasöründeki `runtime/PersonalOS.Api.exe` kopyasını doğrular ve gerekirse yeniler. API kapanırsa artan aralıklarla yeniden başlatmayı dener. Eski EXE’ler bu özelliği içermez. Hosting, kurulum paketi ve otomatik güncelleme yoktur.
 
 ## Güvenlik ve servisler
 

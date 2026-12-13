@@ -14,22 +14,17 @@ Gerçek adresin küçük harfli proje referansını kullan. Bunlar istemciye da�
 
 3. Supabase'de e-posta ve parola ile giriş açık olmalı. Mevcut bir Auth hesabı kullanabilir veya proje yeni kayıtlara izin veriyorsa Metis'te **Hesap oluştur** seçeneğini kullanabilirsin. E-posta onayı gerekiyorsa gelen bağlantıyla hesabı doğrulayıp Metis'e geri dön. Supabase yönetim panelindeki hesabın ve Metis hesabın ayrıdır. OAuth, MFA ve CAPTCHA gerektiren akışlar bu ekranda desteklenmez. Mevcut güvenlik kontrollerini kapatma.
 4. İmza anahtarı **ES256 veya RS256** olmalı. Eski HS256 tokenı M0.4 doğrulayıcısı kabul etmez. Mevcut anahtarları bu rehber için gelişigüzel döndürme/iptal etme. [Resmî signing keys rehberi](https://supabase.com/docs/guides/auth/signing-keys).
-5. Proje kökünde iki terminal aç:
+5. Hazır EXE’yi kullanıyorsan Metis’i aç. Kaynak koddan çalıştıracaksan proje kökünde tek terminal yeterlidir.
 
 ```powershell
-# Terminal 1 — API, aynı public proje adresini .env.local'dan okur
-npm.cmd run dev:api
-```
-
-```powershell
-# Terminal 2 — masaüstü; gerekirse yerel Rust yardımcısını yükle
+# Projedeki yerel Rust araçlarını kullanıyorsan ilk satırı da çalıştır
 . ./scripts/use-workspace-rust.ps1
 npm.cmd run desktop
 ```
 
-API terminalinde daha önceden `Identity__Provider` veya `Identity__Authority` ayarladıysan bunlar dosyadan türetilen ayara göre önceliklidir. İstenmeyen eski override'ları o terminalde kaldır veya yeni bir terminal aç. `GET http://127.0.0.1:5080/api/v1/auth/status` yanıtında `verificationConfigured` ve doğru public `issuer` görünür; bu tek başına canlı Supabase bağlantı testi değildir.
+Metis, yerel API’yi aynı public proje adresi ile arka planda başlatır. `GET http://127.0.0.1:5080/api/v1/auth/status` yanıtındaki `verificationConfigured` ve doğru public `issuer` yerel yapılandırmayı gösterir. Canlı bulut erişimi ayrıca oturum açmayı gerektirir.
 
-Metis açılışında e-posta ve parolanla giriş yap. Yerel API oturumu doğrulayana kadar çalışma alanı, komut paleti ve modüller açılmaz. Oturum olmadan giriş veya kayıt formuna erişebilirsin. API kapalıysa önce API'yi çalıştırıp tekrar dene.
+Metis açılışında e-posta ve parolanla giriş yap. İlk girişte yerel API oturumu doğrulayana kadar çalışma alanı açılmaz. Yerel hizmete ulaşılamıyorsa ASP.NET Core Runtime 10’un kurulu olduğunu ve başka bir programın 5080 portunu kullanmadığını kontrol et. Metis hizmeti yeniden başlatmayı otomatik dener.
 
 **Beni hatırla** isteğe bağlıdır. İşaretlersen yenileme bilgisi, hesap kimliği ve yerel erişimin bitiş zamanı Windows hesabınla şifreli saklanır. Son çevrimiçi doğrulamadan sonra en çok yedi gün çevrimdışı açabilirsin. Yerel oturum bulut erişiminden önce yeniden doğrulanır. Parola uygulama tarafından kaydedilmez. Çıkış yapmak için **Ayarlar → Hesap → Bu cihazdan çıkış yap** yolunu izle. Bu işlem kayıtlı oturumu siler. Pencereyi sistem tepsisine küçültmek çıkış yapmaz.
 
@@ -42,7 +37,7 @@ Metis açılışında e-posta ve parolanla giriş yap. Yerel API oturumu doğrul
 npm.cmd run build:desktop
 ```
 
-Çıktı: `apps/desktop/src-tauri/target/release/personal-os-desktop.exe`; görünür ürün adı Metis'tir. Public URL/key bu derlemeye dahil olur. `outputs/Metis-M0.7.exe` ayarlar boşken üretilen önizlemedir; canlı giriş için yeniden derleme gerekir. API ayrı terminalde çalışmaya devam etmelidir.
+Windows çıktısı `apps/desktop/src-tauri/target/release/personal-os-desktop.exe` altında oluşur. Public URL ve publishable key derlemeye dahil olur. Çalıştırmak için ASP.NET Core Runtime 10 gerekir. Kullanıcıya özel API ayarları Windows profilinde kalır.
 
 ## Sık görülen durumlar
 

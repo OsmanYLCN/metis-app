@@ -2,14 +2,15 @@ import {useEffect,useState,useSyncExternalStore} from 'react';
 import {Cloud,CloudOff,CloudAlert,RefreshCw} from 'lucide-react';
 import {loginStore} from '../identity/login';
 import {loginSettings} from '../identity/config';
+import {checkHealth} from '../api/health';
 import {localCommit} from './localCommit';
 import {native,syncNow,type SyncStatus} from './sync';
 import type {TaskOwner} from '../tasks/client';
 
-type Phase='local'|'syncing'|'offline'|'waiting'|'paused'|'conflict'|'checked';
+type Phase='local'|'syncing'|'offline'|'waiting'|'service'|'session'|'paused'|'conflict'|'checked';
 const labels:Record<Phase,string>={
   local:'Cihaza kaydedildi', syncing:'Eşitleniyor', offline:'Çevrimdışı',
-  waiting:'Bağlantı bekleniyor', paused:'Kurtarma bekliyor',
+  waiting:'Eşitleme bekliyor', service:'Yerel hizmete ulaşılamıyor', session:'Yerel oturum', paused:'Kurtarma bekliyor',
   conflict:'İnceleme gerekiyor', checked:'Eşitleme etkin'
 };
 const stateEvent='metis-sync-phase';
@@ -35,7 +36,7 @@ export function SyncIndicator({owner,open}:{owner:TaskOwner;open:()=>void}){
     const timer=setTimeout(()=>setSpinning(true),500);
     return ()=>clearTimeout(timer);
   },[phase]);
-  const Icon=phase==='offline'||phase==='waiting'?CloudOff:phase==='conflict'||phase==='paused'?CloudAlert:spinning?RefreshCw:Cloud;
+  const Icon=phase==='offline'||phase==='session'?CloudOff:['service','waiting','conflict','paused'].includes(phase)?CloudAlert:spinning?RefreshCw:Cloud;
   const text=labels[phase];
   return <button className="sync-indicator" onClick={open} title={text+' · Veri ve yedekler'} aria-label={text+' · Veri ayarlarını aç'}>
     <Icon size={16} className={spinning?'spin':''}/><span>{text}</span>
@@ -56,7 +57,7 @@ export function SyncRuntime(){
   function schedule(delay:number){
     clearTimeout(timer);
     if(stopped)return;
-    if(!online()){describe(owner,navigator.onLine===false?'offline':'waiting');return}
+    if(!online()){describe(owner,navigator.onLine===false?'offline':'session');return}
     if(busy){again=true;return}
     timer=setTimeout(()=>void tick(),delay);
   }
@@ -89,7 +90,11 @@ export function SyncRuntime(){
       describe(owner,after.paused?'paused':conflict?'conflict':pending?'local':'checked');
       if(result.sent>=100)again=true;
     }catch{
-      if(valid()){failures=Math.min(failures+1,5);describe(owner,'waiting')}
+      if(valid()){
+        failures=Math.min(failures+1,5);
+        const available=await checkHealth(request.signal).then(()=>true,()=>false);
+        if(valid())describe(owner,available?'waiting':'service');
+      }
     }finally{
       busy=false;controller=null;
       schedule(again?900:failures?Math.min(180000,5000*2**failures):30000);

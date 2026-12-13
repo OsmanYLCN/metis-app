@@ -5,6 +5,15 @@ afterEach(() => vi.unstubAllGlobals());
 const disabled = { status: 'notConfigured', provider: null, signInAvailable: false, sessionPersistence: 'none' };
 
 describe('identity foundation client', () => {
+  it('waits for a starting desktop API, retrying only its public status request', async () => {
+    vi.stubGlobal('window', {__TAURI__: {}});
+    const fetcher=vi.fn().mockRejectedValueOnce(new TypeError('not listening'))
+      .mockResolvedValue(new Response(JSON.stringify(disabled)));
+    vi.stubGlobal('fetch',fetcher);
+    await expect(readIdentityStatus()).resolves.toEqual(disabled);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    for (const [url] of fetcher.mock.calls) expect(url).toBe('http://127.0.0.1:5080/api/v1/auth/status');
+  });
   it('reads the disabled state without credentials or browser caching', async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(disabled)));
     vi.stubGlobal('fetch', fetcher);

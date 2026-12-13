@@ -1,4 +1,4 @@
-import { requestOnline } from '../api/network';
+import { offline, requestOnline } from '../api/network';
 import { API_URL } from '../api/health';
 
 export type IdentityStatus = {
@@ -9,10 +9,23 @@ export type IdentityStatus = {
 
 // This slice stores no access/refresh tokens, cookies or user identity in the browser or SQLite.
 export async function readIdentityStatus(signal?: AbortSignal): Promise<IdentityStatus> {
-  const response = await requestOnline(`${API_URL}/api/v1/auth/status`, {
+  // On a cold launch the webview can be ready before Kestrel. Only retry the
+  // anonymous status read, never a password exchange, token rotation or write.
+  const deadline = signal ? AbortSignal.any([signal, AbortSignal.timeout(6500)]) : AbortSignal.timeout(6500);
+  const read = () => requestOnline(`${API_URL}/api/v1/auth/status`, {
     credentials: 'omit', cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : AbortSignal.timeout(4000),
+    redirect: 'error', signal: deadline,
   });
+  let response: Response;
+  for (let attempt=0;;attempt++) {
+    if (attempt) deadline.throwIfAborted();
+    try { response=await read(); break; }
+    catch (error) {
+      if (!(error instanceof TypeError) || offline() || !globalThis.window?.__TAURI__ ||
+          deadline.aborted || attempt>=10) throw error;
+      await new Promise(resolve=>setTimeout(resolve,Math.min(150*(attempt+1),700)));
+    }
+  }
   if (!response.ok) throw new Error('Hesap durumuna erişilemiyor.');
   const value: unknown = await response.json();
   if (typeof value !== 'object' || value === null) throw new Error('Hesap durumu doğrulanamadı.');

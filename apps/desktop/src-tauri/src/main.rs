@@ -5,6 +5,8 @@ compile_error!("M0.2 desktop storage targets Windows. Other platform adapters ar
 
 mod storage;
 mod desktop_runtime;
+#[cfg(metis_embedded_api)]
+mod local_api;
 mod session_vault;
 use std::path::PathBuf;
 use tauri::Manager;
@@ -316,6 +318,8 @@ fn main() {
             let lock=storage::portable::device_lock(&root)?;
             let path=storage::portable::startup(&root).map_err(|_|std::io::Error::other("Metis kurtarma kopyası doğrulanamadı; mevcut veriler korunuyor"))?;
             app.manage(DeviceStorage{path,_lock:lock});
+            #[cfg(metis_embedded_api)]
+            local_api::start(root.join("runtime"));
             desktop_runtime::setup(app.handle())?;
             open_main_window(app.handle())?;
             Ok(())

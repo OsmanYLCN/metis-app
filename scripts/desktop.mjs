@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 
@@ -26,6 +27,32 @@ for (const key of ['csp', 'devCsp']) {
 const cli = fileURLToPath(new URL('../node_modules/@tauri-apps/cli/tauri.js', import.meta.url));
 const args = [cli, command, '--config', JSON.stringify({ app: { security } })];
 if (command === 'build') args.push('--no-bundle');
-const result = spawnSync(process.execPath, args, { cwd: desktop, stdio: 'inherit', env: process.env });
+// Only the published executable and the public issuer are embedded. Never copy
+// an API project directory, local settings or the developer's user secrets.
+const runtime = { ...process.env };
+if (process.platform === 'win32') {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const rid = process.arch === 'arm64' ? 'win-arm64' : 'win-x64';
+  const artifacts = join(desktop, 'src-tauri', 'target', 'api-artifacts');
+  const output = join(artifacts, 'desktop', rid);
+  mkdirSync(output, { recursive: true });
+  // Isolate the RID-specific restore from dev:api and keep its dependencies locked.
+  const lock = JSON.parse(readFileSync(join(root, 'services/api/packages.lock.json'), 'utf8'));
+  lock.dependencies['net10.0/' + rid] ??= {};
+  const lockPath = join(output, 'packages.lock.json');
+  writeFileSync(lockPath, JSON.stringify(lock, null, 2));
+  const publish = spawnSync('dotnet', [
+    'publish', 'services/api/PersonalOS.Api.csproj', '-c', 'Release', '-r', rid,
+    '--self-contained', 'false', '--artifacts-path', artifacts, '--output', output,
+    '-p:PublishSingleFile=true', '-p:EnableSingleFileAnalyzer=false',
+    '-p:NuGetLockFilePath=' + lockPath, '-p:RestoreLockedMode=true',
+    '-p:DebugType=None', '-p:DebugSymbols=false', '--nologo',
+  ], {cwd:root, stdio:'inherit'});
+  if (publish.error) throw publish.error;
+  if (publish.status !== 0) process.exit(publish.status ?? 1);
+  runtime.METIS_API_BINARY = join(output, 'PersonalOS.Api.exe');
+  runtime.METIS_API_ISSUER = origin ? origin + '/auth/v1' : '';
+}
+const result = spawnSync(process.execPath, args, { cwd: desktop, stdio: 'inherit', env: runtime });
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

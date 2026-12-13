@@ -1,4 +1,10 @@
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(metis_embedded_api)");
+    println!("cargo:rerun-if-env-changed=METIS_API_BINARY");
+    if let Some(binary) = std::env::var_os("METIS_API_BINARY") {
+        println!("cargo:rustc-cfg=metis_embedded_api");
+        println!("cargo:rerun-if-changed={}", std::path::Path::new(&binary).display());
+    }
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&["assistant_list","assistant_get","assistant_update","assistant_context","assistant_begin","assistant_finish","assistant_share","assistant_action","desktop_session","desktop_status","desktop_config","desktop_pause","desktop_retry","desktop_test","desktop_exit","automations_list","automations_save","automations_run","automations_settings","automations_messages","automations_read","files_list","files_get","files_save","files_import","files_export","files_chunk","files_ack","files_verify","notes_get","notes_save","notes_list","notes_import","notes_export","money_cards","money_get","money_save","money_page","cadence_get","cadence_list","cadence_save","cadence_check","cadence_generate","cadence_auto","events_commit","events_occurrences","goal_plan_get","goal_plan_save",
             "work_create_child","work_get","work_save","work_catalog","portable_export","portable_inspect","portable_activate", "merge_receive","merge_run","merge_conflicts","merge_resolve","task_reject", "sync_status","sync_enable","sync_pending","sync_scan","recovery_begin","recovery_preview","recovery_apply","recovery_finish", "outbound_removed", "outbound_delete", "outbound_reject", "outbound_discard", "outbound_list", "outbound_prepare", "outbound_ack", "inbox_apply", "inbox_status", "inbox_stage", "inbox_compare", "local_storage_status", "session_vault_read", "session_vault_write", "session_vault_clear",
