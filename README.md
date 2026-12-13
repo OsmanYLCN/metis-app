@@ -10,7 +10,9 @@ Sol menüde Genel bakış, Takvim, Görevler, Notlar, Takip, Finans, Dosyalar ve
 
 Kayıtta verdiğin adı ve soyadı **Ayarlar → Hesap** bölümünden değiştirebilirsin. Daha önce kayıt olduysan adını buradan ekleyebilirsin.
 
-Genel bakışta **Görev durumu** tüm görevlerin tamamlanma oranını gösterir. **Bu hafta** grafiği görevleri son tarihine göre pazartesiden pazara gruplar. **Bölümleri düzenle** ile grafikleri ve son düzenlenen notlar gibi listeleri gösterip gizleyebilir, sıralarını değiştirebilirsin. Kişisel karşılamayı ve boş listelerin görünürlüğünü de ayarlayabilirsin.
+Genel bakışta **Görev durumu** tüm görevlerin tamamlanma oranını gösterir. **Bu hafta** grafiği görevleri son tarihine göre pazartesiden pazara gruplar. Takvim şeridinde bugünden itibaren yedi günü görebilir, bir güne tıklayarak o tarihi açabilirsin. **İlerleme** bölümündeki sayılar tamamlanan hedef ve proje sayısını toplam sayıya göre gösterir.
+
+**Bölümleri düzenle** ile grafikleri, notları, dosyaları ve diğer önizlemeleri gösterip gizleyebilir, sıralarını değiştirebilirsin. Aylık finans özeti başlangıçta gizlidir. Kişisel karşılamayı ve boş listelerin görünürlüğünü de ayarlayabilirsin.
 
 Üst çubuktaki zil bildirimleri, yıldız simgesi asistanı açar. Esc ile sayfana dönebilirsin. Kuralları **Ayarlar → Otomasyonlar** altında yönetebilirsin. Dosya favorileri ve son kullanılan 100 dosyanın listesi bu cihazda hesaba özel tutulur ve eşitlenmez.
 

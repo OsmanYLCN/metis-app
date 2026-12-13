@@ -12,18 +12,18 @@ import { eventOverlaps, getEvent, createEvent, deleteEvent, listEvents, saveEven
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 const monthName = (date: Date) => date.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
 
-export function CalendarView({ onAccount, onTasks, initialId = '' }: { onAccount: () => void; onTasks: (intent?:string) => void; initialId?: string }) {
+export function CalendarView({ onAccount, onTasks, initialId = '',initialDay }: { onAccount: () => void; onTasks: (intent?:string) => void; initialId?: string; initialDay?:string }) {
   const session = useSyncExternalStore(loginStore.subscribe, loginStore.getSnapshot);
   if (!window.__TAURI__ || session.phase !== 'signedIn' || session.expiresAt <= Date.now() || loginSettings.kind !== 'ready')
     return <section className="empty-state"><h2>Takvimini görmek için giriş yap.</h2><p>Tarihli görevlerin bu cihazdaki takvimde görünür.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
   const owner = { projectRef: new URL(loginSettings.config.url).hostname.split('.')[0], userId: session.userId.toLowerCase() };
-  return <CalendarBoard key={`${owner.projectRef}:${owner.userId}`} owner={owner} onTasks={onTasks} initialId={initialId} />;
+  return <CalendarBoard key={`${owner.projectRef}:${owner.userId}`} owner={owner} onTasks={onTasks} initialId={initialId} initialDay={initialDay} />;
 }
 
-export function CalendarBoard({ owner, onTasks, initialId }: { owner: TaskOwner; onTasks: (intent?:string) => void; initialId: string }) {
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+export function CalendarBoard({ owner, onTasks, initialId,initialDay }: { owner: TaskOwner; onTasks: (intent?:string) => void; initialId: string; initialDay?:string }) {
+  const [selected, setSelected] = useState(()=>initialDay && iso(new Date(initialDay+'T12:00:00'))===initialDay ? initialDay : iso(new Date()));
+  const [month, setMonth] = useState(() => new Date(selected.slice(0,7)+'-01T00:00:00'));
   const [view, setView] = useState<'month' | 'week' | 'agenda'>('month');
-  const [selected, setSelected] = useState(iso(new Date()));
   const agenda=useRef<HTMLElement>(null);
   const createId = useRef('');
   const [tasks, setTasks] = useState<Task[]>([]); const [projects, setProjects] = useState<Entry[]>([]);

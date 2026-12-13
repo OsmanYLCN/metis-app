@@ -28,8 +28,8 @@ test('personal layout, account-scoped search, quick capture, history and analyti
        const task={...args,createdAt:stamp,updatedAt:stamp,completed:false,projectId:null};
        created.push(task);return task;
      }
-     case 'workspace_summary':return {total:18+created.length,completed:12,weekTotal:14,weekCompleted:9,weekDays:[[2,2],[3,2],[2,1],[4,3],[2,1],[1,0],[0,0]],today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:0,doneProjects:0,todayEvents:0};
-     case 'goals_summary':return {total:0,active:0,paused:0,done:0,overdue:0,averageProgress:0,upcoming:[]};
+     case 'workspace_summary':return {total:18+created.length,completed:12,weekTotal:14,weekCompleted:9,weekDays:[[2,2],[3,2],[2,1],[4,3],[2,1],[1,0],[0,0]],today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:1,doneProjects:2,todayEvents:0};
+     case 'goals_summary':return {total:5,active:2,paused:0,done:3,overdue:0,averageProgress:0,upcoming:[]};
      case 'workspace_search':return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
      case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[{id:'b'.repeat(32),at:'2026-12-01T11:00:00Z',prompt:'Seyahat fikri',context:[],state:'done',provider:'demo',reply:'Örnek plan'}],actions:[],archived:false}};
      case 'assistant_context':return {items:[],digest:'context'};
@@ -42,7 +42,9 @@ test('personal layout, account-scoped search, quick capture, history and analyti
        const items=args.trashed||args.orderedIds&&!args.orderedIds.includes(file.id)?[]:[file];
        return {items,total:items.length,hasMore:false,folders:[]};
      }
-     case 'assistant_list':case 'workspace_list':case 'notifications_page':case 'cadence_list':case 'events_occurrences':return {items:[],hasMore:false,total:0,unread:0,truncated:false};
+     case 'events_occurrences':return {items:[{id:'e'.repeat(32),title:'Kitap kulübü',details:'',eventDate:args.to,startTime:'14:00',revision:1}],truncated:false};
+     case 'workspace_list':return {items:args.kind==='note'&&args.sort==='recent'?[{kind:'note',id:'c'.repeat(32),title:'Okuma listem',body:'',pinned:false,state:'active',revision:1,createdAt:'2026-12-01T12:00:00Z',updatedAt:'2026-12-01T12:00:00Z'}]:[],hasMore:false};
+     case 'assistant_list':case 'notifications_page':case 'cadence_list':return {items:[],hasMore:false,total:0,unread:0,truncated:false};
      case 'tasks_scheduled':case 'project_progress':return [];
      case 'finance_totals':return [{kind:'expense',category:'Örnek kategori',count:1,amountCents:1000}];
      default:return {};
@@ -58,6 +60,16 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.goto('/');
  await expect(page.locator('.widget-today')).toBeVisible();
  await page.setViewportSize({width:1140,height:740});
+ await expect(page.locator('.release-mark')).toHaveText(/^Pre \d+\.\d+\.\d+$/);
+ await expect(page.locator('.widget-progress')).toContainText('3 / 5');
+ await expect(page.locator('.widget-recentNotes')).toContainText('Okuma listem');
+ await expect(page.locator('.widget-files')).toContainText('Örnek belge');
+ await expect(page.locator('.widget-agenda')).toContainText('Kitap kulübü');
+ const dateButton=page.locator('.agenda-strip button').nth(6);
+ const day=await dateButton.locator('strong').innerText();
+ await dateButton.click();
+ await expect(page.locator('.calendar-agenda h2')).toHaveText(new RegExp('^'+day+' '));
+ await page.locator('.sidebar').getByText('Genel bakış').click();
  const inline=page.getByRole('combobox',{name:'Metis’te ara'});
  await inline.click();
  await expect(page.locator('.command-palette, .instant-search')).toHaveCount(0);
@@ -90,6 +102,8 @@ test('personal layout, account-scoped search, quick capture, history and analyti
      const chart=page.locator('.widget-completion');
      const week=page.locator('.widget-weekly');
      expect((await chart.boundingBox())!.y).toBe((await week.boundingBox())!.y);
+     await page.setViewportSize({width:1140,height:1060});
+     await page.screenshot({path:'test-results/previews.png',animations:'disabled'});
      await page.setViewportSize({width:760,height:620});
      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
      expect((await week.boundingBox())!.y).toBeGreaterThan((await chart.boundingBox())!.y);
@@ -169,7 +183,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.reload();
  await expect(page.locator('.widget-completion')).toHaveCount(0);
  await expect(page.locator('h1')).toHaveText('Genel bakış');
- await expect(page.locator('.widget').nth(1)).toHaveClass(/widget-today/);
+ await expect(page.locator('.widget-today + .widget-files')).toHaveCount(1);
  await expect(page.locator('.widget-finance')).toContainText('Gider');
  const connect=(online:boolean)=>page.evaluate(value=>{
    Object.defineProperty(navigator,'onLine',{configurable:true,value});

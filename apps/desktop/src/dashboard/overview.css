@@ -1,4 +1,4 @@
-/* A shared surface for the two charts, with only row dividers. */
+/* Charts and previews share the same surface. */
 .product-overview {
   container: overview / inline-size;
   --completed: color-mix(in srgb,var(--text) 92%,var(--page));
@@ -25,7 +25,7 @@
   flex:1 1 calc(50% - 18px);min-width:0;width:auto;max-width:none;box-sizing:border-box;
   padding:20px 0;
 }
-.main-layout .product-overview .widget-grid>:is(.widget-metrics,.widget-finance) {flex-basis:100%}
+.main-layout .product-overview .widget-grid>.widget-metrics {flex-basis:100%}
 .main-layout .product-overview .widget-grid>.widget:empty,.widget-grid:has(.widget:not(:empty)) .overview-quiet {display:none}
 .overview-quiet {color:var(--muted);font-size:14px}
 .widget-grid .progress-chart {min-width:0;font-variant-numeric:tabular-nums}
@@ -74,6 +74,41 @@
 .widget-grid .section-heading .text-button {color:var(--muted);font-weight:500}
 .widget-grid .section-heading .text-button:hover {color:var(--text)}
 .widget-grid .widget .overview-list .text-button {text-align:left;overflow-wrap:anywhere}
+.preview-heading,.progress-row>span:first-child,.preview-line,.preview-legend,.preview-legend span,.habit-dots,.goal-meter {
+  display:flex;align-items:center;gap:8px;
+}
+.preview-heading,.progress-row>span:first-child {justify-content:space-between;flex-wrap:wrap}
+.preview-heading {margin-bottom:12px}
+.preview-heading small,.preview-line small,.progress-row small,.preview-muted,.preview-legend {color:var(--muted);font-size:12px;font-weight:450}
+.preview-line,.progress-row,.agenda-strip button {
+  border:0;background:transparent;padding:0;font-weight:500;font-size:14px;
+}
+.preview-line,.progress-row {width:100%;text-align:left;border-radius:5px}
+.preview-line {min-height:35px}
+.preview-line>svg {color:var(--muted);flex:none}
+.preview-line>span:first-of-type {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview-line small {flex:none}
+.preview-line:hover,button.progress-row:hover,.agenda-strip button:hover {background:var(--faint)}
+.agenda-strip {display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:0 -4px 9px}
+.agenda-strip button {display:grid;justify-items:center;gap:4px;border-radius:7px;padding:4px 0}
+.agenda-strip span {color:var(--muted);font-size:12px}
+.agenda-strip strong {width:29px;line-height:29px;border-radius:50%;font-weight:550}
+.agenda-strip [aria-current=date] strong {background:var(--text);color:var(--page)}
+.agenda-strip i {width:4px;height:4px;border-radius:50%}
+.agenda-strip i[data-event=true] {background:var(--text)}
+.progress-row {display:block;padding:4px 0 8px}
+.progress-row+.progress-row {margin-top:4px}
+.preview-track {display:flex;height:7px;border-radius:8px;overflow:hidden;background:var(--faint);margin-top:8px}
+.preview-track i,.preview-legend span:before,.habit-dots i[data-done=true] {background:var(--completed)}
+.preview-track i+i,.preview-track .expense,.preview-legend span:nth-child(2):before {background:var(--pending)}
+.preview-legend {flex-wrap:wrap;margin-top:10px;gap:6px 15px}
+.preview-legend span:before,.habit-dots i {content:'';width:8px;height:8px;border-radius:50%}
+.preview-legend span:last-child:before,.habit-dots i {background:var(--faint)}
+.habit-dots {gap:5px}
+.habit-dots i[data-planned=true][data-done=false] {background:var(--pending)}
+.goal-meter progress {height:7px;width:clamp(48px,10cqw,120px);accent-color:var(--text);border:0}
+.goal-meter progress::-webkit-progress-bar {background:var(--faint);border-radius:7px}
+.goal-meter progress::-webkit-progress-value {background:var(--completed);border-radius:7px}
 @container overview (max-width:680px) {
   .main-layout .product-overview .widget-grid>.widget {flex-basis:100%}
   .overview-toolbar {align-items:flex-start}

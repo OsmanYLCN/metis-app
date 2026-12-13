@@ -301,7 +301,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           : selected === 'Tasks' ?
             <TasksView key={taskIntent} intent={taskIntent} onList={()=>navigate('Tasks')} onAccount={()=>navigate('Settings:account')}/>
           : selected === 'Calendar' ?
-            <CalendarView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}
+            <CalendarView key={route} initialId={entryIntent} initialDay={mode==='day'?record:undefined} onAccount={()=>navigate('Settings:account')}
               onTasks={(intent='')=>navigate(intent?'Tasks:'+intent:'Tasks')}/>
           : selected === 'Habits' ?
             <CadenceView key={route} initialId={entryIntent} routines={mode==='routines'} onMode={setPracticeMode} onAccount={()=>navigate('Settings:account')}/>

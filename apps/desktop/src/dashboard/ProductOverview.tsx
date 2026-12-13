@@ -1,3 +1,5 @@
+import {AgendaPreview,FinancePreview,FilesPreview,NotesPreview,TrackingPreview,offsetDay} from './Previews';
+import {call as fileCall,type FilePage} from '../files/client';
 import {TaskCompletion,WeekProgress} from './ProgressCharts';
 import {StickyNote,CalendarDays} from 'lucide-react';
 import {NotificationSummary} from '../notifications/NotificationSummary';
@@ -6,7 +8,7 @@ import {LayoutEditor} from './Settings';
 import type {Layout,Widget} from './preferences';
 import {SlidersHorizontal} from 'lucide-react';
 import {CadenceDay} from '../cadence/CadenceDay';
-import { workspaceSummary, summaryDates, type WorkspaceSummary } from '../workspace/summary';
+import { dayKey, workspaceSummary, summaryDates, type WorkspaceSummary } from '../workspace/summary';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ArrowRight, CalendarClock, CheckCheck, FolderKanban, RefreshCw, Target } from 'lucide-react';
 import { loginStore } from '../identity/login';
@@ -31,6 +33,10 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
   const [overdue,setOverdue]=useState<Task[]>([]);
   const [projects,setProjects]=useState<Entry[]>([]);
   const [money,setMoney]=useState<{income:number;expense:number}|null>(null);
+  const showAgenda=!layout.hidden.includes('agenda');
+  const showFiles=!layout.hidden.includes('files');
+  const [files,setFiles]=useState<FilePage|null>(null);
+  const [agenda,setAgenda]=useState<CalendarEvent[]|null>(null);
   const showRecent=!layout.hidden.includes('recentNotes');
   const [recentNotes,setRecentNotes]=useState<Entry[]>([]);
   const showFinance=!layout.hidden.includes('finance');
@@ -54,38 +60,57 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
     setLoading(true); setError('');
     const dates=summaryDates();
     const filters={query:'',status:'open',priority:'all',sort:'due',...dates};
-    Promise.all([listTasks(owner,0,null,{...filters,date:'today'}),listTasks(owner,0,null,{...filters,date:'week'}),listEvents(owner,dates.today,dates.today),workspaceSummary(owner),goalSummary(owner),listEntries(owner,'note','',0,'pinned'),listTasks(owner,0,null,{...filters,date:'overdue'}),listEntries(owner,'project','',0,'active'),showFinance?financeTotals(owner,today.slice(0,7)).catch(()=>null):null,
-      showRecent?listEntries(owner,'note','',0,'all','recent'):null])
-      .then(([todayPage,soonPage,eventItems,stats,goalItems,notePage,late,activeProjects,rows,recent])=>{if(active){setOverdue(late.items);setProjects(activeProjects.items);setMoney(rows?.reduce((sum,row)=>{sum[row.kind]+=row.amountCents;return sum;},{income:0,expense:0})??null);setTasks(todayPage.items);setSoon(soonPage.items);setEvents(eventItems);setSummary(stats);setGoals(goalItems);setNotes(notePage.items);setRecentNotes(recent?.items??[]);}})
+    const calendar=showAgenda
+      ?listEvents(owner,today,dayKey(offsetDay(today,6))).then(all=>({all,today:all.filter(e=>e.eventDate===today)}))
+        .catch(async()=>({all:null,today:await listEvents(owner,today,today)}))
+      :listEvents(owner,today,today).then(items=>({all:null,today:items}));
+    Promise.all([
+      listTasks(owner,0,null,{...filters,date:'today'}),
+      listTasks(owner,0,null,{...filters,date:'week'}),
+      calendar,workspaceSummary(owner),goalSummary(owner),
+      listEntries(owner,'note','',0,'pinned'),
+      listTasks(owner,0,null,{...filters,date:'overdue'}),
+      listEntries(owner,'project','',0,'active'),
+      showFinance?financeTotals(owner,today.slice(0,7)).catch(()=>null):null,
+      showRecent?listEntries(owner,'note','',0,'all','recent').catch(()=>null):null,
+      showFiles?fileCall<FilePage>('files_list',owner,{folder:'all',note:'',query:'',trashed:false,offset:0,orderedIds:null}).catch(()=>null):null,
+    ]).then(([todayPage,soonPage,eventItems,stats,goalItems,notePage,late,activeProjects,rows,recent,filePage])=>{
+      if(!active)return;
+      setOverdue(late.items);setProjects(activeProjects.items);
+      setMoney(rows?.reduce((sum,row)=>{sum[row.kind]+=row.amountCents;return sum;},{income:0,expense:0})??null);
+      setTasks(todayPage.items);setSoon(soonPage.items);setEvents(eventItems.today);setAgenda(eventItems.all);
+      setSummary(stats);setGoals(goalItems);setNotes(notePage.items);setRecentNotes(recent?.items??[]);setFiles(filePage);
+    })
       .catch(() => { if (active) setError('Genel bakış yüklenemedi. Yeniden dene.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [owner.projectRef, owner.userId, refresh,today,showFinance,showRecent]);
+  }, [owner.projectRef, owner.userId, refresh,today,showFinance,showRecent,showAgenda,showFiles]);
 
   const todayTasks=tasks;
   const todayEvents=events;
   const activeGoals = goals?.upcoming ?? [];
-  const currency=(n:number)=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n/100);
   const cards:Record<Widget,React.ReactNode>={
     metrics:<div className="overview-metrics"><button onClick={() => navigate('Calendar')}><CalendarClock/><span><strong>{(summary?.today ?? 0)+events.length}</strong> bugün</span></button><button onClick={() => navigate('Tasks:overdue')}><CheckCheck/><span><strong>{summary?.overdue ?? 0}</strong> geciken görev</span></button><button onClick={() => navigate('Projects')}><FolderKanban/><span><strong>{summary?.activeProjects ?? 0}</strong> aktif proje</span></button><button onClick={() => navigate('Goals')}><Target/><span><strong>{goals?.active ?? 0}</strong> aktif hedef</span></button></div>,
     today:<article className="panel"><div className="section-heading"><h2>Bugünün planı</h2><button className="text-button" onClick={() => navigate('Calendar')}>Takvim <ArrowRight size={14}/></button></div>{todayTasks.length || todayEvents.length ? <ul className="overview-list">{todayEvents.slice(0,5).map(event => <li key={`event-${event.id}-${event.occurrenceDate}`}><span>{event.startTime ?? 'Tüm gün'}</span><button className="text-button" onClick={()=>navigate(`Calendar:record:${event.id}`)}>{event.title}</button></li>)}{todayTasks.slice(0,5).map(task => <li key={`task-${task.id}`}><span>Görev</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <button className="text-button plan-today" onClick={()=>navigate('Tasks:new-date:'+today)}>+ Bugüne görev ekle</button>}{((summary?.today ?? 0) > 5 || events.length > 5) && <p className="section-description">Tüm planları takvimde görebilirsin.</p>}</article>,
     upcoming:<article className="panel"><div className="section-heading"><h2>Sıradaki işler</h2><button className="text-button" onClick={() => navigate('Tasks:week')}>Görevler <ArrowRight size={14}/></button></div>{soon.length ? <ul className="overview-list">{soon.slice(0, 5).map(task => <li key={task.id}><span>{new Date(`${task.dueDate}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <p className="section-description">Yaklaşan görev yok.</p>}</article>,
     completion:summary&&<TaskCompletion summary={summary} open={()=>navigate('Tasks:stats')}/>,
     weekly:summary&&<WeekProgress summary={summary} today={today} open={()=>navigate('Calendar')}/>,
-    notes:<article className="panel analytics-goals"><div className="section-heading"><h2>Sabit notlar</h2><button className="text-button" onClick={()=>navigate('Notes:pinned')}>Notları aç <ArrowRight size={14}/></button></div>{notes.length?<ul className="overview-list projects">{notes.slice(0,5).map(note=><li key={note.id}><button className="text-button" onClick={()=>navigate(`Notes:record:${note.id}`)}>{note.title}</button><span>{new Date(note.updatedAt).toLocaleDateString('tr-TR')}</span></li>)}</ul>:<p className="section-description">Sabit not yok.</p>}</article>,
-    recentNotes:<article className="panel analytics-goals"><div className="section-heading"><h2>Son düzenlenen notlar</h2><button className="text-button" onClick={()=>navigate('Notes')}>Notları aç <ArrowRight size={14}/></button></div>{recentNotes.length?<ul className="overview-list projects">{recentNotes.slice(0,5).map(note=><li key={note.id}><button className="text-button" onClick={()=>navigate(`Notes:record:${note.id}`)}>{note.title}</button><span>{new Date(note.updatedAt).toLocaleDateString('tr-TR')}</span></li>)}</ul>:<p className="section-description">Henüz not yok.</p>}</article>,
-    goals:<article className="panel analytics-goals"><div className="section-heading"><h2>Öncelikli hedefler</h2><button className="text-button" onClick={() => navigate('Goals')}>Tümü <ArrowRight size={14}/></button></div>{activeGoals.length ? <ul className="overview-list projects">{activeGoals.slice(0, 5).map(goal => <li key={goal.id}><button className="text-button" onClick={()=>navigate(`Goals:record:${goal.id}`)}>{goal.title}</button><span>%{(goal.source?.percent??goal.progress)}</span></li>)}</ul> : <p className="section-description">Aktif hedef yok.</p>}</article>,
-    habits:<CadenceDay hideEmpty={layout.hideEmpty} owner={owner} day={today}/>,
+    agenda:<AgendaPreview todayVisible={!layout.hidden.includes('today')} today={today} events={agenda} navigate={navigate}/>,
+    progress:summary&&goals&&<TrackingPreview summary={summary} goals={goals} navigate={navigate}/>,
+    files:<FilesPreview files={files} navigate={navigate}/>,
+    notes:<NotesPreview notes={notes} pinned navigate={navigate}/>,
+    recentNotes:<NotesPreview notes={recentNotes} navigate={navigate}/>,
+    goals:<article className="panel analytics-goals"><div className="section-heading"><h2>Öncelikli hedefler</h2><button className="text-button" onClick={() => navigate('Goals')}>Tümü <ArrowRight size={14}/></button></div>{activeGoals.length ? <ul className="overview-list projects">{activeGoals.slice(0, 5).map(goal => <li key={goal.id}><button className="text-button" onClick={()=>navigate(`Goals:record:${goal.id}`)}>{goal.title}</button><span className="goal-meter"><progress aria-label={goal.title} value={goal.source?.percent??goal.progress} max={100}/>%{goal.source?.percent??goal.progress}</span></li>)}</ul> : <p className="section-description">Aktif hedef yok.</p>}</article>,
+    habits:<CadenceDay onOpen={()=>navigate('Habits')} hideEmpty={layout.hideEmpty} owner={owner} day={today}/>,
     reminders:<NotificationSummary hideEmpty={layout.hideEmpty} onOpen={()=>navigate('Notifications')}/>,
     overdue:<article className="panel"><div className="section-heading"><h2>Geciken görevler</h2><button className="text-button" onClick={()=>navigate('Tasks:overdue')}>Tümü →</button></div>
       {overdue.length?<ul className="overview-list">{overdue.slice(0,5).map(t=><li key={t.id}><span>{new Date(t.dueDate+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><button className="text-button" onClick={()=>navigate('Tasks:record:'+t.id)}>{t.title}</button></li>)}</ul>:<p className="section-description">Geciken görev yok.</p>}</article>,
     projects:<article className="panel"><div className="section-heading"><h2>Aktif projeler</h2><button className="text-button" onClick={()=>navigate('Projects')}>Tümü →</button></div>
       {projects.length?<ul className="overview-list projects">{projects.slice(0,5).map(p=><li key={p.id}><button className="text-button" onClick={()=>navigate('Projects:record:'+p.id)}>{p.title}</button><span>{new Date(p.updatedAt).toLocaleDateString('tr-TR')}</span></li>)}</ul>:<p className="section-description">Aktif proje yok.</p>}</article>,
-    finance:<article className="panel"><div className="section-heading"><h2>Aylık finans özeti</h2><button className="text-button" onClick={()=>navigate('Finance:month:'+today.slice(0,7))}>Finans →</button></div>
-      {money?<dl className="widget-money"><dt>Gelir</dt><dd>{currency(money.income)}</dd><dt>Gider</dt><dd>{currency(money.expense)}</dd><dt>Net</dt><dd>{currency(money.income-money.expense)}</dd></dl>:<p role="status">Finans özeti alınamadı. Yeniden dene.</p>}</article>,
+    finance:money?<FinancePreview money={money} open={()=>navigate('Finance:month:'+today.slice(0,7))}/>:<p role="status">Finans özeti alınamadı. Yeniden dene.</p>,
   };
   const empty:Partial<Record<Widget,boolean>>={
-    upcoming:!soon.length,notes:!notes.length,recentNotes:!recentNotes.length,
+    files:files?.total===0,upcoming:!soon.length,notes:!notes.length,recentNotes:!recentNotes.length,
     goals:!activeGoals.length,overdue:!overdue.length,projects:!projects.length,
   };
   const visible=layout.order.filter(key=>!layout.hidden.includes(key)&&(!layout.hideEmpty||!empty[key]));

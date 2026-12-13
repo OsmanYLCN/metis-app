@@ -2,11 +2,13 @@ import { useState } from 'react';
 
 export const widgets = {
   completion:'Görev durumu',weekly:'Haftalık ilerleme',
-  metrics: 'Günün özeti', today: 'Bugünün planı', upcoming: 'Sıradaki işler',
+  metrics: 'Günün özeti',
+  agenda:'Takvim önizlemesi', progress:'Hedef ve proje ilerlemesi',
+  recentNotes:'Son düzenlenen notlar', files:'Dosyalar ve klasörler',
+  today: 'Bugünün planı', upcoming: 'Sıradaki işler',
   habits: 'Alışkanlıklar ve rutinler', reminders: 'Hatırlatmalar',
   notes: 'Sabit notlar', goals: 'Öncelikli hedefler', overdue: 'Geciken görevler',
   projects: 'Aktif projeler', finance: 'Aylık finans özeti',
-  recentNotes:'Son düzenlenen notlar',
 };
 export type Widget = keyof typeof widgets;
 export type Theme = 'system'|'dark'|'light';
@@ -29,7 +31,7 @@ export type Layout = {
   hideEmpty:boolean;personalGreeting:boolean;pinned:string[]; quick:QuickKind; showDate:boolean; showShortcuts:boolean;
   scale:100|110|120; reduceMotion:boolean; order:Widget[]; hidden:Widget[]; compact:boolean; start:string; months:3|6|12};
 const keys = Object.keys(widgets) as Widget[];
-export const defaults:Layout = {hideEmpty:true,personalGreeting:true,order:keys, hidden:['finance','projects','recentNotes'], compact:false, start:'Dashboard', months:6,
+export const defaults:Layout = {hideEmpty:true,personalGreeting:true,order:keys, hidden:['finance','projects'], compact:false, start:'Dashboard', months:6,
   pinned:everyday, quick:'task', showDate:true, showShortcuts:true, scale:100, reduceMotion:false};
 const storageKey = 'metis-layout-v1';
 export function readLayout(names:string[]):Layout {
@@ -46,6 +48,10 @@ export function readLayout(names:string[]):Layout {
       }
       order.unshift('completion');
     }
+    // Place new previews after the original summary without reordering existing widgets.
+    const additions = (['agenda','progress','files'] as const).filter(k=>!data.order.includes(k));
+    for(const key of additions) order.splice(order.indexOf(key),1);
+    order.splice(order.indexOf('metrics')+1,0,...additions);
     const hidden = keys.filter(k=>data.hidden.includes(k)||(!data.order.includes(k)&&defaults.hidden.includes(k)));
     const pinned=menuItems(data,names);
     const start=legacyGroups[data.start]??data.start;
