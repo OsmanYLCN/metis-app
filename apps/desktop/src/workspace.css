@@ -56,12 +56,12 @@
   padding:0; min-width:0; min-height:0;
 }
 .main-layout main :is(.goal-card,.finance-metrics article,.budget-list article,.notification-card,
-  .project-progress-card,.work-card,.automation-tile,.note-tile,.files-cloud,.automation-preview,
+  .project-progress-card,.work-card,.automation-tile,.files-cloud,.automation-preview,
   .assistant-action-receipt,.task-editor,.work-kanban>section,.work-kanban .work-card) {
   border:0; border-top:1px solid var(--border); border-radius:0;
   padding:16px 0; background:transparent;box-shadow:none;
 }
-.main-layout main :is(.note-tile,.automation-tile,.work-card,.workspace-item):is(:hover,.selected) { background:var(--accent-soft); }
+.main-layout main :is(.automation-tile,.work-card,.workspace-item):is(:hover,.selected) { background:var(--accent-soft); }
 .main-layout main :is(.goal-cards,.work-cards,.budget-list,.analytics-columns,.finance-columns,.automation-library,.money-accounts) {
   display:grid;grid-template-columns:minmax(0,1fr);gap:0;
 }
@@ -108,20 +108,18 @@
 .main-layout .product-overview .layout-editor h2 { font-size:16px; }
 
 /* Keep a single list or editor in view. Secondary controls unfold in place. */
-.main-layout main :is(.workspace-columns,.notes-layout) {display:block}
-.main-layout main :is(.workspace-columns,.notes-layout)>[hidden] {display:none}
-.main-layout main .notes-library {position:static;}
-.main-layout main .notes-layout .notes-editor {border:0;padding:0}
+.main-layout main .workspace-columns {display:block}
+.main-layout main .workspace-columns>[hidden] {display:none}
 .main-layout .workspace-editor {padding:0}
-.main-layout main :is(.notes-list,.workspace-list) {max-height:none;overflow:visible;gap:0}
+.main-layout main .workspace-list {max-height:none;overflow:visible;gap:0}
 .library-actions { display:flex; align-items:center; flex-wrap:wrap;gap:14px;margin-bottom:16px; }
 .notes-board .library-actions {margin-bottom:0}
 .main-layout main .library-actions select {width:auto;max-width:100%;min-height:36px;padding:8px 10px}
 .library-actions .primary-button {min-height:36px;padding:9px 14px}
-.main-layout main :is(.notes-library,.workspace-list-panel)>.workspace-search {
+.main-layout main .workspace-list-panel>.workspace-search {
   padding:0 10px;max-width:100%;background:transparent;border:1px solid var(--border-strong);border-radius:8px;
 }
-.main-layout main :is(.notes-library,.workspace-list-panel)>.workspace-search input {
+.main-layout main .workspace-list-panel>.workspace-search input {
   color:var(--text); border:none;flex:1; min-width:0; padding:10px 0;
   background:none;box-shadow:none;outline:none; font-size:14px;
 }
@@ -142,11 +140,8 @@
   display:block;max-width:100%;width:100%;min-width:0;
   background:var(--page);color:var(--text);padding:9px;border:1px solid var(--border-strong);border-radius:7px;
 }
-.main-layout main :is(.notes-library,.workspace-list-panel) :is(.section-heading,.workspace-list-head) {margin:14px 0;color:var(--muted)}
-.main-layout .notes-library .note-tile {width:100%;text-align:left;padding-inline:6px}
-.main-layout .notes-library .note-tile p {margin:5px 0;line-height:1.5}
-.main-layout .notes-library .note-tile small {color:var(--muted)}
-.main-layout .notes-library>p,.main-layout .workspace-list-empty {padding:25px 0;margin:0;color:var(--muted);font-size:14px;text-align:left;border-top:1px solid var(--border)}
+.main-layout main .workspace-list-panel :is(.section-heading,.workspace-list-head) {margin:14px 0;color:var(--muted)}
+.main-layout .workspace-list-empty {padding:25px 0;margin:0;color:var(--muted);font-size:14px;text-align:left;border-top:1px solid var(--border)}
 .main-layout main .task-form .list-options {margin:0}
 .main-layout main .list-options .task-planning-fields {margin-top:14px}
 .main-layout main .calendar-layout {display:block;}
@@ -169,9 +164,6 @@
 .calendar-agenda {scroll-margin-top:18px}
 .calendar-agenda:focus {outline:none}
 .main-layout main .workspace-list-head {padding:0;align-items:center;font-size:12px;}
-.main-layout main .notes-library .workspace-search {display:flex;gap:9px;align-items:center}
-.main-layout main .notes-library .workspace-search input {width:auto}
-.main-layout main .notes-library .workspace-search:focus-within {border-color:var(--muted)}
 .main-layout .widget-grid>.widget .overview-metrics button {min-width:0}
 
 .section-tabs { margin-top:-10px; }

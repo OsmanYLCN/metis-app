@@ -2,7 +2,7 @@
 export const sections:Record<string,[string,string][]> = {
   Tasks:[['Tasks','Görevlerim'],['Projects','Projeler'],['Tasks:board','Pano'],['Tasks:stats','İstatistikler']],
   Habits:[['Habits','Alışkanlıklar'],['Goals','Hedefler'],['Habits:routines','Rutinler'],['Habits:stats','İstatistikler']],
-  Notes:[['Notes','Tüm notlar'],['Notes:pinned','Sabitlenenler'],['Notes:collections','Koleksiyonlar'],['Notes:archive','Arşiv']],
+  Notes:[['Notes','Tüm notlar'],['Notes:pinned','Sabitlenenler'],['Notes:collections','Koleksiyonlar'],['Notes:archive','Arşiv'],['Notes:trash','Çöp kutusu']],
   Finance:[['Finance','Özet'],['Finance:transactions','İşlemler'],['Finance:accounts','Hesaplar'],['Finance:budgets','Bütçeler'],['Finance:reports','Raporlar']],
   Files:[['Files','Tüm dosyalar'],['Files:recent','Son kullanılanlar'],['Files:favorites','Favoriler'],['Files:trash','Çöp kutusu']],
 };

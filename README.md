@@ -20,6 +20,10 @@ Sol menüyü üst çubuktaki düğmeyle veya **Ctrl+B** ile daraltabilirsin. **A
 
 Metis açıkken bağlantı varsa desteklenen kayıtlar ve silmeler otomatik eşitlenir. Önceden bekleyen yerel değişiklikler de buna dahildir. Çevrimdışıyken değişiklikler cihazda kalır. [Oturum, kapsam ve kurtarma](docs/automatic-sync-recovery.md).
 
+**Notlar** bölümünde **Yeni not** ile boş bir sayfa açabilir, yanındaki oktan şablon seçebilirsin. Satır başında `/` yazıp komut ara. Ok tuşlarıyla seç ve Enter ile ekle. **Özellikler** altında koleksiyon, etiket ve not durumu bulunur.
+
+İlk kaydı **Ctrl+S** ile yap. Aktif notlarda özellikler kapalıyken değişiklikler yazmaya ara verdiğinde otomatik kaydedilir. Durum değişikliği ve geçmişten aldığın sürüm için **Kaydet** düğmesini kullan.
+
 ## Güncel gerçek kapsam
 
 | Alan | Yerel çalışma | Merkezi veri |

@@ -26,5 +26,20 @@ export function NotePreview({body,onToggle,disabled=false}:{body:string;onToggle
   const bullet=/^\s*([-*]|\d+[.)]) (.*)$/.exec(line);if(bullet){blocks.push(<p className="note-bullet" key={key}><span>{bullet[1]==='-'||bullet[1]==='*'?'•':bullet[1]}</span>{inline(bullet[2])}</p>);continue}
   blocks.push(<p key={key}>{inline(line||' ')}</p>);
  }
- return <div className="note-preview" aria-label="Not önizlemesi">{!body.trim()?<p>Önizlenecek içerik yok.</p>:<>{checks>0&&<p className="section-description">{done}/{checks} madde tamamlandı · İşaretlemeler Kaydet ile uygulanır.</p>}{headings.length>1&&<nav className="note-outline" aria-label="Not başlıkları">{headings.map(h=><button type="button" className="text-button" key={h.index} onClick={()=>{const el=document.getElementById(`note-line-${h.index}`);el?.scrollIntoView({block:'nearest',behavior:'smooth'});el?.focus({preventScroll:true})}}>{h.title}</button>)}</nav>}{blocks}</>}</div>
+ return <div className="note-preview" aria-label="Not önizlemesi">
+  {!body.trim()?<p>Önizlenecek içerik yok.</p>:<>
+    {checks>0&&<p className="section-description">{done}/{checks} madde tamamlandı</p>}
+    {headings.length>1&&<details className="note-contents">
+      <summary>İçindekiler · {headings.length}</summary>
+      <nav className="note-outline" aria-label="Not başlıkları">{headings.map(h=>
+        <button type="button" className="text-button" key={h.index} onClick={()=>{
+          const el=document.getElementById('note-line-'+h.index);
+          el?.scrollIntoView({block:'center'});
+          el?.focus({preventScroll:true});
+        }}>{h.title}</button>
+      )}</nav>
+    </details>}
+    {blocks}
+  </>}
+ </div>
 }

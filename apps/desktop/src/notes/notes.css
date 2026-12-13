@@ -1,0 +1,131 @@
+/* Library */
+.notes-board {container:notes / inline-size;min-width:0;--ink-soft:color-mix(in srgb,var(--text) 8%,transparent)}
+.notes-board :is(button,summary) {transition:background .14s,color .14s}
+.notes-board :is(input,select,textarea) {color:var(--text);background:var(--page);min-width:0;max-width:100%}
+.notes-board .library-actions,.note-search,.note-create,.note-count-line,.note-empty>div,.note-top,.note-state,.note-sub,.note-sub>div,.note-format,.notes-find,.collection-strip {
+  display:flex;align-items:center;gap:6px;
+}
+.notes-board .library-actions {flex-wrap:nowrap;gap:6px;margin:0}
+.note-search {min-width:0;flex:1;color:var(--muted);gap:10px}
+.note-search input {flex:1;padding:9px 0;border:0;outline:0;background:transparent;font-size:14px}
+.note-search input::placeholder,.note-title::placeholder,.note-canvas textarea::placeholder {color:var(--muted);opacity:.82}
+.note-search:focus-within {color:var(--text);box-shadow:0 1px var(--muted)}
+.notes-board .icon-button,.note-menu summary,.note-format button,.note-sub button,.note-empty button,.collection-strip button {
+  min-height:31px;min-width:30px;border:0;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  color:var(--muted);background:transparent;font-weight:500;padding:6px;cursor:pointer;
+}
+.notes-board :is(.icon-button,.note-format button,.note-sub button,.note-empty button,.collection-strip button,.note-menu summary):is(:hover,[aria-pressed=true],[data-on=true]),.note-menu[open] summary {background:var(--ink-soft);color:var(--text)}
+.note-create {gap:0;margin-left:6px}
+.notes-board .note-create .primary-button,.note-create .note-menu summary {min-height:35px;height:35px;border:0;padding:0 11px;font-size:13px;color:var(--button-text);background:var(--button)}
+.notes-board .note-create .primary-button {border-radius:7px 0 0 7px;gap:6px}
+.note-create .note-menu summary {padding:0 6px;border-radius:0 7px 7px 0;border-left:1px solid var(--border-strong)}
+.notes-board .note-create :is(summary,.primary-button):hover {background:var(--button-hover);color:var(--button-text)}
+.note-menu {position:relative}
+.note-menu summary {list-style:none}
+.note-menu summary::-webkit-details-marker {display:none}
+.note-dropdown {
+  position:absolute;top:calc(100% + 6px);right:0;z-index:6;background:var(--surface);
+  border-radius:10px;border:1px solid var(--border-strong);width:min(230px,86cqw);padding:5px;box-shadow:0 10px 30px #0002;
+}
+.note-dropdown small {display:block;padding:7px 9px;color:var(--muted);font-size:12px}
+.note-dropdown button {display:flex;align-items:center;gap:10px;padding:9px;border-radius:6px;width:100%;background:none;border:0;font-size:14px;font-weight:450}
+.note-dropdown button svg {color:var(--muted)}
+.note-dropdown button:hover,.note-dropdown [aria-selected=true] {background:var(--ink-soft)}
+.note-dropdown hr {border:0;border-top:1px solid var(--border);margin:5px}
+.note-count-line {justify-content:space-between;min-height:38px;color:var(--muted);border-bottom:1px solid var(--border)}
+.note-count-line small,.note-count-line .text-button {font-size:12px}
+.note-filter-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));align-items:end;gap:12px;margin:16px 0}
+.note-filter-options label {display:grid;gap:6px;font-size:12px;color:var(--muted);min-width:0}
+.note-filter-options .pin-filter {display:flex;align-items:center;min-height:36px}
+.note-filter-options :is(select,input:not([type=checkbox])),.notes-find input,.notes-versions select {
+  border:1px solid var(--border-strong);border-radius:6px;padding:8px 9px;font-size:14px;width:100%;
+}
+.collection-strip {flex-wrap:wrap;padding-top:14px;color:var(--muted)}
+.collection-strip button {font-size:13px;overflow-wrap:anywhere}
+.notes-list {display:grid;min-width:0;grid-template-columns:minmax(0,1fr)}
+.notes-board .note-tile {
+  display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,30%) auto;align-items:center;gap:14px;
+  border:0;border-bottom:1px solid var(--border);background:none;text-align:left;padding:15px 7px;font:inherit;
+}
+.note-tile:hover {background:var(--ink-soft)}
+.note-tile svg,.note-tile small,.note-cell-meta,.note-cell span {color:var(--muted)}
+.note-cell {display:grid;gap:5px;min-width:0}
+.note-cell strong {font-size:15px;font-weight:600}
+.note-cell span {font-size:13px}
+.note-cell>*,.note-cell-meta span,.note-sub .text-button span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-cell-meta {display:flex;gap:10px;font-size:12px;justify-content:end}
+.note-tile small {font-size:12px;text-align:right;min-width:82px}
+.note-empty {text-align:center;padding:clamp(48px,10vh,110px) 0 20px;color:var(--muted)}
+.note-empty h2 {color:var(--text);font-size:21px;letter-spacing:-.4px;margin:13px 0 20px}
+.note-empty>div {justify-content:center;flex-wrap:wrap}
+.note-empty button {padding:9px 11px;font-size:14px}
+
+/* Document */
+.main-layout main:has(.note-document) :is(.page-heading,.section-tabs) {display:none}
+.app-shell .main-layout main:has(.note-document) {padding-top:13px}
+.note-top {min-height:46px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.note-top .text-button {font-size:14px}
+.note-top .primary-button {padding:7px 13px;font-size:13px;min-height:32px;white-space:nowrap}
+.note-state,.note-message,.notes-find small {color:var(--muted);font-size:12px}
+.note-state {margin:0 5px 0 auto;gap:4px}
+.notes-find {margin:12px 0;flex-wrap:wrap}
+.notes-find input {width:min(180px,100%)}
+.note-page,.note-files {max-width:760px;margin:0 auto}
+.note-page.split,.note-page.split+.note-files {max-width:none}
+.notes-board .note-title {display:block;font:inherit;font-size:clamp(27px,4cqw,37px);letter-spacing:-1.1px;font-weight:680;line-height:1.32;
+  padding:0;width:100%;border:0;outline:0;background:none;margin:clamp(24px,5vh,60px) 0 12px}
+.note-title:focus-visible {caret-color:var(--text)}
+.note-sub {justify-content:space-between;gap:8px;border-bottom:1px solid var(--border);padding-bottom:10px}
+.note-sub .text-button {font-size:13px;justify-content:start;min-width:0;padding-inline:4px}
+.note-sub .text-button svg {flex:none}
+.note-sub .text-button span {white-space:pre}
+.note-sub>div {flex:none;gap:3px}
+.note-sub>div button {font-size:12px;padding:6px 9px}
+.note-format {gap:2px;flex-wrap:wrap;padding:8px 0}
+.note-format i {height:15px;border-left:1px solid var(--border-strong);margin:0 6px}
+.notes-writing {display:grid;grid-template-columns:minmax(0,1fr);margin-top:10px}
+.notes-writing.split {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.note-canvas {position:relative}
+.notes-board .note-canvas textarea,.notes-board .notes-writing .note-preview {
+  width:100%;min-width:0;display:block;font-family:var(--font-sans);font-weight:450;line-height:1.8;font-size:16px;
+  margin:0;padding:0 0 24px;min-height:clamp(245px,42vh,540px);max-height:none;resize:none;
+  border:0;background:none;overflow-wrap:anywhere;tab-size:2;outline:none;
+}
+.notes-board .note-canvas textarea {field-sizing:content;white-space:pre-wrap}
+@supports not (field-sizing:content){.notes-board .note-canvas textarea {resize:vertical;min-height:52vh}}
+.notes-board .notes-writing.split .note-preview {padding-left:18px;border-left:1px solid var(--border);border-radius:0}
+.notes-board .note-preview :is(h2,h3,h4) {line-height:1.3;margin:20px 0 10px}
+.notes-board .note-preview h2 {font-size:25px}
+.notes-board .note-preview h3 {font-size:20px}
+.notes-board .note-preview p {margin:0;line-height:1.8}
+.notes-board .note-preview .note-check {display:flex;align-items:baseline;gap:9px}
+.note-check:has(input:checked) span {color:var(--muted);text-decoration:line-through}
+.note-contents {font-size:13px;color:var(--muted);margin:10px 0 18px}
+.note-contents summary {cursor:pointer;width:fit-content}
+.note-contents .note-outline {display:grid;justify-items:start;gap:5px;max-height:230px;overflow:auto;margin:10px 0}
+.note-contents .note-outline button {text-align:left;overflow-wrap:anywhere;font-size:14px}
+.note-document .note-preview h2:focus,.note-document .note-preview h3:focus {outline:none}
+.notes-board .note-check input {accent-color:var(--text)}
+.note-dropdown.slash-palette {max-height:min(245px,40vh);width:min(220px,100%);overflow:auto;overscroll-behavior:contain;right:auto}
+.note-footer {font-size:12px;flex-direction:row;flex-wrap:wrap;padding:14px 0}
+.note-files,.notes-versions {border-top:1px solid var(--border);padding:12px 0;color:var(--muted);font-size:13px}
+.note-files>summary,.notes-versions>summary {cursor:pointer;width:fit-content}
+.note-files>summary svg {vertical-align:middle;margin:0 4px}
+.note-files .note-attachments {margin:12px 0 0;border:0;padding-top:0;color:var(--text)}
+.notes-versions select {margin:14px 0 0}
+.notes-versions pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+@container notes (max-width:700px){
+  .notes-writing.split {grid-template-columns:minmax(0,1fr)}
+  .notes-board .notes-writing.split .note-preview {border:0;border-top:1px solid var(--border);padding:10px 0 0}
+  .notes-board .note-tile {grid-template-columns:18px minmax(0,1fr) auto;gap:10px}
+  .note-tile .note-cell-meta {display:none}
+}
+@container notes (max-width:480px){
+  .note-sub>div button span,.note-state svg {display:none}
+  .note-top {gap:3px;flex-wrap:wrap}
+  .note-menu .note-dropdown {right:-55px}
+  .note-create .note-dropdown {right:0}
+  .notes-board .library-actions {flex-wrap:wrap}
+  .note-search {min-width:110px}
+  .note-tile small {font-size:11px;min-width:65px}
+}

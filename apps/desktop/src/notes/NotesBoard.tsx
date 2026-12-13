@@ -1,63 +1,131 @@
-import {FileBoard} from '../files/FilesView';
 import {useEffect,useRef,useState} from 'react';
-import {Plus,Search,Download,Upload,Archive,Trash2,Pin} from 'lucide-react';
+import {BookOpen,ChevronDown,FileText,Folder,NotebookPen,Pin,Plus,RefreshCw,Search,SlidersHorizontal,Upload,Users,X} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
-import {NotePreview} from '../workspace/NotePreview';
 import {blank,call,templates,type Note,type NoteRecord,type NotePage} from './client';
+import {NoteDocument} from './NoteDocument';
+import './notes.css';
+
+const templateIcons=[FileText,Users,NotebookPen,BookOpen];
+const shortDate=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short',year:'numeric'});
+function newRecord(payload:Note):NoteRecord {
+  return {id:crypto.randomUUID().replaceAll('-',''),digest:'',payload};
+}
 
 export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:string;owner:TaskOwner;startNew?:boolean;initialId?:string}){
- const [query,setQuery]=useState(''),[collection,setCollection]=useState(''),[tag,setTag]=useState(''),[life,setLife]=useState(view==='archive'?'archived':'active'),[pinned,setPinned]=useState(view==='pinned'),[sort,setSort]=useState('updated'),[offset,setOffset]=useState(0);
- const [data,setData]=useState<NotePage|null>(null),[refresh,setRefresh]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [record,setRecord]=useState<NoteRecord|null>(null),[draft,setDraft]=useState<Note|null>(null),[tagsText,setTagsText]=useState(''),[mode,setMode]=useState<'edit'|'split'|'preview'>('edit'),[template,setTemplate]=useState(0);
- const [find,setFind]=useState(''),[replace,setReplace]=useState(''),[finder,setFinder]=useState(false),[version,setVersion]=useState('');
- const editor=useRef<HTMLTextAreaElement>(null),lock=useRef(false),alive=useRef(true);
- const dirty=!!draft&&!!record&&((!record.digest&&!!(draft.title||draft.body))||JSON.stringify(draft)!==JSON.stringify(record.payload)||tagsText!==record.payload.library.tags.join(', '));
- useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
- useEffect(()=>{const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-workspace-updated',wake);return()=>window.removeEventListener('metis-workspace-updated',wake)},[]);
- useEffect(()=>{let live=true;setLoading(true);const timer=setTimeout(()=>{call<NotePage>('notes_list',owner,{query,collection,tag,lifecycle:life,pinned,sort,offset}).then(v=>{if(live){setData(v)}}).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)})},160);return()=>{live=false;clearTimeout(timer)}},[owner.projectRef,owner.userId,query,collection,tag,life,pinned,sort,offset,refresh]);
- useEffect(()=>{if(initialId)void open(initialId);else if(startNew)create(0);},[initialId,startNew]);
- useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
- function accept(r:NoteRecord){setRecord(r);setDraft(structuredClone(r.payload));setTagsText(r.payload.library.tags.join(', '));setVersion('');}
- function abandon(){return (!dirty&&!document.querySelector('.note-attachments[data-workspace-dirty="true"]'))||window.confirm('Kaydedilmemiş not veya ek düzenlemesinden vazgeçilsin mi?')}
- async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await action()}catch(e){if(alive.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{lock.current=false;if(alive.current)setBusy(false)}}
- function create(n=template,p?:Note){if(lock.current||!abandon())return;const value=p??{...blank(),title:templates[n].title,body:templates[n].body};const payload={...value,pinned:pinned||value.pinned,library:{...value.library,collection:collection||value.library.collection}};accept({id:crypto.randomUUID().replaceAll('-',''),payload,digest:''});setNotice(p?'İçe aktarılan içerik taslak. Kontrol edip kaydet.':'');}
- async function open(id:string){if(lock.current||!abandon())return;await run(async()=>{const r=await call<NoteRecord>('notes_get',owner,{id});if(alive.current){accept(r);setNotice('')}})}
- async function save(){if(!draft||!record)return;const payload={...draft,title:draft.title.trim(),library:{...draft.library,collection:draft.library.collection.trim(),tags:tagsText.split(',').map(v=>v.trim()).filter(Boolean)}};await run(async()=>{const r=await call<NoteRecord>('notes_save',owner,{id:record.id,digest:record.digest,payload});if(alive.current){accept(r);setRefresh(n=>n+1);setNotice('Not kaydedildi. Eşitleme açıksa gönderim sırasına alınır.')}window.dispatchEvent(new Event('metis-workspace-updated'));})}
- async function importFile(){if(lock.current||!abandon())return;await run(async()=>{const p=await call<Note|null>('notes_import',owner);if(p&&alive.current){accept({id:crypto.randomUUID().replaceAll('-',''),payload:p,digest:''});setNotice('Dosya taslak olarak açıldı. Kontrol edip kaydet; mevcut notlar değiştirilmedi.')}})}
- function body(value:string){if(draft)setDraft({...draft,body:value.slice(0,20000)})}
- function insert(before:string,after=''){if(!draft||busy)return;const el=editor.current,a=el?.selectionStart??draft.body.length,b=el?.selectionEnd??a;const value=draft.body.slice(0,a)+before+draft.body.slice(a,b)+after+draft.body.slice(b);if(value.length>20000){setError('Not 20.000 karakteri aşamaz.');return}body(value);requestAnimationFrame(()=>{editor.current?.focus();editor.current?.setSelectionRange(a+before.length,b+before.length)})}
- function prefix(text:string){if(!draft)return;const el=editor.current,a=el?.selectionStart??0,b=el?.selectionEnd??a,start=draft.body.lastIndexOf('\n',a-1)+1;const segment=draft.body.slice(start,b).split('\n').map(v=>text+v).join('\n');const next=draft.body.slice(0,start)+segment+draft.body.slice(b);if(next.length<=20000)body(next);}
- function toggle(line:number){if(!draft)return;const lines=draft.body.split('\n');lines[line]=lines[line].replace(/^(\s*[-*] )\[([ xX])\]/,(_,p,v)=>`${p}[${v===' '?'x':' '}]`);body(lines.join('\n'))}
- function selectFilter(set:(v:string)=>void,v:string){set(v);setOffset(0)}
- useEffect(()=>{if(record)window.scrollTo(0,0)},[record?.id]);
- const historical=record?.history?.find(h=>h.id===version);
- return <section className="notes-board" data-workspace-dirty={dirty}>
-  <div className="library-actions">
-    <button className="primary-button" disabled={busy} onClick={()=>create()}><Plus size={16}/> Yeni not</button>
-    <select aria-label="Not şablonu" value={template} onChange={e=>setTemplate(Number(e.target.value))}>{templates.map((t,i)=><option key={t.name} value={i}>{t.name}</option>)}</select>
-    <button className="text-button" title="Markdown dosyasından not oluştur" disabled={busy} onClick={()=>void importFile()}><Upload size={16}/> Dosyadan al</button>
-  </div>
-  {error&&<p role="alert" className="workspace-error">{error}</p>}{notice&&<p role="status" className="workspace-notice">{notice}</p>}
-  <div className="notes-layout"><aside className="panel notes-library" hidden={!!record&&!!draft}><label className="workspace-search"><Search size={16}/><input aria-label="Notlarda ara" placeholder="İçerik, başlık veya etiket…" value={query} maxLength={100} onChange={e=>selectFilter(setQuery,e.target.value)}/></label>
-   <details open={view==="collections"} className="list-options"><summary>Filtrele ve sırala{(collection||tag||life!=='active'||pinned||sort!=='updated')?' · Etkin':''}</summary>
-   <div className="notes-filters"><label>Koleksiyon<select value={collection} onChange={e=>selectFilter(setCollection,e.target.value)}><option value="">Tüm koleksiyonlar</option>{data?.collections.map(v=><option key={v}>{v}</option>)}</select></label><label>Etiket<select value={tag} onChange={e=>selectFilter(setTag,e.target.value)}><option value="">Tüm etiketler</option>{data?.tags.map(v=><option key={v}>{v}</option>)}</select></label><label>Görünüm<select disabled={view==="archive"} value={life} onChange={e=>selectFilter(setLife,e.target.value)}><option value="active">Aktif notlar</option><option value="archived">Arşiv</option><option value="trashed">Çöp kutusu</option><option value="all">Hepsi</option></select></label><label>Sıralama<select value={sort} onChange={e=>selectFilter(setSort,e.target.value)}><option value="updated">Son güncellenen / sabit</option><option value="title">Başlık</option><option value="created">Oluşturulma</option></select></label></div>
-   <label className="workspace-check"><input type="checkbox" disabled={view==="pinned"} checked={pinned} onChange={e=>{setPinned(e.target.checked);setOffset(0)}}/> Yalnızca sabit notlar</label></details><div className="section-heading"><small>{loading?'Yükleniyor…':`${data?.total??0} not`}</small><button className="text-button" onClick={()=>setRefresh(n=>n+1)}>Yenile</button></div>
-   <div className="notes-list">{data?.items.map(r=><button key={r.id} className={'note-tile'+(record?.id===r.id?' selected':'')} disabled={busy} onClick={()=>void open(r.id)}><strong>{r.pinned&&<Pin size={13}/>} {r.title}</strong><p>{r.excerpt||'Boş not'}</p><small>{r.library.collection||'Koleksiyonsuz'} · {new Date(r.updatedAt).toLocaleDateString('tr-TR')}</small><span>{r.library.tags.map(v=><i key={v}>#{v}</i>)}</span></button>)}</div>{!loading&&!data?.items.length&&<p>Bu görünümde not yok.</p>}
-   {(offset>0||data?.hasMore)&&<div className="work-actions"><button className="text-button" disabled={loading||!offset} onClick={()=>setOffset(n=>Math.max(0,n-50))}>Önceki</button><button className="text-button" disabled={loading||!data?.hasMore} onClick={()=>setOffset(n=>n+50)}>Sonraki</button></div>}
-  </aside><article className="panel notes-editor" hidden={!record||!draft}>
-   {!draft||!record?null:<form onSubmit={e=>{e.preventDefault();void save()}} onKeyDown={e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='s'){e.preventDefault();void save()}if(k==='b'||k==='i'){e.preventDefault();insert(k==='b'?'**':'*',k==='b'?'**':'*')}if(k==='f'){e.preventDefault();setFinder(true)}}}>
-    <div className="section-heading"><span className="small-tag">{!record.digest?'Yeni not':dirty?'Kaydedilmedi':'Kaydedildi'}</span><button className="text-button" type="button" disabled={busy} onClick={()=>{if(abandon()){setRecord(null);setDraft(null)}}}>Kapat</button></div>
-    <fieldset disabled={busy}><label>Not başlığı<input required maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><div className="notes-meta"><label>Koleksiyon<input list="note-collections" maxLength={80} placeholder="Örn. Fikirler" value={draft.library.collection} onChange={e=>setDraft({...draft,library:{...draft.library,collection:e.target.value}})}/><datalist id="note-collections">{data?.collections.map(v=><option key={v} value={v}/>)}</datalist></label><label>Etiketler<input placeholder="Virgülle ayır · en fazla 20" value={tagsText} maxLength={850} onChange={e=>setTagsText(e.target.value)}/></label></div>
-    <div className="work-actions"><label className="workspace-check"><input type="checkbox" checked={draft.pinned} onChange={e=>setDraft({...draft,pinned:e.target.checked})}/> Sabitle</label><select aria-label="Not durumu" value={draft.library.lifecycle} onChange={e=>setDraft({...draft,library:{...draft.library,lifecycle:e.target.value as Note['library']['lifecycle']}})}><option value="active">Aktif</option><option value="archived">Arşiv</option><option value="trashed">Çöp kutusu</option></select><button type="button" className="text-button" onClick={()=>{setDraft({...draft,library:{...draft.library,lifecycle:'archived'}});setNotice('Arşive taşımak için Kaydet.')}}><Archive size={15}/> Arşivle</button><button type="button" className="text-button" onClick={()=>{setDraft({...draft,library:{...draft.library,lifecycle:'trashed'}});setNotice('Çöp kutusuna taşımak için Kaydet. Buradan tekrar aktife alabilirsin.')}}><Trash2 size={15}/> Çöp kutusu</button></div>
-    <div className="notes-mode" role="group" aria-label="Editör görünümü">{(['edit','split','preview'] as const).map((v,i)=><button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v)}>{['Yaz','Yan yana','Oku'][i]}</button>)}<button type="button" onClick={()=>setFinder(!finder)}>Bul / değiştir</button></div>
-    {finder&&<div className="notes-find"><input aria-label="Not içinde bul" value={find} onChange={e=>setFind(e.target.value)}/><input aria-label="Yerine yaz" value={replace} onChange={e=>setReplace(e.target.value)}/><span>{find?draft.body.split(find).length-1:0} eşleşme</span><button type="button" className="secondary-button" disabled={!find} onClick={()=>{const next=draft.body.split(find).join(replace);if(next.length<=20000)body(next);else setError('Yeni metin 20.000 karakteri aşıyor.')}}>Tümünü değiştir</button></div>}
-    {mode!=='preview'&&<div className="note-tools" role="group" aria-label="Not biçimlendirme"><button type="button" onClick={()=>insert('**','**')}>Kalın</button><button type="button" onClick={()=>insert('*','*')}>İtalik</button><button type="button" onClick={()=>prefix('## ')}>Başlık</button><button type="button" onClick={()=>prefix('- ')}>Liste</button><button type="button" onClick={()=>prefix('- [ ] ')}>Yapılacak</button><button type="button" onClick={()=>prefix('> ')}>Alıntı</button><button type="button" onClick={()=>insert('[','](https://)')}>Bağlantı</button><button type="button" onClick={()=>insert('\n```\n','\n```\n')}>Kod bloğu</button><button type="button" onClick={()=>insert('\n| Başlık | Değer |\n| --- | --- |\n|  |  |\n')}>Tablo</button></div>}
-    <div className={'notes-writing '+mode}>{mode!=='preview'&&<textarea ref={editor} aria-label="Not içeriği" spellCheck value={draft.body} maxLength={20000} onChange={e=>body(e.target.value)}/>} {mode!=='edit'&&<NotePreview body={draft.body} disabled={busy} onToggle={toggle}/>}</div>
-    <small>{draft.body.trim()?draft.body.trim().split(/\s+/).length:0} kelime · {draft.body.length.toLocaleString('tr-TR')} / 20.000 karakter · Ctrl+S kaydet</small>
-    </fieldset><div className="work-actions notes-save"><button className="primary-button" disabled={busy||!draft.title.trim()||!!record.digest&&!dirty}>{busy?'İşleniyor…':'Kaydet'}</button><button className="secondary-button" type="button" disabled={busy} onClick={()=>{if(abandon()){const p=structuredClone(draft);p.library.tags=tagsText.split(',').map(v=>v.trim()).filter(Boolean);p.library.lifecycle='active';accept({id:crypto.randomUUID().replaceAll('-',''),payload:p,digest:''});setNotice('Kopya taslağı hazır; kaydetmeden yeni not oluşmaz.')}}}>Kopyasını oluştur</button><button className="text-button" type="button" disabled={busy||!draft.title.trim()} onClick={()=>void run(async()=>{const done=await call<boolean>('notes_export',owner,{payload:draft});if(done)setNotice('İçerik Markdown dosyasına aktarıldı. Koleksiyon, etiket ve sürüm geçmişi uygulama yedeğinde tutulur.')})}><Download size={16}/> Markdown dışa aktar</button></div>
-    {!!record.history?.length&&<details className="notes-versions"><summary>Sürüm geçmişi · {record.history.length}</summary><p>Bu cihazda gözlenen son 50 sürüm. Eski bir sürüm taslak olarak açılır; Kaydet ile yeni sürüm olur.</p><select aria-label="Geçmiş sürüm" value={version} onChange={e=>setVersion(e.target.value)}><option value="">Sürüm seç</option>{record.history.map(h=><option key={h.id} value={h.id}>{h.version} · {new Date(h.at).toLocaleString('tr-TR')} · {h.payload.title}</option>)}</select>{historical&&<><h4>{historical.payload.title}</h4><pre>{historical.payload.body}</pre><button type="button" className="secondary-button" disabled={busy} onClick={()=>{if(abandon()){setDraft(structuredClone(historical.payload));setTagsText(historical.payload.library.tags.join(', '));setNotice('Eski sürüm taslağa alındı. Kontrol edip kaydet.')}}}>Bu sürümü taslağa al</button></>}</details>}
-   </form>}
-   {record?.digest&&<FileBoard key={record.id} owner={owner} noteId={record.id}/>}
-  </article></div>
- </section>
+  const defaultLife=view==='archive'?'archived':view==='trash'?'trashed':'active';
+  const [query,setQuery]=useState(''),[collection,setCollection]=useState(''),[tag,setTag]=useState('');
+  const [life,setLife]=useState(defaultLife),[pinned,setPinned]=useState(view==='pinned'),[sort,setSort]=useState('updated');
+  const [offset,setOffset]=useState(0),[data,setData]=useState<NotePage|null>(null);
+  const [refresh,setRefresh]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+  const [error,setError]=useState(''),[record,setRecord]=useState<NoteRecord|null>(()=>startNew?newRecord(blank()):null);
+  const menu=useRef<HTMLDetailsElement>(null);
+  const listScroll=useRef(0);
+  const [filters,setFilters]=useState(false);
+  const filtered=!!(query||collection||tag||life!==defaultLife||pinned!==(view==='pinned'));
+  const lockedLife=view==='archive'||view==='trash';
+  const reload=()=>setRefresh(n=>n+1);
+
+  useEffect(()=>{
+    window.addEventListener('metis-workspace-updated',reload);
+    return()=>window.removeEventListener('metis-workspace-updated',reload);
+  },[]);
+  useEffect(()=>{
+    let live=true;
+    setLoading(true);
+    const timer=setTimeout(()=>{
+      call<NotePage>('notes_list',owner,{query,collection,tag,lifecycle:life,pinned,sort,offset})
+        .then(page=>{
+          if(!live)return;
+          if(offset&&!page.items.length)setOffset(0);
+          setData(page);
+        }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
+    },160);
+    return()=>{live=false;clearTimeout(timer)};
+  },[owner.projectRef,owner.userId,query,collection,tag,life,pinned,sort,offset,refresh]);
+
+  async function loadNote(id?:string){
+    setError('');setBusy(true);
+    try{
+      if(id)setRecord(await call<NoteRecord>('notes_get',owner,{id}));
+      else {
+        const imported=await call<Note|null>('notes_import',owner);
+        if(imported)setRecord(newRecord(imported));
+      }
+    }catch(e){setError((e as Error).message)}
+    finally{setBusy(false)}
+  }
+  useEffect(()=>{if(initialId)void loadNote(initialId)},[initialId]);
+  useEffect(()=>{
+    if(record){listScroll.current=window.scrollY;window.scrollTo(0,0)}
+    else if(listScroll.current)window.scrollTo(0,listScroll.current);
+  },[!!record]);
+  function create(index:number){
+    const payload=blank();
+    const {title,body}=templates[index];
+    setError('');
+    setRecord(newRecord({...payload,title,body,pinned,library:{...payload.library,collection,tags:tag?[tag]:[]}}));
+  }
+  function reset(){
+    setQuery('');setTag('');setCollection('');setLife(defaultLife);
+    setPinned(view==='pinned');setSort('updated');setOffset(0);
+  }
+  function filter(set:(v:string)=>void,value:string){set(value);setOffset(0)}
+  if(record)return <section className="notes-board">
+    <NoteDocument key={record.id} owner={owner} initial={record} collections={data?.collections??[]}
+      close={()=>{setRecord(null);reload()}} copy={payload=>setRecord(newRecord(payload))}/>
+  </section>;
+
+  const empty=!loading&&!error&&!data?.items.length;
+  const welcoming=empty&&!filtered&&view!=='pinned'&&!lockedLife;
+  return <section className="notes-board">
+    <section className="notes-library" aria-label="Not kütüphanesi">
+      <div className="library-actions">
+        <label className="note-search"><Search size={16}/><input type="search" aria-label="Notlarda ara" placeholder="Notlarda ara" value={query} maxLength={100} onChange={e=>filter(setQuery,e.target.value)}/></label>
+        <button className="icon-button" aria-label="Filtrele ve sırala" title="Filtrele ve sırala" aria-expanded={filters}
+          data-on={filtered||sort!=='updated'||filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={17}/></button>
+        <button className="icon-button" aria-label="Notları yenile" title="Yenile" disabled={loading} onClick={()=>{setError('');reload()}}><RefreshCw size={16}/></button>
+        <div className="note-create">
+          <button className="primary-button" disabled={busy} onClick={()=>create(0)}><Plus size={16}/> Yeni not</button>
+          <details ref={menu} className="note-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}
+            onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
+            <summary aria-label="Şablonlar ve içe aktarma" title="Şablonlar ve içe aktarma"><ChevronDown size={15}/></summary>
+            <div className="note-dropdown">
+              <small>Şablonlar</small>
+              {templates.slice(1).map((t,i)=>{const Icon=templateIcons[i+1];return <button key={t.name} disabled={busy} onClick={()=>create(i+1)}><Icon size={16}/>{t.name}</button>})}
+              <hr/><button disabled={busy} onClick={()=>{if(menu.current)menu.current.open=false;void loadNote()}}><Upload size={16}/>Markdown içe aktar</button>
+            </div>
+          </details>
+        </div>
+      </div>
+      {filters&&<div className="note-filter-options">
+        <label>Koleksiyon<select value={collection} onChange={e=>filter(setCollection,e.target.value)}><option value="">Tümü</option>{data?.collections.map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Etiket<select value={tag} onChange={e=>filter(setTag,e.target.value)}><option value="">Tümü</option>{data?.tags.map(v=><option key={v}>{v}</option>)}</select></label>
+        {!lockedLife&&<label>Görünüm<select value={life} onChange={e=>filter(setLife,e.target.value)}><option value="active">Aktif notlar</option><option value="archived">Arşiv</option><option value="trashed">Çöp kutusu</option><option value="all">Hepsi</option></select></label>}
+        <label>Sıralama<select value={sort} onChange={e=>filter(setSort,e.target.value)}><option value="updated">Son güncellenen</option><option value="title">Başlık</option><option value="created">Oluşturulma</option></select></label>
+        {view!=='pinned'&&<label className="pin-filter"><input type="checkbox" checked={pinned} onChange={e=>{setPinned(e.target.checked);setOffset(0)}}/> Yalnızca sabitler</label>}
+      </div>}
+      {view==='collections'&&<div className="collection-strip">
+        {data?.collections.map(v=><button key={v} aria-pressed={collection===v} onClick={()=>filter(setCollection,v===collection?'':v)}><Folder size={14}/>{v}</button>)}
+        {!loading&&!data?.collections.length&&<small>Bir notun özelliklerinden koleksiyon oluşturabilirsin.</small>}
+      </div>}
+      <div className="note-count-line">
+        <small>{loading?'Yükleniyor…':(data?.total??0)+' not'}</small>
+        {(filtered||sort!=='updated')&&<button className="text-button" onClick={reset}><X size={13}/>Temizle</button>}
+      </div>
+      {error&&<p role="alert" className="workspace-error">{error}</p>}
+      <div className="notes-list">{data?.items.map(r=><button key={r.id} className="note-tile" disabled={busy} onClick={()=>void loadNote(r.id)}>
+        {r.pinned?<Pin size={17} aria-label="Sabit"/>:<FileText size={17}/>}
+        <span className="note-cell"><strong>{r.title}</strong>{r.excerpt&&<span>{r.excerpt.replace(/^#+\s*/,'')}</span>}</span>
+        <span className="note-cell-meta">{r.library.collection&&<span>{r.library.collection}</span>}{r.library.tags.slice(0,2).map(t=><span key={t}>#{t}</span>)}</span>
+        <small>{shortDate.format(new Date(r.updatedAt))}</small>
+      </button>)}</div>
+      {empty&&<div className="note-empty">
+        <NotebookPen size={37} strokeWidth={1.3}/>
+        <h2>{welcoming?'İlk notunu yaz':filtered?'Eşleşen not yok':'Bu görünümde not yok.'}</h2>
+        {welcoming&&<div>{templates.map((t,i)=>{const Icon=templateIcons[i];return <button key={t.name} disabled={busy} onClick={()=>create(i)}><Icon size={16}/>{t.name}</button>})}</div>}
+        {filtered&&<button className="text-button" onClick={reset}>Tümünü göster</button>}
+      </div>}
+      {(offset>0||data?.hasMore)&&<div className="work-actions"><button className="text-button" disabled={loading||!offset} onClick={()=>setOffset(n=>Math.max(0,n-50))}>Önceki</button><button className="text-button" disabled={loading||!data?.hasMore} onClick={()=>setOffset(n=>n+50)}>Sonraki</button></div>}
+    </section>
+  </section>
 }

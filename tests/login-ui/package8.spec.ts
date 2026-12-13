@@ -109,17 +109,37 @@ test('personal layout, account-scoped search, quick capture, history and analyti
      expect((await week.boundingBox())!.y).toBeGreaterThan((await chart.boundingBox())!.y);
      await page.setViewportSize({width:1140,height:740});
    }
-   if(file==='notes')await expect(page.getByText('Bu görünümde not yok.')).toBeVisible();
+   if(file==='notes')await expect(page.getByText('İlk notunu yaz')).toBeVisible();
    if(file==='projects')await expect(page.locator('.workspace-list-empty')).toBeVisible();
    if(file==='calendar')await expect(page.locator('.calendar-layout')).toHaveAttribute('aria-busy','false');
    await expect(page.locator('main [role=alert]')).toHaveCount(0);
    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
    await page.screenshot({path:'test-results/'+file+'.png',animations:'disabled'});
    if(file==='projects'||file==='notes'){
-     await page.locator('.list-options summary').click();
-     await expect(page.locator('.list-options select').first()).toBeVisible();
+     if(file==='notes')await page.getByRole('button',{name:'Filtrele ve sırala'}).click();
+     else await page.locator('.list-options summary').click();
+     await expect(page.locator(file==='notes'?'.note-filter-options select':'.list-options select').first()).toBeVisible();
      await page.locator('.library-actions .primary-button').click();
      await expect(page.locator(file==='projects'?'#workspace-title':'.notes-editor form')).toBeVisible();
+     if(file==='notes'){
+       await page.getByLabel('Not başlığı').fill('Hafta sonu planı');
+       await page.getByLabel('Not içeriği').fill('Cumartesi sabahı sahilde yürüyüş.\n\n');
+       await page.getByLabel('Not içeriği').press('/');
+       await expect(page.getByRole('listbox',{name:'Blok ekle'})).toBeVisible();
+       await page.screenshot({path:'test-results/notes-writing.png',animations:'disabled'});
+       await page.keyboard.press('ArrowDown');
+       await page.keyboard.press('Enter');
+       const body=page.getByLabel('Not içeriği');
+       await expect(body).toHaveValue(/## $/);
+       await body.fill('## Cumartesi\n- [x] Sahilde yürüyüş\n- [ ] Kütüphaneye uğra\n\n## Pazar\nYeni haftayı planla.');
+       await page.getByRole('button',{name:'Yan yana'}).click();
+       await expect(page.locator('.note-preview .note-check')).toHaveCount(2);
+       await page.screenshot({path:'test-results/notes-split.png',animations:'disabled'});
+       await page.setViewportSize({width:760,height:620});
+       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+       await page.setViewportSize({width:1140,height:740});
+       page.once('dialog',dialog=>dialog.accept());
+     }
      await page.getByRole('button',{name:'Kapat',exact:true}).first().click();
      await expect(page.locator(selector)).toBeVisible();
    }
