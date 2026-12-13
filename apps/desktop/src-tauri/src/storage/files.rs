@@ -34,17 +34,80 @@ pub fn save(path:&Path,o:&TaskOwner,kind:&str,id:&str,expected:&str,p:&Value)->R
  if let Some(b)=&old{if b!=p{if inbox::digest(b)?!=expected{return Err(TaskError::Conflict)}if kind=="file"&&["bytes","sha256","chunks"].iter().any(|k|b[*k]!=p[*k]){return Err(bad())}}}else if !expected.is_empty(){return Err(TaskError::NotFound)}
  check_refs(&db,o,kind,id,p)?;write(&db,o,kind,id,p,false)?;let r=record(&db,o,kind,id)?;tx.commit()?;Ok(r)
 }
-pub fn list(path:&Path,o:&TaskOwner,folder:&str,note:&str,query:&str,trashed:bool,offset:u32,ordered_ids:Option<&[String]>)->Result<Value,TaskError>{
- o.validate()?;if !(folder.is_empty()||folder=="all"||planning::id(folder))||!(note.is_empty()||planning::id(note))||query.chars().count()>100||offset>200000{return Err(bad())}let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let mut items=vec![];let mut folders=vec![];
- for r in db.query("SELECT kind,id,payload FROM file_records WHERE project_ref=?1 AND user_id=?2 ORDER BY kind DESC,json_extract(payload,'$.title'),id",&[&o.project_ref,&o.user_id])?{let p:Value=serde_json::from_str(&r[2]).map_err(|_|bad())?;if r[0]=="folder"{folders.push(json!({"id":r[1],"payload":p}));}let parent=if r[0]=="folder"{&p["parentId"]}else{&p["folderId"]};if (p["lifecycle"]=="trashed")!=trashed||folder!="all"&&parent.as_str().unwrap_or("")!=folder||!note.is_empty()&&(r[0]!="file"||p["noteId"]!=note)||!p["title"].as_str().unwrap_or("").to_lowercase().contains(&query.to_lowercase()){continue}items.push((r[0].clone(),r[1].clone()));}
- // Apply account-scoped filtering before pagination, preserving last-use order.
- if let Some(ids)=ordered_ids {
-    if ids.len()>10000 || ids.iter().any(|id|!planning::id(id)){return Err(bad())}
-    let rank:std::collections::HashMap<_,_>=ids.iter().enumerate().map(|(i,id)|(id.as_str(),i)).collect();
-    items.retain(|(kind,id)| kind=="file" && rank.contains_key(id.as_str()));
-    items.sort_by_key(|(_,id)|rank[id.as_str()]);
- }
- let total=items.len();let rows=items.into_iter().skip(offset as usize).take(50).map(|(k,id)|record(&db,o,&k,&id)).collect::<Result<Vec<_>,_>>()?;tx.commit()?;Ok(json!({"items":rows,"folders":folders,"total":total,"hasMore":total>offset as usize+50}))
+#[derive(Default,serde::Deserialize)]
+#[serde(rename_all="camelCase",deny_unknown_fields)]
+pub struct ListOptions {
+    category: String,
+    sort: String,
+    attached: bool,
+    #[serde(default)]
+    large: bool,
+}
+fn category(title:&str)->&'static str {
+    match title.rsplit_once('.').map(|(_,ext)|ext.to_ascii_lowercase()).as_deref() {
+        Some("png"|"jpg"|"jpeg"|"gif"|"webp"|"bmp"|"svg"|"heic"|"avif"|"tiff")=>"image",
+        Some("pdf"|"txt"|"md"|"doc"|"docx"|"rtf"|"odt"|"ppt"|"pptx"|"odp")=>"document",
+        Some("csv"|"tsv"|"xls"|"xlsx"|"ods")=>"sheet",
+        Some("mp3"|"wav"|"ogg"|"m4a"|"flac"|"mp4"|"avi"|"mov"|"mkv"|"webm")=>"media",
+        Some("zip"|"7z"|"rar"|"tar"|"gz")=>"archive",
+        _=>"other",
+    }
+}
+fn folded(title:&str)->String {
+    title.replace('İ',"i").replace('I',"ı").to_lowercase()
+}
+pub fn list(path:&Path,o:&TaskOwner,folder:&str,note:&str,query:&str,trashed:bool,offset:u32,
+            ordered_ids:Option<&[String]>,options:ListOptions)->Result<Value,TaskError>{
+    o.validate()?;
+    if !(folder.is_empty()||folder=="all"||planning::id(folder)) || !(note.is_empty()||planning::id(note))
+        || query.chars().count()>100 || offset>200000
+        || !matches!(options.category.as_str(),""|"all"|"file"|"folder"|"image"|"document"|"sheet"|"media"|"archive"|"other")
+        || !matches!(options.sort.as_str(),""|"default"|"name"|"reverse"|"largest"|"smallest") {return Err(bad())}
+    if ordered_ids.is_some_and(|ids|ids.len()>10000||ids.iter().any(|id|!planning::id(id))) {return Err(bad())}
+    let rank:std::collections::HashMap<_,_>=ordered_ids.unwrap_or_default().iter()
+        .enumerate().map(|(i,id)|(id.as_str(),i)).collect();
+    let (db,_)=connect(path)?;
+    let tx=Transaction::begin(&db)?;
+    struct Item {kind:String,id:String,name:String,bytes:u64,category:&'static str}
+    let mut items=vec![];
+    let mut folders=vec![];
+    let query=folded(query.trim());
+    for r in db.query("SELECT kind,id,payload FROM file_records WHERE project_ref=?1 AND user_id=?2 ORDER BY kind DESC,json_extract(payload,'$.title'),id",&[&o.project_ref,&o.user_id])? {
+        let p:Value=serde_json::from_str(&r[2]).map_err(|_|bad())?;
+        let is_folder=r[0]=="folder";
+        if is_folder { folders.push(json!({"id":r[1],"payload":p})); }
+        let parent=if is_folder{&p["parentId"]}else{&p["folderId"]};
+        if (p["lifecycle"]=="trashed")!=trashed || folder!="all"&&parent.as_str().unwrap_or("")!=folder
+            || !note.is_empty()&&(is_folder||p["noteId"]!=note) || options.attached&&!p["noteId"].is_string()
+            || ordered_ids.is_some()&&(is_folder||!rank.contains_key(r[1].as_str())) {continue}
+        if options.large && p["bytes"].as_u64().unwrap_or(0)<1024*1024 {continue}
+        let title=p["title"].as_str().ok_or_else(bad)?;
+        let name=folded(title);
+        let category=if is_folder{"folder"}else{category(title)};
+        if !name.contains(&query) || !matches!(options.category.as_str(),""|"all")
+            && options.category!=category && options.category!=r[0] {continue}
+        items.push(Item{kind:r[0].clone(),id:r[1].clone(),name,bytes:p["bytes"].as_u64().unwrap_or(0),category});
+    }
+    // Rank and filter the full account selection before materializing chunk state for this page.
+    if ordered_ids.is_some() && matches!(options.sort.as_str(),""|"default") {
+        items.sort_by_key(|item|rank[item.id.as_str()]);
+    } else {
+        items.sort_by(|a,b|b.kind.cmp(&a.kind).then_with(||match options.sort.as_str(){
+            "reverse"=>b.name.cmp(&a.name),
+            "largest"=>b.bytes.cmp(&a.bytes),
+            "smallest"=>a.bytes.cmp(&b.bytes),
+            _=>a.name.cmp(&b.name),
+        }).then_with(||a.name.cmp(&b.name)));
+    }
+    let total=items.len();
+    let total_bytes:u64=items.iter().map(|item|item.bytes).sum();
+    let rows=items.into_iter().skip(offset as usize).take(50).map(|item|{
+        let mut row=record(&db,o,&item.kind,&item.id)?;
+        row["category"]=json!(item.category);
+        Ok(row)
+    }).collect::<Result<Vec<_>,TaskError>>()?;
+    tx.commit()?;
+    Ok(json!({"items":rows,"folders":folders,"total":total,"totalBytes":total_bytes,"hasMore":total>offset as usize+50}))
 }
 fn hex(b:&[u8])->String{const H:&[u8]=b"0123456789abcdef";b.iter().flat_map(|v|[H[(v>>4)as usize]as char,H[(v&15)as usize]as char]).collect()}
 fn bytes(s:&str)->Result<Vec<u8>,TaskError>{if s.len()>CHUNK*2||s.len()%2!=0||!s.bytes().all(|v|v.is_ascii_digit()||(b'a'..=b'f').contains(&v)){return Err(bad())}(0..s.len()).step_by(2).map(|i|u8::from_str_radix(&s[i..i+2],16).map_err(|_|bad())).collect()}
@@ -69,6 +132,27 @@ pub(super) fn validate_storage(db:&Connection,o:&TaskOwner)->Result<(),TaskError
  use super::*;use super::super::{backup,outbound};
  struct Temp(std::path::PathBuf);impl Temp{fn new()->Self{let p=std::env::temp_dir().join(format!("metis-files-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));std::fs::create_dir(&p).unwrap();Self(p)}fn db(&self)->std::path::PathBuf{self.0.join("data.sqlite3")}}impl Drop for Temp{fn drop(&mut self){let _=std::fs::remove_dir_all(&self.0);}}
  fn owner()->TaskOwner{TaskOwner{project_ref:"test-project".into(),user_id:"11111111-1111-4111-8111-111111111111".into()}}
+ #[test]
+ fn file_filters_before_pagination(){
+    let temp=Temp::new();let path=temp.db();let o=owner();
+    let (db,_)=connect(&path).unwrap();let tx=Transaction::begin(&db).unwrap();
+    for i in 1..=52 {
+        let p=json!({"title":format!("İş-{i:02}.PDF"),"bytes":i,"chunks":[hash(&[0])],"sha256":hash(&[0]),
+          "noteId":null,"folderId":null,"lifecycle":"active"});
+        write(&db,&o,"file",&format!("{i:032x}"),&p,false).unwrap();
+    }
+    tx.commit().unwrap();
+    ingest(&path,&o,&"b".repeat(32),"İş.png",b"abc",None,None).unwrap();
+    let page=|offset,ids:Option<&[String]>,sort:&str| list(&path,&o,"all","","iş",false,offset,ids,
+      ListOptions{category:"document".into(),sort:sort.into(),attached:false,large:false}).unwrap();
+    let first=page(0,None,"largest");
+    assert_eq!(first["total"],52);assert_eq!(first["totalBytes"],1378);
+    assert_eq!(first["items"][0]["payload"]["bytes"],52);
+    assert_eq!(page(50,None,"largest")["items"].as_array().unwrap().len(),2);
+    let ids=[format!("{:032x}",12),format!("{:032x}",2)];
+    assert_eq!(page(0,Some(&ids),"default")["items"][0]["id"],ids[0]);
+    assert_eq!(page(0,Some(&ids),"name")["items"][0]["id"],ids[1]);
+ }
  #[test]fn chunks_resume_integrity_and_backup(){
   let t=Temp::new();let path=t.db();let o=owner();let id="a".repeat(32);let data=(0..CHUNK+37).map(|n|(n%251)as u8).collect::<Vec<_>>();let r=ingest(&path,&o,&id,"sample.bin",&data,None,None).unwrap();assert_eq!(r["parts"],json!([0,1]));assert_eq!(verify(&path,&o,&id).unwrap(),data);ack(&path,&o,&id,Some(0)).unwrap();ack(&path,&o,&id,Some(0)).unwrap();assert_eq!(get(&path,&o,"file",&id).unwrap()["uploaded"],json!([0]));
   let second=Temp::new();let(db,_)=connect(&second.db()).unwrap();let tx=Transaction::begin(&db).unwrap();inbox::write_local(&db,&o,"file",&id,&r["payload"],false,false).unwrap();tx.commit().unwrap();assert!(verify(&second.db(),&o,&id).is_err());assert!(chunk(&second.db(),&o,&id,0,Some("0001")).is_err());
@@ -80,8 +164,8 @@ pub(super) fn validate_storage(db:&Connection,o:&TaskOwner)->Result<(),TaskError
   let t=Temp::new();let path=t.db();let o=owner();let a="a".repeat(32);let b="b".repeat(32);let id="c".repeat(32);let p=json!({"title":"Folder","parentId":null,"lifecycle":"active"});let root=save(&path,&o,"folder",&a,"",&p).unwrap();let mut child=p.clone();child["parentId"]=json!(a);save(&path,&o,"folder",&b,"",&child).unwrap();let mut cycle=p.clone();cycle["parentId"]=json!(b);assert!(save(&path,&o,"folder",&a,root["digest"].as_str().unwrap(),&cycle).is_err());
   let r=ingest(&path,&o,&id,"data.txt",b"hello",Some(&a),None).unwrap();assert!(outbound::prepare(&path,&o,"file",&id,r["digest"].as_str().unwrap(),"","").is_err());let op=outbound::prepare(&path,&o,"folder",&a,root["digest"].as_str().unwrap(),"","").unwrap();outbound::acknowledge(&path,&o,"folder",&a,&op.operation_id,1).unwrap();let op=outbound::prepare(&path,&o,"file",&id,r["digest"].as_str().unwrap(),"","").unwrap();assert_eq!(op.payload["sha256"],hash(b"hello"));
   let other=TaskOwner{project_ref:o.project_ref.clone(),user_id:"22222222-2222-4222-8222-222222222222".into()};assert!(chunk(&path,&other,&id,0,None).is_err());assert!(ingest(&path,&other,&"d".repeat(32),"foreign",b"data",Some(&a),None).is_err());assert!(ingest(&path,&o,&"e".repeat(32),"../escape",b"data",None,None).is_err());
-  assert_eq!(list(&path,&o,"all","","",false,0,Some(&[])).unwrap()["total"],0);
-  assert_eq!(list(&path,&o,"all","","",false,0,Some(std::slice::from_ref(&id))).unwrap()["total"],1);
-  let mut trashed=r["payload"].clone();trashed["lifecycle"]=json!("trashed");save(&path,&o,"file",&id,r["digest"].as_str().unwrap(),&trashed).unwrap();assert_eq!(list(&path,&o,"all","","data",false,0,None).unwrap()["total"],0);assert_eq!(list(&path,&o,"all","","data",true,0,None).unwrap()["total"],1);assert_eq!(verify(&path,&o,&id).unwrap(),b"hello");
+  assert_eq!(list(&path,&o,"all","","",false,0,Some(&[]),ListOptions::default()).unwrap()["total"],0);
+  assert_eq!(list(&path,&o,"all","","",false,0,Some(std::slice::from_ref(&id)),ListOptions::default()).unwrap()["total"],1);
+  let mut trashed=r["payload"].clone();trashed["lifecycle"]=json!("trashed");save(&path,&o,"file",&id,r["digest"].as_str().unwrap(),&trashed).unwrap();assert_eq!(list(&path,&o,"all","","data",false,0,None,ListOptions::default()).unwrap()["total"],0);assert_eq!(list(&path,&o,"all","","data",true,0,None,ListOptions::default()).unwrap()["total"],1);assert_eq!(verify(&path,&o,&id).unwrap(),b"hello");
  }
 }

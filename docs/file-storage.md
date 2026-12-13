@@ -1,26 +1,25 @@
 # Dosyaları kullanma ve bulut kurulumu
 
-1 Aralık 2026 · v0.56.0. Dosyaları yerelde kullanmak için R2 gerekmez. Bu çalışmada R2 hesabı, bucket veya ücretli servis açılmadı; canlı R2 aktarımı yapılmadı.
+13 Aralık 2026 · v0.63.0. Yerel dosyalar için R2 hesabı gerekmez. Bu sürümde yeni bir SQL kurulumu yok.
 
-## Önce uygulamayı güncelle
+## Dosyalar ekranı
 
-1. Supabase → **SQL Editor → New query**.
-2. **0015_notes.sql dosyasını daha önce çalıştırmadıysan** önce onu çalıştır. Zaten başarılı olduysa tekrarlama.
-3. [0016_files.sql](../services/api/Database/Migrations/0016_files.sql) dosyasının tamamını yapıştır → **Run**. İçinde parola veya proje bilgisi değiştirmeyeceksin.
-4. API terminalinde **Ctrl+C** → `npm.cmd run dev:api`.
-5. Metis'i kapat → proje klasöründeki başka terminalde `npm.cmd run desktop`.
+- **Liste** ad, konum ve boyutu gösterir. **Simgeler** seçeneği dosya türlerini büyük simgelerle gösterir. Son seçimin bu cihazda saklanır.
+- **Yeni klasör** ile klasör oluştur. Klasör adına tıklayınca içine girersin. Üstteki klasör yolundan geri dönebilirsin. **Tümü** bütün konumları, **Ana dizin** yalnızca en üst düzeydeki kayıtları gösterir.
+- **Dosya içe aktar** ile Windows'tan bir dosya seç. Metis bir kopyasını saklar. Özgün dosya değişmez. Dosya başına sınır 20 MiB, ad sınırı 200 karakterdir.
+- Arama, seçili konumdaki adlara bakar. **Filtre** üzerinden dosya türünü, klasörü, not eklerini veya 1 MiB ve üzeri dosyaları seç. Sonuç sayısı ve toplam boyut tüm eşleşmeleri kapsar. Boyut belirli bir cihazın disk kullanımı hakkında bilgi vermez.
+- Dosyanın yıldızına tıklayarak **Favoriler** listeni düzenle. **Son kullanılanlar** bu hesapla bu cihazda son görüntülenen, içe veya dışa aktarılan 100 dosyayı tutar.
+- Dosya adına veya **…** simgesine tıkla. Adını ya da üst klasörünü değiştirip **Kaydet** düğmesine bas. **Dışa aktar** ile seçtiğin konuma kopyala. Metis dosyayı otomatik çalıştırmaz.
+- **Çöp kutusuna taşı** işlemi kalıcı silme yapmaz. Klasörün alt öğeleri bağımsız kalır. **Çöp kutusu** sekmesinde öğeyi seçip **Geri yükle** düğmesine bas.
+- Kaydedilmiş bir notta **Dosya ekleri → Dosya ekle** yolunu izle. Bir dosya kaydı bir nota bağlanır. Bağlantıyı kaldırmak için dosyanın ayrıntılarında **Not bağlantısını koru** işaretini kaldırıp kaydet.
 
-Dosya/klasör bilgileri için mevcut Supabase reader/writer bağlantısı kullanılır. SQLite kendiliğinden 21'e yükselir. Bütün cihazlar aynı yeni sürüme yükseltilmelidir.
+## Yerel önizleme
 
-## R2 olmadan hemen kullan
+Cihazda bulunan en fazla 4 MiB boyutundaki PNG, JPEG, GIF ve WebP dosyaları görüntülenebilir. UTF-8 olarak kaydedilmiş TXT, MD, CSV, TSV, LOG ve JSON dosyalarının ilk 64 KiB bölümü düz metin olarak gösterilir. Önizleme için internet gerekmez. PDF ve Office dosyalarını incelemek için dışa aktar.
 
-- **Dosyalar → Klasör oluştur:** adını yaz → Kaydet. Alt klasör için önce üst klasörü aç veya düzenlemedeki Üst klasör alanını seç.
-- **Dosya içe aktar:** Windows penceresinde dosyanı seç. Dosya Metis'e kopyalanır; asıl dosya değişmez.
-- **Düzenle:** adını/klasörünü/durumunu değiştir → Kaydet. Çöp kutusundaki bir kaydı Aktif yaparak geri al.
-- **Dışa aktar:** dosyanın kaydedileceği konumu seç. Metis dosyayı otomatik açmaz/çalıştırmaz.
-- **Notlar → kaydedilmiş bir not:** alttaki **Not ekleri → Dosya ekle** ile içe aktar. Bir dosya kaydı bir nota bağlanır; aynı dosyayı başka nota eklemek ayrı bir kopyadır. Not bağlantısı dosya düzenlemesinden kaldırılabilir.
+## İlk kez bulut kullanacaksan
 
-Dosya başına sınır **20 MiB**, ad sınırı 200 karakter. Klasör silme altındaki dosyaları silmez; hepsi **Tüm dosyalar ve klasörler** görünümünde bulunabilir. PDF/Word dönüştürme, dosya içi arama, binary önizleme ve otomatik çalıştırma yoktur.
+Supabase tarafında daha önce kurduysan SQL dosyalarını tekrar çalıştırma. İlk kurulumda SQL Editor üzerinden önce **0015_notes.sql**, ardından [0016_files.sql](../services/api/Database/Migrations/0016_files.sql) dosyasını çalıştır. Metis'i tamamen kapatıp aç. Windows önizlemesi yerel API'yi kendisi başlatır. Dosya ve klasör bilgileri mevcut eşitlemeye dahildir. Dosya içeriğini ayrıca yüklemen gerekir.
 
 ## İstersen ücretsiz yerel aktarım demosu
 
@@ -32,7 +31,7 @@ Proje klasöründe şu komutu çalıştır:
 .\scripts\configure-file-storage.ps1 -LocalDemo
 ```
 
-API'yi yeniden başlat. Metis → **Dosyalar → Bulut durumunu kontrol et** üzerinde **Yerel demo deposu** yazmalı. **Yükle / sürdür** aktarımı dener. Demo dosyaları `services/api/work/file-demo` altında, Git dışında tutulur. Bu klasör merkezi bulut yedeği değildir ve sadece Development ortamında kullanılabilir.
+API'yi yeniden başlat. Metis → **Dosyalar → Bulut simgesi → Bağlantıyı kontrol et** üzerinde **Yerel demo deposu** yazmalı. **Bulut aktarımı → Buluta yükle** aktarımı dener. Demo dosyaları `services/api/work/file-demo` altında, Git dışında tutulur. Bu klasör merkezi bulut yedeği değildir ve sadece Development ortamında kullanılabilir.
 
 Kapatmak için aynı komutu `-Disable` ile çalıştır, API'yi yeniden başlat. Bu işlem dosyaları veya önceden kaydedilmiş R2 anahtarlarını silmez.
 
@@ -50,18 +49,18 @@ Kapatmak için aynı komutu `-Disable` ile çalıştır, API'yi yeniden başlat.
 ```
 
 5. Terminalin her sorusuna **sadece istediği değeri** yazıp Enter'a bas. Önce Account ID, sonra bucket adı; son iki alanda anahtar girişi gizlidir. Başka PowerShell komutunu bu sorulara cevap olarak yapıştırma.
-6. **Saved outside the repository** yazınca API'yi yeniden başlat. Metis → **Dosyalar → Bulut durumunu kontrol et**.
-7. Küçük, kişisel bilgi içermeyen bir dosyada **Yükle / sürdür**. “R2 yapılandırılmış” yalnızca ayar biçimini doğrular; gerçek erişim ilk başarılı aktarımda doğrulanır.
+6. **Saved outside the repository** yazınca API'yi yeniden başlat. Metis → **Dosyalar → Bulut simgesi → Bağlantıyı kontrol et**.
+7. Küçük, kişisel bilgi içermeyen bir dosyada **Bulut aktarımı → Buluta yükle**. “Bulut deposu ayarlandı” yalnızca ayar biçimini doğrular; gerçek erişim ilk başarılı aktarımda doğrulanır.
 
 Anahtarlar API'nin bu Windows kullanıcısına ait .NET User Secrets alanında saklanır; Git ve masaüstü uygulamasının içine girmez. User Secrets geliştirme depolamasıdır, şifreli kasa değildir. Üretim sunucusu anahtarlarının yerleşimi Paket 9 kapsamındadır. İstemci R2'ye doğrudan erişmediği için bucket CORS veya public URL gerekmez.
 
 ## Yükleme, indirme ve kesinti
 
-Önce bağlı notu normal eşitlemeyle gönder. **Yükle / sürdür**, gerekli üst klasör ve dosya bilgilerini mevcut kayıt sürümü/çakışma kurallarıyla gönderir; ardından eksik içerik parçalarını yükler. Dosya adı değişince içerik yeniden yüklenmez. İlerleme cihazda kalıcıdır. Durdur, bağlantı kesilmesi, sayfadan çıkma veya uygulamayı kapatmadan sonra aynı düğme yalnızca eksik parçaları tamamlar; uygulama kapalıyken otomatik devam etmez.
+Önce bağlı notu normal eşitlemeyle gönder. **Bulut aktarımı → Buluta yükle**, gerekli üst klasör ve dosya bilgilerini mevcut kayıt sürümü/çakışma kurallarıyla gönderir; ardından eksik içerik parçalarını yükler. Dosya adı değişince içerik yeniden yüklenmez. İlerleme cihazda kalıcıdır. Durdur, bağlantı kesilmesi, sayfadan çıkma veya uygulamayı kapatmadan sonra aynı düğme yalnızca eksik parçaları tamamlar; uygulama kapalıyken otomatik devam etmez.
 
-Diğer cihazda aynı hesaba giriş yap → güncel kayıtları eşitle → Dosyalar → **İndir / sürdür** → **Dışa aktar**. Hem parçaların hem tam dosyanın SHA-256 özeti doğrulanır. Kayıt görünmesi içeriğin yüklenmiş olduğu anlamına gelmez. Kaynak cihazın yüklemesi tamamlanmamışsa eksik parça hatası verilir.
+Diğer cihazda aynı hesaba giriş yap → güncel kayıtları eşitle → Dosyalar → **Cihaza indir** → **Dışa aktar**. Hem parçaların hem tam dosyanın SHA-256 özeti doğrulanır. Kayıt görünmesi içeriğin yüklenmiş olduğu anlamına gelmez. Kaynak cihazın yüklemesi tamamlanmamışsa eksik parça hatası verilir.
 
-**Yüklemeyi yeniden hazırla**, bu cihazdaki tamamlanmış yükleme işaretlerini sıfırlar; içerik silinmez. Demo/R2 veya bucket değiştirince eski yükleme işaretleri yeni deponun içeriğini kanıtlamaz. Önce bu düğmeye, ardından Yükle / sürdür'e bas.
+**Yüklemeyi yeniden hazırla**, bu cihazdaki tamamlanmış yükleme işaretlerini sıfırlar; içerik silinmez. Demo/R2 veya bucket değiştirince eski yükleme işaretleri yeni deponun içeriğini kanıtlamaz. Önce bu düğmeye, ardından **Buluta yükle** düğmesine bas.
 
 ## Veri ve yedek sınırları
 

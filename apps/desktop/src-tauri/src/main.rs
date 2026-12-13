@@ -465,7 +465,7 @@ async fn notes_export(owner:TaskOwner,payload:serde_json::Value)->Result<bool,Ta
 #[tauri::command]
 async fn files_get(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::get(&path,&owner,&kind,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn files_list(app:tauri::AppHandle,owner:TaskOwner,folder:String,note:String,query:String,trashed:bool,offset:u32,ordered_ids:Option<Vec<String>>)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::list(&path,&owner,&folder,&note,&query,trashed,offset,ordered_ids.as_deref())).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn files_list(app:tauri::AppHandle,owner:TaskOwner,folder:String,note:String,query:String,trashed:bool,offset:u32,ordered_ids:Option<Vec<String>>,options:Option<storage::files::ListOptions>)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::list(&path,&owner,&folder,&note,&query,trashed,offset,ordered_ids.as_deref(),options.unwrap_or_default())).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
 async fn files_save(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String,digest:String,payload:serde_json::Value)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::save(&path,&owner,&kind,&id,&digest,&payload)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]

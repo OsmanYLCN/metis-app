@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.62.1 · SQLite şema 25 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
+Windows masaüstü v0.63.0 · SQLite şema 25 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -40,7 +40,7 @@ Metis açıkken bağlantı varsa desteklenen kayıtlar ve silmeler otomatik eşi
 | Bildirimler | Uygulama içi hatırlatmalar, erteleme/filtre, Windows bildirimi, sessiz saatler, sistem tepsisi ve yerel arka plan | Tercihler ve teslim kayıtları cihaz bazlı; tam kapalı/uyku halinde çalışma yok |
 | Genel Bakış, analiz, arama ve ayarlar | 10 bölüm, 11 kayıt türünde arama, komutlar, hızlı ekleme ve dönem analizi | Görünüm tercihleri bu cihazda tutulur. Yeni kayıtlar kendi modüllerinin eşitleme kurallarını izler. |
 | Ayarlar → Veri ve yedekler | Hesap bazlı yerel yedekler ve tüm cihazı kapsayan parolalı taşınabilir yedek; iki gönderim günlüğüyle güvenli kurtarma | Otomatik alma/gönderme, ortak snapshot ile birleştirme, görünür çakışma çözümü ve geri yükleme sonrası uzlaştırma |
-| Dosyalar | Klasörler, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
+| Dosyalar | Liste ve simgeler, klasörler, tür ve boyut filtreleri, yerel görsel ve metin önizleme, not ekleri, içe/dışa aktarma, çöp kutusu, 20 MiB dosya sınırı | Metadata eşitlemesi/yedek, özel API üzerinden parça aktarımı ve sürdürme; 0016 gerekli. R2 henüz bağlanmadı; yerel demo ayrı seçenek |
 | Otomasyonlar | Gün/saat/proje koşulları, görev tarihi tetikleyicisi, görev/not/bildirim, önizleme ve geçmiş | Kural eşitlemesi için 0017; yerel işlem motoru, opt-in çalışma ve yedek. Uygulama kapalıyken çalışmaz |
 | Asistan | Hesaba özel tek sohbet akışı, seçilen kayıt ve geçmiş önizlemesi, açıkça etiketli demo, yerel yedek | İsteğe bağlı OpenAI adaptörü API tarafında; günlük ortak kullanım rezervasyonu ve tekrar makbuzu. Canlı bağlantı kapalı; onaylı görev/not oluşturma ve 0018 ile sohbet bazlı izinli eşitleme/çakışma desteği hazır |
 

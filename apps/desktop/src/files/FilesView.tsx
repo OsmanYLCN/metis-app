@@ -1,7 +1,16 @@
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
-import {Star,FolderPlus,Upload,Download,FolderOpen,File,Cloud,ArrowLeft} from 'lucide-react';
+import {Star,FolderPlus,Plus,Download,Cloud,Search,SlidersHorizontal,List,LayoutGrid,Ellipsis,
+  ChevronRight,ChevronLeft,RefreshCw,Paperclip,ArrowUpDown,X,FolderOpen} from 'lucide-react';
+import {FileInspector} from './FileInspector';
+import {FileGlyph} from './FilePreview';
+import './files.css';
 import {loginStore} from '../identity/login';import {loginSettings} from '../identity/config';import type {TaskOwner} from '../tasks/client';
 import {call,transfer,size,type FileInfo,type FileRecord,type FilePage,type Folder} from './client';
+const categories={all:'Tüm türler',file:'Dosyalar',folder:'Klasörler',document:'Belgeler',sheet:'Tablolar',image:'Görseller',media:'Ses ve video',archive:'Arşivler',other:'Diğer dosyalar'};
+const defaults={category:'all',sort:'default',attached:false,large:false};
+function readGrid(){
+  try{return localStorage.getItem('metis.files.layout')==='grid'}catch{return false}
+}
 type FileLists={favorites:string[];recent:string[]};
 function readLists(key:string):FileLists{
   try{
@@ -19,6 +28,9 @@ export function FilesView({view,onAccount,onOpenNote,initialId="",initialKind="f
 export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialKind='file'}:{view?:string;initialId?:string;initialKind?:string;owner:TaskOwner;noteId?:string;onOpenNote?:(id:string)=>void}){
  const [folder,setFolder]=useState('all'),[query,setQuery]=useState(''),[trashed,setTrashed]=useState(view==="trash"),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[data,setData]=useState<FilePage|null>(null);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState(''),[error,setError]=useState(''),[editing,setEditing]=useState<FileRecord|null>(null),[draft,setDraft]=useState<FileInfo|Folder|null>(null);
+ const [options,setOptions]=useState(defaults),[filters,setFilters]=useState(false);
+ const [showCloud,setShowCloud]=useState(false);
+ const [grid,setGrid]=useState(()=>!noteId&&readGrid());
  const [cloud,setCloud]=useState('Bulut bağlantısı henüz kontrol edilmedi.'),[progress,setProgress]=useState<{title:string;n:number;total:number}|null>(null);
  const listKey='metis-files-v1:'+owner.projectRef+':'+owner.userId;
  const [lists,setLists]=useState(()=>readLists(listKey));
@@ -34,41 +46,223 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
  }
  const lock=useRef(false),abort=useRef<AbortController|null>(null),mounted=useRef(true);const dirty=!!draft&&!!editing&&(JSON.stringify(draft)!==JSON.stringify(editing.payload)||!editing.digest);
  useEffect(()=>{mounted.current=true;const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-workspace-updated',wake);return()=>{mounted.current=false;abort.current?.abort();window.removeEventListener('metis-workspace-updated',wake)}},[]);
- useEffect(()=>{let live=true;setLoading(true);const timer=setTimeout(()=>call<FilePage>('files_list',owner,{folder:noteId?'all':folder,note:noteId,query,trashed,offset,orderedIds:orderedIds??null}).then(v=>{if(live){if(!v.items.length&&offset)setOffset(Math.max(0,offset-50));else setData(v)}}).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)}),150);return()=>{live=false;clearTimeout(timer)}},[owner.projectRef,owner.userId,folder,noteId,query,trashed,offset,refresh,orderedIds]);
+ useEffect(()=>{let live=true;setLoading(true);const timer=setTimeout(()=>call<FilePage>('files_list',owner,{folder:noteId?'all':folder,note:noteId,query,trashed,offset,orderedIds:orderedIds??null,options}).then(v=>{if(live){if(!v.items.length&&offset)setOffset(Math.max(0,offset-50));else setData(v)}}).catch(e=>{if(live){setData(null);setError(e.message)}}).finally(()=>{if(live)setLoading(false)}),150);return()=>{live=false;clearTimeout(timer)}},[owner.projectRef,owner.userId,folder,noteId,query,trashed,offset,refresh,orderedIds,options]);
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
  useEffect(()=>{
   if(!initialId)return;
   let live=true;
   call<FileRecord>('files_get',owner,{kind:initialKind,id:initialId}).then(r=>{
    if(!live)return;
-   if(r.kind==='folder')setFolder(r.id);
-   else {if(r.payload.lifecycle==="active")mark(r.id);setEditing(r);setDraft(structuredClone(r.payload));}
+   if(r.kind==='folder'&&r.payload.lifecycle==='active')setFolder(r.id);
+   else {if(r.kind==='file'&&r.payload.lifecycle==='active')mark(r.id);setEditing(r);setDraft(structuredClone(r.payload));}
   }).catch(()=>{if(live)setError('Aradığın dosya veya klasör artık kullanılamıyor.')});
   return()=>{live=false};
  },[initialId,initialKind,owner.projectRef,owner.userId]);
  function abandon(){return !dirty||window.confirm('Kaydedilmemiş dosya/klasör düzenlemesinden vazgeçilsin mi?')}
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');try{await fn()}catch(e){if(mounted.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{lock.current=false;if(mounted.current){setBusy(false);setProgress(null);setRefresh(n=>n+1)}}}
  function change(){window.dispatchEvent(new Event('metis-workspace-updated'));}
- async function edit(r:FileRecord){if(!abandon())return;await run(async()=>{const current=await call<FileRecord>('files_get',owner,{kind:r.kind,id:r.id});if(mounted.current){if(current.kind==="file"&&current.payload.lifecycle==="active")mark(current.id);setEditing(current);setDraft(structuredClone(current.payload))}})}
- function createFolder(){if(busy||!abandon())return;const payload:Folder={title:'',parentId:folder==='all'||!folder?null:folder,lifecycle:'active'};setEditing({kind:'folder',id:crypto.randomUUID().replaceAll('-',''),payload,digest:'',parts:[],uploaded:[]});setDraft(payload)}
- async function save(){if(!editing||!draft)return;await run(async()=>{await call('files_save',owner,{kind:editing.kind,id:editing.id,digest:editing.digest,payload:{...draft,title:draft.title.trim()}});if(mounted.current){setEditing(null);setDraft(null);setMessage('Değişiklik kaydedildi. Klasör/dosya bilgileri mevcut eşitlemeye dahildir.')}change()})}
- async function upload(r:FileRecord,direction:'up'|'down'){await run(async()=>{const controller=new AbortController();abort.current=controller;setProgress({title:r.payload.title,n:0,total:(r.payload as FileInfo).chunks.length});try{const result=await transfer(owner,r.id,direction,controller.signal,(n,total)=>{if(mounted.current)setProgress({title:r.payload.title,n,total})});if(mounted.current)setMessage(result)}finally{abort.current=null}change()})}
- function path(id:string|null):string{const names:string[]=[];const visited=new Set<string>();while(id){if(visited.has(id)){names.unshift('Bağlantı hatası');break}visited.add(id);const f=data?.folders.find(f=>f.id===id);if(!f){names.unshift('Klasör henüz alınmadı');break}names.unshift(f.payload.title);id=f.payload.parentId;}return names.join(' / ')||'Ana dizin'}
- function folderOptions(selected:string|null){return <><option value="">Ana dizin</option>{selected&&!data?.folders.some(f=>f.id===selected)&&<option value={selected}>Klasör henüz alınmadı</option>}{data?.folders.filter(f=>(f.payload.lifecycle==='active'||f.id===selected)&&f.id!==editing?.id).map(f=><option key={f.id} value={f.id}>{path(f.id)}{f.payload.lifecycle==='trashed'?' · Çöp kutusu':''}</option>)}</>}
- return <section className={'files-board'+(noteId?' note-attachments':'')} data-workspace-dirty={dirty}>
- <div className="workspace-toolbar"><div><h2>{noteId?'Not ekleri':'Dosya kütüphanen'}</h2><p>İçe aldığın dosyalar Metis'e kopyalanır; özgün dosya değişmez.</p></div>{!orderedIds&&!trashed&&<div className="work-actions">{!noteId&&<button className="secondary-button" disabled={busy} onClick={createFolder}><FolderPlus size={16}/> Klasör oluştur</button>}<button className="primary-button" disabled={busy} onClick={()=>void run(async()=>{const r=await call<FileRecord|null>('files_import',owner,{folder:folder==='all'||!folder?null:folder,note:noteId||null});if(r){mark(r.id);setMessage('Dosya bu cihaza kopyalandı. İçeriği buluta yüklemek ayrı bir işlemdir.');change()}})}><Upload size={16}/> {noteId?'Dosya ekle':'Dosya içe aktar'}</button></div>}</div>
- {orderedIds&&<p className="section-description">{view==='recent'?'Bu cihazda son açtığın, içe veya dışa aktardığın 100 dosya.':'Bu hesap için bu cihazda yıldızladığın dosyalar.'}</p>}
- <p className="section-description">Dosya başına en fazla 20 MB. İçerik otomatik yüklenmez. Dosyalar dışa aktarılmadan açılmaz veya çalıştırılmaz.</p>
- <div className="files-cloud"><span>{cloud}</span><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{const controller=new AbortController();abort.current=controller;try{const r=await loginStore.fileRequest(owner,'status',controller.signal) as {configured:boolean;demo:boolean};setCloud(r.configured?r.demo?'Yerel demo deposu · gerçek R2 bağlantısı yok':'R2 yapılandırılmış · gerçek bağlantı aktarımda doğrulanır':'R2 kurulumu bekleniyor · yerel dosyalar kullanılabilir')}finally{abort.current=null}})}>Bulut durumunu kontrol et</button></div>
- {error&&<p role="alert" className="workspace-error">{error}</p>}{message&&<p role="status" className="workspace-notice">{message}</p>}
- {progress&&<div className="file-progress" role="status"><strong>{progress.title}</strong><progress max={progress.total||1} value={progress.n}/><span>{progress.n}/{progress.total} parça</span><button className="secondary-button" onClick={()=>abort.current?.abort()}>Durdur</button><small>Yeniden başlatınca tamamlanan parçalar korunur.</small></div>}
- <div className="files-filters"><label>Ara<input maxLength={100} value={query} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label>{!noteId&&<label>Klasör<select value={folder} onChange={e=>{setFolder(e.target.value);setOffset(0)}}><option value="all">Tüm dosyalar ve klasörler</option><option value="">Ana dizin</option>{data?.folders.map(f=><option key={f.id} value={f.id}>{path(f.id)}{f.payload.lifecycle==='trashed'?' · Çöp kutusu':''}</option>)}</select></label>}{noteId&&<label className="workspace-check"><input type="checkbox" checked={trashed} onChange={e=>{setTrashed(e.target.checked);setOffset(0)}}/> Çöp kutusu</label>}<button className="text-button" onClick={()=>setRefresh(n=>n+1)}>Yenile</button></div>
- {!noteId&&folder!=='all'&&folder&&<button className="text-button" onClick={()=>setFolder(data?.folders.find(f=>f.id===folder)?.payload.parentId??'')}><ArrowLeft size={15}/> {path(data?.folders.find(f=>f.id===folder)?.payload.parentId??null)}</button>}
- {editing&&draft&&<form className="panel file-editor" onSubmit={e=>{e.preventDefault();void save()}}><h3>{editing.kind==='folder'?'Klasör düzenle':'Dosya bilgileri'}</h3><fieldset disabled={busy}><label>Ad<input required maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><label>Üst klasör<select value={('parentId' in draft?draft.parentId:draft.folderId)??''} onChange={e=>setDraft('parentId' in draft?{...draft,parentId:e.target.value||null}:{...draft,folderId:e.target.value||null})}>{folderOptions('parentId' in draft?draft.parentId:draft.folderId)}</select></label><label>Durum<select value={draft.lifecycle} onChange={e=>setDraft({...draft,lifecycle:e.target.value as 'active'|'trashed'})}><option value="active">Aktif</option><option value="trashed">Çöp kutusu</option></select></label>{'noteId' in draft&&draft.noteId&&<label><input type="checkbox" checked={true} onChange={()=>setDraft({...draft,noteId:null})}/> Nota bağlı · kaldırmak için işareti kaldır</label>}</fieldset><p>Çöp kutusu içerikleri ve alt klasörleri kalıcı silmez; klasörün altındakiler bağımsız kalır. Aktif durumuna alarak geri dönebilirsin.</p><div className="work-actions"><button className="primary-button" disabled={busy||!draft.title.trim()}>Kaydet</button><button type="button" className="text-button" disabled={busy} onClick={()=>{if(abandon()){setEditing(null);setDraft(null)}}}>Kapat</button></div></form>}
- <div className="panel files-list">{loading&&<p>Dosyalar yükleniyor…</p>}{data?.items.map(r=>{const isFile=r.kind==='file',p=r.payload as FileInfo;const complete=isFile&&r.parts.length===p.chunks.length;return <article className="file-row" key={r.kind+r.id}><span className="file-icon">{isFile?<File size={25}/>:<FolderOpen size={25}/>}</span><div className="file-description"><strong>{r.payload.title}</strong><small>{isFile?`${size(p.bytes)} · ${complete?'Bu cihazda':'İndirme: '+r.parts.length+'/'+p.chunks.length+' parça'}`:path((r.payload as Folder).parentId)}</small>{isFile&&<small>{path(p.folderId)}{p.noteId?' · Not eki':''} · Yüklenen {r.uploaded.length}/{p.chunks.length} parça</small>}</div><div className="work-actions">{!isFile&&<button className="text-button" disabled={busy} onClick={()=>{setFolder(r.id);setOffset(0)}}>Klasörü aç</button>}{isFile&&<>{!trashed&&!noteId&&<button className="icon-button" aria-pressed={lists.favorites.includes(r.id)}
- aria-label={r.payload.title+' · Favori'} title={lists.favorites.includes(r.id)?'Favorilerden çıkar':'Favorilere ekle'}
- onClick={()=>mark(r.id,true)}><Star size={17} fill={lists.favorites.includes(r.id)?'currentColor':'none'}/></button>}
- <button className="text-button" disabled={busy||!complete} onClick={()=>void run(async()=>{if(await call<boolean>('files_export',owner,{id:r.id})){mark(r.id);setMessage('Dosya seçtiğin konuma kaydedildi.')}})}><Download size={15}/> Dışa aktar</button><button className="text-button" disabled={busy||!complete||p.lifecycle==='trashed'} onClick={()=>void upload(r,'up')}><Cloud size={15}/> Yükle / sürdür</button><button className="text-button" disabled={busy||complete} onClick={()=>void upload(r,'down')}>İndir / sürdür</button>{r.uploaded.length>0&&<button className="text-button" disabled={busy} onClick={()=>void run(async()=>{await call('files_ack',owner,{id:r.id,part:null});setMessage('Yükleme ilerlemesi sıfırlandı. Yerel içerik korunuyor; yeniden yükleyebilirsin.')})}>Yüklemeyi yeniden hazırla</button>}{p.noteId&&onOpenNote&&<button className="text-button" onClick={()=>onOpenNote(p.noteId!)}>Notu aç</button>}</>}<button className="text-button" disabled={busy} onClick={()=>void edit(r)}>Düzenle</button></div></article>})}{!loading&&!data?.items.length&&<p>Bu görünümde kayıt yok.</p>}</div>
- <div className="work-actions"><span>{data?.total??0} kayıt</span><button className="text-button" disabled={loading||!offset} onClick={()=>setOffset(n=>Math.max(0,n-50))}>Önceki</button><button className="text-button" disabled={loading||!data?.hasMore} onClick={()=>setOffset(n=>n+50)}>Sonraki</button></div>
+ async function edit(r:FileRecord){if(!abandon())return;await run(async()=>{const current=await call<FileRecord>('files_get',owner,{kind:r.kind,id:r.id});if(mounted.current){if(current.kind==='file'&&current.payload.lifecycle==='active')mark(current.id);setEditing({...current,category:r.category});setDraft(structuredClone(current.payload))}})}
+ function createFolder(){if(busy||!abandon())return;setError('');setMessage('');const payload:Folder={title:'',parentId:folder==='all'||!folder?null:folder,lifecycle:'active'};setEditing({kind:'folder',id:crypto.randomUUID().replaceAll('-',''),payload,digest:'',parts:[],uploaded:[]});setDraft(payload)}
+ function close(){
+   if(!busy&&abandon()){setEditing(null);setDraft(null);setError('');setMessage('')}
+ }
+ async function save(next:FileInfo|Folder){
+   if(!editing)return;
+   await run(async()=>{
+     await call('files_save',owner,{kind:editing.kind,id:editing.id,digest:editing.digest,payload:{...next,title:next.title.trim()}});
+     if(mounted.current){
+       setEditing(null);setDraft(null);
+       setMessage(next.lifecycle!==editing.payload.lifecycle?(next.lifecycle==='trashed'?'Çöp kutusuna taşındı.':'Geri yüklendi.'):
+         editing.digest?'Değişiklikler kaydedildi.':'Klasör oluşturuldu.');
+     }
+     change();
+   })
+ }
+ async function reloadParts(r:FileRecord){
+   if(!editing)return;
+   const current=await call<FileRecord>('files_get',owner,{kind:r.kind,id:r.id});
+   if(mounted.current){
+     if(current.digest!==r.digest)throw new Error('Dosya bilgileri değişti. Dosyayı tekrar aç.');
+     setEditing({...r,parts:current.parts,uploaded:current.uploaded});
+   }
+ }
+ function upload(r:FileRecord,direction:'up'|'down'){
+   void run(async()=>{
+     const controller=new AbortController();abort.current=controller;
+     setProgress({title:r.payload.title,n:0,total:(r.payload as FileInfo).chunks.length});
+     try{
+       const result=await transfer(owner,r.id,direction,controller.signal,(n,total)=>{
+         if(mounted.current)setProgress({title:r.payload.title,n,total});
+       });
+       if(mounted.current)setMessage(result);
+       change();
+     }finally{
+       abort.current=null;
+       if(mounted.current)await reloadParts(r);
+     }
+   })
+ }
+ function exportCopy(r:FileRecord){
+   void run(async()=>{
+     if(await call<boolean>('files_export',owner,{id:r.id})){
+       mark(r.id);setMessage('Dosya seçtiğin konuma kaydedildi.');
+     }
+   })
+ }
+ function importFile(){
+   void run(async()=>{
+     const r=await call<FileRecord|null>('files_import',owner,{folder:folder==='all'||!folder?null:folder,note:noteId||null});
+     if(r){mark(r.id);setMessage('Dosya bu cihaza kopyalandı.');change()}
+   })
+ }
+ function checkCloud(){
+   void run(async()=>{
+     const controller=new AbortController();abort.current=controller;
+     try{
+       const r=await loginStore.fileRequest(owner,'status',controller.signal) as {configured:boolean;demo:boolean};
+       setCloud(r.configured?r.demo?'Yerel demo deposu etkin.':'Bulut deposu ayarlandı. Bağlantı aktarım sırasında doğrulanır.':'Bulut deposu ayarlanmamış. Yerel dosyalarını kullanabilirsin.');
+     }finally{abort.current=null}
+   })
+ }
+ const folders=new Map(data?.folders.map(f=>[f.id,f.payload]));
+ function trail(id:string|null){
+   const result:{id:string;title:string}[]=[];
+   const visited=new Set<string>();
+   while(id&&id!=='all'&&!visited.has(id)){
+     visited.add(id);
+     const f=folders.get(id);
+     result.unshift({id,title:f?.title??'Klasör henüz alınmadı'});
+     id=f?.parentId??null;
+   }
+   return result;
+ }
+ const path=(id:string|null)=>trail(id).map(f=>f.title).join(' / ')||'Ana dizin';
+ function locations(selected:string|null,move=false){
+   return <><option value="">Ana dizin</option>
+     {selected&&selected!=='all'&&!folders.has(selected)&&<option value={selected}>Klasör henüz alınmadı</option>}
+     {data?.folders.filter(f=>!move||((f.payload.lifecycle==='active'||f.id===selected)&&
+       (editing?.kind!=='folder'||!trail(f.id).some(part=>part.id===editing.id))))
+       .map(f=><option key={f.id} value={f.id}>{path(f.id)}{f.payload.lifecycle==='trashed'?' · Çöp kutusu':''}</option>)}
+   </>;
+ }
+ function navigate(id:string){
+   setFolder(id);setOffset(0);setQuery('');setError('');setMessage('');
+   setOptions({...defaults,sort:options.sort});
+ }
+ function filter(patch:Partial<typeof defaults>){setOptions({...options,...patch});setOffset(0)}
+ function reset(){setQuery('');filter(defaults);setFolder('all')}
+ const canAdd=!orderedIds&&!trashed&&(folder==='all'||!folder||folders.get(folder)?.lifecycle==='active');
+ const active=[options.category!=='all',options.attached,options.large].filter(Boolean).length;
+ const feedback=<>
+   {error&&<p role="alert" className="workspace-error">{error}</p>}
+   {message&&<p role="status" className="workspace-notice">{message}</p>}
+   {progress&&<div className="file-progress" role="status">
+     <progress aria-label={progress.title} max={progress.total||1} value={progress.n}/>
+     <span>{progress.n}/{progress.total} parça</span>
+     <button className="text-button" onClick={()=>abort.current?.abort()}>Durdur</button>
+   </div>}
+ </>;
+ return <section className={'files-board'+(noteId?' note-attachments':'')} data-workspace-dirty={dirty} aria-label={noteId?'Not ekleri':'Dosya kütüphanesi'}>
+   <div className="library-tools">
+     {!noteId&&<div className="library-layout" role="group" aria-label="Dosya görünümü">
+       {[false,true].map(isGrid=><button key={String(isGrid)} aria-label={isGrid?'Simgeler':'Liste'} title={isGrid?'Simgeler':'Liste'} aria-pressed={grid===isGrid}
+         onClick={()=>{setGrid(isGrid);try{localStorage.setItem('metis.files.layout',isGrid?'grid':'list')}catch{/* session only */}}}>
+         {isGrid?<LayoutGrid size={16}/>:<List size={17}/>}<span>{isGrid?'Simgeler':'Liste'}</span>
+       </button>)}
+     </div>}
+     <label className="search-field"><Search size={16}/><input type="search" aria-label="Dosyalarda ara" maxLength={100} value={query}
+       placeholder={noteId?'Eklerde ara':folder==='all'?'Dosyalarda ara':'Bu klasörde ara'} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label>
+     <button className="secondary-button" aria-expanded={filters} onClick={()=>setFilters(!filters)}>
+       <SlidersHorizontal size={15}/>Filtre{active>0&&' · '+active}</button>
+     {canAdd&&<>
+       {!noteId&&<button className="secondary-button" disabled={busy} onClick={createFolder} aria-label="Klasör oluştur" title="Klasör oluştur"><FolderPlus size={16}/>Yeni klasör</button>}
+       <button className="primary-button" disabled={busy} onClick={importFile} title="Cihazından bir kopya ekle · En fazla 20 MB">
+         <Plus size={17}/>{noteId?'Dosya ekle':'Dosya içe aktar'}</button>
+     </>}
+   </div>
+   {filters&&<div className="library-filters">
+     {!noteId&&<label>Konum<select value={folder} onChange={e=>{setFolder(e.target.value);setOffset(0)}}>
+       <option value="all">Tüm konumlar</option>{locations(folder)}</select></label>}
+     <label>Tür<select value={options.category} onChange={e=>filter({category:e.target.value})}>
+       {Object.entries(categories).filter(([key])=>!(noteId||orderedIds)||!['file','folder'].includes(key))
+         .map(([key,name])=><option key={key} value={key}>{name}</option>)}
+     </select></label>
+     {!noteId&&<label className="library-toggle"><input type="checkbox" checked={options.attached}
+       onChange={e=>filter({attached:e.target.checked})}/>Not ekleri</label>}
+     <label className="library-toggle"><input type="checkbox" checked={options.large}
+       onChange={e=>filter({large:e.target.checked})}/>1 MB ve üzeri</label>
+     <button className="text-button" onClick={reset}>Temizle</button>
+   </div>}
+   <div className="library-nav">
+     {noteId?<label className="library-toggle"><input type="checkbox" checked={trashed} onChange={e=>{setTrashed(e.target.checked);setOffset(0)}}/>Çöp kutusu</label>:
+       <div className="library-trail" aria-label="Klasör yolu">
+         <button onClick={()=>navigate('all')} disabled={folder==='all'}>{trashed?'Çöp kutusu':orderedIds?'Tüm konumlar':'Tümü'}</button>
+         {folder!=='all'&&[{id:'',title:'Ana dizin'},...trail(folder)].map(f=><span key={f.id}>
+           <ChevronRight size={13}/><button disabled={folder===f.id} title={f.title} onClick={()=>navigate(f.id)}>{f.title}</button></span>)}
+       </div>}
+     <span className="library-count" aria-live="polite">{loading&&!data?'Aranıyor…':data&&<>{data.total} öğe{!!data.totalBytes&&' · '+size(data.totalBytes)}</>}</span>
+     <label className="library-sort"><ArrowUpDown size={14}/><select aria-label="Dosyaları sırala" value={options.sort} onChange={e=>filter({sort:e.target.value})}>
+       {orderedIds&&<option value="default">{view==='recent'?'Son kullanım':'Son yıldızlanan'}</option>}
+       <option value={orderedIds?'name':'default'}>Ad A–Z</option><option value="reverse">Ad Z–A</option>
+       <option value="largest">Büyükten küçüğe</option><option value="smallest">Küçükten büyüğe</option>
+     </select></label>
+     {!noteId&&<button className="icon-button" aria-label="Bulut aktarımı" title="Bulut aktarımı" aria-expanded={showCloud} onClick={()=>setShowCloud(!showCloud)}><Cloud size={17}/></button>}
+     <button className="icon-button" title="Yenile" aria-label="Dosyaları yenile" disabled={loading||busy} onClick={()=>{setMessage('');setError('');setRefresh(n=>n+1)}}><RefreshCw size={15}/></button>
+   </div>
+   {showCloud&&<div className="library-cloud">
+     <span>Dosya içeriğini yüklemek için dosyayı seçip Bulut aktarımı bölümünü aç. {cloud}</span>
+     <button className="text-button" disabled={busy} onClick={checkCloud}>Bağlantıyı kontrol et</button>
+   </div>}
+   {active>0&&!filters&&<div className="library-selection">
+     {[options.category!=='all'&&categories[options.category as keyof typeof categories],options.attached&&'Not ekleri',options.large&&'1 MB ve üzeri'].filter(Boolean).join(' · ')}
+     <button className="icon-button" aria-label="Filtreleri kaldır" onClick={()=>filter({...defaults,sort:options.sort})}><X size={14}/></button>
+   </div>}
+   {!editing&&feedback}
+   <div className={'files-list'+(grid?' library-grid':'')} aria-busy={loading}>
+     {!grid&&!!data?.items.length&&<div className="library-columns" aria-hidden><span>Ad</span><span>Konum</span><span>Boyut</span></div>}
+     {data?.items.map(r=>{
+       const p=r.payload, file='chunks' in p?p:null,local=file&&r.parts.length===file.chunks.length;
+       const parent='parentId' in p?p.parentId:p.folderId;
+       const starred=lists.favorites.includes(r.id);
+       return <article className="file-row" key={r.kind+r.id}>
+         <button className="library-name" title={p.title} disabled={busy||loading}
+           onClick={()=>r.kind==='folder'&&!trashed?navigate(r.id):void edit(r)}>
+           <FileGlyph record={r}/><span>{p.title}</span>
+           {file?.noteId&&<Paperclip size={13} aria-label="Not eki"/>}
+         </button>
+         <div className="library-location" title={path(parent)}>{path(parent)}</div>
+         <small>{file?size(file.bytes):'—'}</small>
+         <div className="file-row-actions">
+           {file&&!trashed&&!noteId&&<button className="icon-button" aria-pressed={starred}
+             aria-label={p.title+' · Favori'} title={starred?'Favorilerden çıkar':'Favorilere ekle'}
+             disabled={loading||busy} onClick={()=>mark(r.id,true)}><Star size={16} fill={starred?'currentColor':'none'}/></button>}
+           {file&&<button className="icon-button" aria-label={p.title+(local?' · Dışa aktar':' · Cihaza indir')}
+             title={local?'Dışa aktar':'Bu cihazda yok · İndir'} disabled={busy||loading} onClick={()=>local?exportCopy(r):upload(r,'down')}>
+             {local?<Download size={16}/>:<Cloud size={17}/>}</button>}
+           <button className="icon-button" aria-label={p.title+' · İşlemler'} title="Ayrıntılar ve işlemler"
+             disabled={busy||loading} onClick={()=>void edit(r)}><Ellipsis size={18}/></button>
+         </div>
+       </article>;
+     })}
+     {data&&!data.items.length&&<div className="library-empty">
+       <FolderOpen size={30}/>
+       <strong>{query||active?'Eşleşen kayıt yok':trashed?'Çöp kutusu boş':view==='favorites'?'Henüz favori yok':view==='recent'?'Henüz dosya açmadın':noteId?'Bu notun eki yok':folder==='all'?'Henüz dosya eklemedin':'Klasör boş'}</strong>
+       {query||active?<button className="text-button" onClick={reset}>Aramayı ve filtreleri temizle</button>:
+         view==='favorites'?<span>Burada görmek istediğin dosyanın yıldızına tıkla.</span>:
+         canAdd&&<span>İçe aktardığın dosyanın aslı değişmez. Dosya başına en fazla 20 MB.</span>}
+     </div>}
+   </div>
+   {(offset>0||data?.hasMore)&&<div className="library-pages">
+     <button className="text-button" disabled={loading||!offset} onClick={()=>setOffset(n=>Math.max(0,n-50))}><ChevronLeft size={14}/>Önceki</button>
+     <span>{offset+1}–{offset+(data?.items.length??0)} / {data?.total}</span>
+     <button className="text-button" disabled={loading||!data?.hasMore} onClick={()=>setOffset(n=>n+50)}>Sonraki<ChevronRight size={14}/></button>
+   </div>}
+   {editing&&draft&&<FileInspector key={editing.id} record={editing} owner={owner} draft={draft} update={setDraft} dirty={dirty} busy={busy}
+     close={close} save={next=>void save(next)} locations={locations('parentId' in draft?draft.parentId:draft.folderId,true)}
+     feedback={feedback} openNote={onOpenNote} exportCopy={()=>exportCopy(editing)} transfer={direction=>upload(editing,direction)}
+     resetUpload={()=>void run(async()=>{
+       await call('files_ack',owner,{id:editing.id,part:null});await reloadParts(editing);
+       setMessage('Yükleme ilerlemesi sıfırlandı. Yerel içerik korundu.');
+     })}/>}
  </section>
 }

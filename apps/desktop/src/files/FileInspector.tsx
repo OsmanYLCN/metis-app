@@ -1,0 +1,73 @@
+import {useEffect,useRef,type ReactNode} from 'react';
+import {CloudUpload,Download,RotateCcw,Trash2,X} from 'lucide-react';
+import type {TaskOwner} from '../tasks/client';
+import {FilePreview,FileGlyph} from './FilePreview';
+import {size,type FileRecord,type FileInfo,type Folder} from './client';
+
+type Props={
+  owner:TaskOwner; record:FileRecord; draft:FileInfo|Folder; update:(p:Folder|FileInfo)=>void;
+  busy:boolean;dirty:boolean; close:()=>void; save:(value:FileInfo|Folder)=>void;
+  locations:ReactNode; feedback:ReactNode; openNote?:(id:string)=>void;
+  exportCopy:()=>void; transfer:(direction:'up'|'down')=>void; resetUpload:()=>void;
+};
+export function FileInspector({owner,record,draft,update,busy,dirty,close,save,locations,feedback,openNote,exportCopy,transfer,resetUpload}:Props){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const file='chunks' in record.payload?record.payload:null;
+  const creating=!record.digest;
+  const trash=draft.lifecycle==='trashed';
+  const local=file&&record.parts.length===file.chunks.length;
+  const linked=file?.noteId;
+  useEffect(()=>{
+    const node=dialog.current!;
+    node.showModal();
+    if(creating)node.querySelector('input')?.focus();
+    return ()=>node.close();
+  },[creating]);
+  function toggleTrash(){
+    if(!trash&&!window.confirm('“'+record.payload.title+'” çöp kutusuna taşınsın mı?'+(file?'':' İçindekiler silinmez.')))return;
+    save({...draft,lifecycle:trash?'active':'trashed'});
+  }
+  return <dialog className="library-dialog" ref={dialog} aria-labelledby="library-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+    <header>
+      <FileGlyph record={record}/>
+      <h2 id="library-title">{creating?'Yeni klasör':record.payload.title}</h2>
+      <button className="icon-button" disabled={busy} aria-label="Kapat" onClick={close}><X size={18}/></button>
+    </header>
+    {file&&<>
+      <div className="library-info"><span>{size(file.bytes)} · {local?'Bu cihazda':'İndirilmedi'}{trash?' · Çöp kutusu':''}</span>
+        {linked&&openNote&&<button className="text-button" disabled={busy||dirty} onClick={()=>openNote(linked)}>Notu aç</button>}
+        <button className="secondary-button" disabled={busy||dirty} onClick={()=>local?exportCopy():transfer('down')}>
+          <Download size={15}/>{local?'Dışa aktar':'Cihaza indir'}</button>
+      </div>
+      {local&&<FilePreview owner={owner} id={record.id} file={file}/>}
+    </>}
+    <form className="file-editor" onSubmit={e=>{e.preventDefault();if(dirty&&draft.title.trim())save(draft)}}>
+      <fieldset disabled={busy}>
+        <label>Ad<input required maxLength={200} value={draft.title} onChange={e=>update({...draft,title:e.target.value})}/></label>
+        <label>Üst klasör<select value={('parentId' in draft?draft.parentId:draft.folderId)??''}
+          onChange={e=>update('parentId' in draft?{...draft,parentId:e.target.value||null}:{...draft,folderId:e.target.value||null})}>{locations}</select></label>
+        {linked&&'noteId' in draft&&<label className="library-toggle">
+          <input type="checkbox" checked={!!draft.noteId} onChange={e=>update({...draft,noteId:e.target.checked?linked:null})}/>Not bağlantısını koru
+        </label>}
+      </fieldset>
+      <footer>
+        {!creating&&<button type="button" className="text-button" disabled={busy||dirty} onClick={toggleTrash}>
+          {trash?<RotateCcw size={15}/>:<Trash2 size={15}/>}{trash?'Geri yükle':'Çöp kutusuna taşı'}
+        </button>}
+        <button type="button" className="text-button" disabled={busy} onClick={close}>{dirty?'Vazgeç':'Kapat'}</button>
+        <button className="primary-button" disabled={busy||!dirty||!draft.title.trim()}>Kaydet</button>
+      </footer>
+    </form>
+    {file&&!trash&&<details className="library-transfer">
+      <summary>Bulut aktarımı</summary>
+      <p>Dosya içeriğini yüklemek için aktarımı başlat. Yarım kalan aktarımlar kaldığı yerden sürer.</p>
+      <div className="library-info">
+        <span>{record.uploaded.length}/{file.chunks.length} parça yüklendi</span>
+        {local&&<button className="text-button" disabled={busy||dirty} onClick={()=>transfer('up')}>
+          <CloudUpload size={16}/>{record.uploaded.length?'Yükle / sürdür':'Buluta yükle'}</button>}
+        {record.uploaded.length>0&&<button className="text-button" disabled={busy||dirty} onClick={resetUpload}>Yüklemeyi yeniden hazırla</button>}
+      </div>
+    </details>}
+    {feedback}
+  </dialog>;
+}

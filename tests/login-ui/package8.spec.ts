@@ -174,7 +174,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await sections.getByText('Favoriler').click();
  await expect(page.locator('.file-row')).toContainText('Örnek belge');
  await page.getByRole('button',{name:'Örnek belge · Favori'}).click();
- await expect(page.locator('.files-list')).toContainText('Bu görünümde kayıt yok.');
+ await expect(page.locator('.files-list')).toContainText('Henüz favori yok');
  await menu.getByText('Genel bakış').click();
  await expect(page.locator('.widget-finance')).toHaveCount(0);
  await expect(page.locator('.sync-indicator')).toContainText('Eşitleme etkin');

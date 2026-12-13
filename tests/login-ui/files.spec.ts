@@ -3,25 +3,94 @@ import {createHash} from 'node:crypto';
 test('file library, note attachment, metadata editing and interrupted upload resume',async({page})=>{
  const owner={projectRef:'test-project',userId:'11111111-1111-4111-8111-111111111111'},records:any[]=[],uploaded:number[]=[];
  const bytes=Buffer.alloc(262149,42),sha=(b:Buffer)=>createHash('sha256').update(b).digest('hex');let failOnce=true,exports=0;
+ const image=Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;return canvas.toDataURL().split(',')[1]}),'base64');
  await page.exposeFunction('filesBridge',(cmd:string,a:any)=>{
-  if(cmd==='files_list'){const folders=records.filter(r=>r.kind==='folder');const items=records.filter(r=>(r.payload.lifecycle==='trashed')===a.trashed&&(!a.note||r.payload.noteId===a.note)&&(a.folder==='all'||(r.payload.folderId??r.payload.parentId??'')===a.folder)&&r.payload.title.toLowerCase().includes(a.query.toLowerCase()));return {folders,items,total:items.length,hasMore:false}}
+  if(cmd==='files_list'){const folders=records.filter(r=>r.kind==='folder');const items=records.filter(r=>(r.payload.lifecycle==='trashed')===a.trashed&&(!a.orderedIds||a.orderedIds.includes(r.id))&&(!a.note||r.payload.noteId===a.note)&&(!a.options||a.options.category==='all'||a.options.category===r.category)&&(a.folder==='all'||(r.payload.folderId??r.payload.parentId??'')===a.folder)&&r.payload.title.toLowerCase().includes(a.query.toLowerCase()));return {folders,items,total:items.length,totalBytes:items.reduce((n,r)=>n+(r.payload.bytes||0),0),hasMore:false}}
   if(cmd==='files_get')return records.find(r=>r.kind===a.kind&&r.id===a.id);
   if(cmd==='files_save'){let r=records.find(r=>r.kind===a.kind&&r.id===a.id);if(!r){r={kind:a.kind,id:a.id,parts:[],uploaded:[],digest:'0'};records.push(r)}r.payload=structuredClone(a.payload);r.digest=String(Number(r.digest)+1);return r}
-  if(cmd==='files_import'){const r={kind:'file',id:records.filter(r=>r.kind==='file').length?'c'.repeat(32):'b'.repeat(32),digest:'1',parts:[0,1],uploaded:[],payload:{title:'Araştırma.pdf',folderId:a.folder,noteId:a.note,bytes:bytes.length,sha256:sha(bytes),chunks:[sha(bytes.subarray(0,262144)),sha(bytes.subarray(262144))],lifecycle:'active'}};records.push(r);return r}
+  if(cmd==='files_import'){const r={kind:'file',category:'document',id:records.filter(r=>r.kind==='file').length?'c'.repeat(32):'b'.repeat(32),digest:'1',parts:[0,1],uploaded:[],payload:{title:'Araştırma.pdf',folderId:a.folder,noteId:a.note,bytes:bytes.length,sha256:sha(bytes),chunks:[sha(bytes.subarray(0,262144)),sha(bytes.subarray(262144))],lifecycle:'active'}};records.push(r);return r}
   if(cmd==='files_export'){exports++;return true}
   if(cmd==='files_verify')return true;
+  if(cmd==='files_chunk'&&a.id==='9'.repeat(32))return image.toString('hex');
+  if(cmd==='files_chunk'&&a.id==='f'.repeat(32))return Buffer.from('Pazar günü kitap kulübü.').toString('hex');
   if(cmd==='files_chunk')return bytes.subarray(a.part*262144,Math.min(bytes.length,(a.part+1)*262144)).toString('hex');
   if(cmd==='files_ack'){const r=records.find(r=>r.id===a.id);if(a.part===null)r.uploaded=[];else if(!r.uploaded.includes(a.part))r.uploaded.push(a.part);return null}
   if(cmd==='outbound_prepare')return {id:a.id,entity:a.entity,operationId:'a'.repeat(32),expectedRevision:0,action:'create',payload:records.find(r=>r.id===a.id).payload};
   return null;
  });
  await page.exposeFunction('fileNetwork',(path:string)=>{if(path==='status')return {configured:true,demo:true};const n=Number(path.split('/').at(-1));uploaded.push(n);if(n===1&&failOnce){failOnce=false;throw new Error('Test bağlantısı kesildi')}return null});
- await page.addInitScript(()=>{(window as any).__TAURI__={core:{invoke:(c:string,a:any)=>(window as any).filesBridge(c,a)}}});
- await page.route('**/api/v1/**',r=>r.fulfill({status:503,json:{code:'test_only'}}));await page.route('https://**/*',r=>r.abort());await page.goto('/');await page.getByRole('button',{name:'Dosyalar',exact:true}).click();await expect(page.locator('main > .empty-state')).toContainText('Dosyalarını görmek için giriş yap.');await expect(page.locator('.page-heading .empty-state')).toHaveCount(0);
- await page.evaluate(async(owner)=>{await import('/src/styles.css');document.documentElement.dataset.theme='dark';document.getElementById('root')!.style.display='none';const host=document.createElement('div');host.style.padding='32px';document.body.append(host);const rm=await import('/node_modules/.vite/deps/react.js'),React=rm.default??rm,dm=await import('/node_modules/.vite/deps/react-dom_client.js'),createRoot=(dm.default??dm).createRoot;const {loginStore}=await import('/src/identity/login.ts');loginStore.fileRequest=async(_o:any,path:string)=>(window as any).fileNetwork(path);loginStore.sendWorkspace=async()=>1;const {FileBoard}=await import('/src/files/FilesView.tsx');(window as any).fileTestRoot=createRoot(host);(window as any).fileTestRender=(noteId='')=>(window as any).fileTestRoot.render(React.createElement(FileBoard,{key:noteId,owner,noteId}));(window as any).fileTestRender();},owner);
- await page.getByRole('button',{name:'Klasör oluştur'}).click();const form=page.locator('.file-editor');await form.getByLabel('Ad',{exact:true}).fill('Araştırma');await form.getByRole('button',{name:'Kaydet',exact:true}).click();await expect(page.locator('.file-row')).toHaveCount(1);
- await page.getByRole('button',{name:'Dosya içe aktar',exact:true}).click();await expect(page.locator('.file-row')).toHaveCount(2);let row=page.locator('.file-row').filter({hasText:'Araştırma.pdf'});await row.getByRole('button',{name:'Düzenle',exact:true}).click();await form.getByLabel('Ad',{exact:true}).fill('Kaynak.pdf');await form.getByLabel('Üst klasör').selectOption(records[0].id);await form.getByRole('button',{name:'Kaydet',exact:true}).click();row=page.locator('.file-row').filter({hasText:'Kaynak.pdf'});await expect(row).toBeVisible();
- await row.getByRole('button',{name:'Yükle / sürdür'}).click();await expect(page.getByRole('alert')).toContainText('Test bağlantısı kesildi');expect(records[1].uploaded).toEqual([0]);await row.getByRole('button',{name:'Yükle / sürdür'}).click();await expect(page.locator('.workspace-notice')).toContainText('Yerel demo aktarımı tamamlandı');expect(uploaded).toEqual([0,1,1]);expect(records[1].uploaded).toEqual([0,1]);
- await row.getByRole('button',{name:'Dışa aktar'}).click();await expect.poll(()=>exports).toBe(1);await row.getByRole('button',{name:'Düzenle',exact:true}).click();await form.getByRole('combobox',{name:'Durum',exact:true}).selectOption('trashed');await form.getByRole('button',{name:'Kaydet',exact:true}).click();await expect(row).toHaveCount(0);await page.getByLabel('Çöp kutusu',{exact:true}).check();await expect(row).toBeVisible();await row.getByRole('button',{name:'Düzenle',exact:true}).click();await form.getByRole('combobox',{name:'Durum',exact:true}).selectOption('active');await form.getByRole('button',{name:'Kaydet',exact:true}).click();await page.getByLabel('Çöp kutusu',{exact:true}).uncheck();await expect(row).toBeVisible();
- await page.evaluate(()=>(window as any).fileTestRender('d'.repeat(32)));await page.getByRole('button',{name:'Dosya ekle',exact:true}).click();await expect(page.locator('.file-row')).toHaveCount(1);expect(records[2].payload.noteId).toBe('d'.repeat(32));await page.evaluate(()=>(window as any).fileTestRender());await expect(page.locator('.file-row')).toHaveCount(3);await page.screenshot({path:'test-results/package-5-files.png',fullPage:true});
+ await page.addInitScript(()=>{localStorage.setItem('metis-theme','dark');(window as any).__TAURI__={core:{invoke:(c:string,a:any)=>(window as any).filesBridge(c,a)}}});
+ await page.route('**/api/v1/**',r=>r.fulfill({status:503,json:{code:'test_only'}}));await page.route('https://**/*',r=>r.abort());
+ await page.route('**/src/identity/login.ts*',async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,body:(await response.text())+'\nconst fixtureSession={phase:"signedIn",userId:"11111111-1111-4111-8111-111111111111",expiresAt:Date.now()+3600000,remembered:false};loginStore.readChanges=async()=>({items:[],hasMore:false});loginStore.start=()=>{};loginStore.getSnapshot=()=>fixtureSession;loginStore.fileRequest=async(_o,path)=>window.fileNetwork(path);loginStore.sendWorkspace=async()=>1;\n'});
+ });
+ await page.setViewportSize({width:1140,height:740});
+ await page.goto('/');
+ await page.locator('.sidebar').getByText('Dosyalar',{exact:true}).click();
+ const library=page.locator('.files-board');
+ const dialog=page.getByRole('dialog');
+ const form=page.locator('.file-editor');
+ await library.getByRole('button',{name:'Klasör oluştur'}).click();
+ await form.getByLabel('Ad',{exact:true}).fill('Araştırma');
+ await form.getByRole('button',{name:'Kaydet',exact:true}).click();
+ await expect(page.locator('.file-row')).toHaveCount(1);
+ await library.getByRole('button',{name:'Dosya içe aktar',exact:true}).click();
+ await expect(page.locator('.file-row')).toHaveCount(2);
+ const open=(title:string)=>library.getByRole('button',{name:title,exact:true}).click();
+ await open('Araştırma.pdf');
+ await form.getByLabel('Ad',{exact:true}).fill('Kaynak.pdf');
+ await form.getByRole('combobox',{name:'Üst klasör'}).selectOption(records[0].id);
+ await form.getByRole('button',{name:'Kaydet',exact:true}).click();
+ await expect(page.locator('.file-row').filter({hasText:'Kaynak.pdf'})).toBeVisible();
+ await open('Araştırma');
+ await expect(page.locator('.file-row')).toHaveCount(1);
+ await open('Kaynak.pdf');
+ await dialog.getByText('Bulut aktarımı',{exact:true}).click();
+ await dialog.getByRole('button',{name:'Buluta yükle'}).click();
+ await expect(dialog.getByRole('alert')).toContainText('Test bağlantısı kesildi');
+ expect(records[1].uploaded).toEqual([0]);
+ await dialog.getByRole('button',{name:'Yükle / sürdür'}).click();
+ await expect(dialog.locator('.workspace-notice')).toContainText('Yerel demo aktarımı tamamlandı');
+ expect(uploaded).toEqual([0,1,1]);expect(records[1].uploaded).toEqual([0,1]);
+ await dialog.getByRole('button',{name:'Dışa aktar'}).click();
+ await expect.poll(()=>exports).toBe(1);
+ page.once('dialog',d=>d.accept());
+ await dialog.getByRole('button',{name:'Çöp kutusuna taşı'}).click();
+ await expect(page.locator('.file-row')).toHaveCount(0);
+ await page.locator('.section-tabs').getByText('Çöp kutusu').click();
+ await open('Kaynak.pdf');
+ await dialog.getByRole('button',{name:'Geri yükle'}).click();
+ await expect(page.locator('.file-row')).toHaveCount(0);
+ const fixture=(id:string,title:string,category:string,length:number)=>({kind:'file',category,id:id.repeat(32),digest:'1',parts:[0],uploaded:[],payload:{title,folderId:null,noteId:null,bytes:length,chunks:['fixture'],lifecycle:'active'}});
+ records.push(fixture('f','Okuma listem.txt','document',Buffer.byteLength('Pazar günü kitap kulübü.')),fixture('e','Haftalık plan.xlsx','sheet',2320),fixture('9','Tatil fotoğrafı.png','image',image.length));
+ await page.locator('.section-tabs').getByText('Tüm dosyalar').click();
+ await expect(page.locator('.file-row')).toHaveCount(5);
+ await library.getByRole('button',{name:'Okuma listem.txt · Favori'}).click();
+ await page.screenshot({path:'test-results/files-list.png',animations:'disabled'});
+ await open('Simgeler');
+ await page.screenshot({path:'test-results/files-grid.png',animations:'disabled'});
+ await open('Tatil fotoğrafı.png');
+ await expect(dialog.getByRole('img',{name:'Tatil fotoğrafı.png'})).toHaveJSProperty('naturalWidth',2);
+ await page.keyboard.press('Escape');
+ await open('Filtre');
+ await library.getByRole('combobox',{name:'Tür'}).selectOption('document');
+ await expect(page.locator('.file-row')).toHaveCount(2);
+ await open('Okuma listem.txt');
+ await expect(dialog.locator('pre')).toHaveText('Pazar günü kitap kulübü.');
+ await page.screenshot({path:'test-results/files-detail.png',animations:'disabled'});
+ await page.keyboard.press('Escape');
+ await page.setViewportSize({width:760,height:620});
+ await expect(dialog).toHaveCount(0);
+ expect(await library.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(2);
+ await page.setViewportSize({width:1140,height:740});
+ await page.locator('.section-tabs').getByText('Favoriler').click();
+ await expect(library.locator('.file-row')).toHaveCount(1);
+ await expect(library.getByRole('button',{name:'Simgeler'})).toHaveAttribute('aria-pressed','true');
+ await library.getByRole('button',{name:'Okuma listem.txt · Favori'}).click();
+ await expect(library.getByText('Henüz favori yok')).toBeVisible();
+ await page.evaluate(async(owner)=>{await import('/src/styles.css');document.documentElement.dataset.theme='dark';document.getElementById('root')!.style.display='none';const host=document.createElement('div');host.style.padding='32px';document.body.append(host);const rm=await import('/node_modules/.vite/deps/react.js'),React=rm.default??rm,dm=await import('/node_modules/.vite/deps/react-dom_client.js'),createRoot=(dm.default??dm).createRoot;const {loginStore}=await import('/src/identity/login.ts');loginStore.fileRequest=async(_o:any,path:string)=>(window as any).fileNetwork(path);loginStore.sendWorkspace=async()=>1;const {FileBoard}=await import('/src/files/FilesView.tsx');(window as any).fileTestRoot=createRoot(host);(window as any).fileTestRender=(noteId='')=>(window as any).fileTestRoot.render(React.createElement(FileBoard,{key:noteId,owner,noteId}));(window as any).fileTestRender('d'.repeat(32));},owner);
+ await page.getByRole('button',{name:'Dosya ekle',exact:true}).click();
+ await expect(page.locator('.note-attachments .file-row')).toHaveCount(1);
+ expect(records.at(-1).payload.noteId).toBe('d'.repeat(32));
 });
