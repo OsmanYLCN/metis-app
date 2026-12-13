@@ -118,6 +118,7 @@
     "allow-money-get",
     "allow-money-save",
     "allow-money-page",
+    "allow-finance-plan",
     "allow-files-list",
     "allow-files-get",
     "allow-files-save",

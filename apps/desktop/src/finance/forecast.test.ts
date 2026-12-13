@@ -45,3 +45,32 @@ it('caps planned debt payments at the balance plus monthly interest',()=>{
   expect(rows[0]).toMatchObject({paid:10250,debt:0,bank:-10250});
   expect(rows[1].paid).toBe(0);
 });
+
+it('replays a loan across year boundaries without moving the existing bank or debt openings',()=>{
+  const plan=newPlan('2027-01');
+  plan.opening=9000;
+  plan.debts=[{id:'legacy',kind:'loan',opening:1000,title:'Test',limit:null,rate:0},
+    {id:'early',kind:'loan',startDate:'2026-11-19',opening:6000,title:'Test',limit:null,rate:0}];
+  plan.rules=[{...expense,kind:'payment',amount:1000,count:6,target:'early',date:'2026-12-19'}];
+  const view=(month:string)=>forecast(plan,[],'2027-01-10',month);
+  expect(view('2026-10').rows[0].debt).toBe(0);
+  expect(view('2026-11').rows[0]).toMatchObject({debt:6000,paid:0,bank:0});
+  expect(view('2026-12').rows[0]).toMatchObject({debt:5000,paid:1000,bank:-1000});
+  const jan=view('2027-01');
+  expect(jan.present).toMatchObject({bank:8000,bankNow:9000,debt:5000,debtNow:6000});
+  expect(jan.rows[0]).toEqual(view('2026-11').rows[2]);
+  expect(jan.history[34].balances).toEqual({legacy:0,early:5000});
+  expect(view('2030-02').rows[0].debt).toBe(1000);
+});
+
+it('keeps historical account transactions and backdated salary changes visible before the plan anchor',()=>{
+  const plan=newPlan('2026-12');
+  plan.salaries={'2026-10':1000,'2026-11':0};
+  const account:LedgerRow={...card,payload:{kind:'bank',title:'Test',currency:'TRY',archived:false,openingDate:'2024-03-01',openingCents:3000}};
+  const entry:LedgerRow={id:'fee',kind:'finance',schedule:[],payload:{category:'Test',title:'Test',direction:'expense',amountCents:400,entryDate:'2026-09-08',currency:'TRY',book}};
+  const data=forecast(plan,[account,entry],'2026-12-13','2026-09');
+  expect(data.rows[0]).toMatchObject({daily:400,bank:2600});
+  expect(data.rows[1].income).toBe(1000);
+  expect(data.present.bank).toBe(3600);
+  expect(data.calculatedOpening).toBe(3600);
+});

@@ -2,7 +2,7 @@ import {adjacentMonth} from './MonthComparison';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {X} from 'lucide-react';
 import {amountText,cents,today} from './money';
-import {debtKinds,monthTitle,ruleKinds,type Debt,type Plan,type Rule} from './forecast';
+import {debtKinds,debtStart,monthTitle,ruleKinds,type Debt,type Plan,type Rule} from './forecast';
 
 export type Edit={type:'debt';debt?:Debt}|{type:'rule';rule?:Rule;target?:string}|{type:'salary';month:string}|{type:'settings'};
 type Props={plan:Plan;month:string;debts:Debt[];edit:Edit;close:()=>void;save:(next:Plan)=>Promise<void>};
@@ -13,6 +13,12 @@ const replace=<T extends {id:string}>(list:T[],item:T)=>[...list.filter(v=>v.id!
 export function PlanEditor({plan,month,debts,edit,close,save}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
   const debt=edit.type==='debt'?edit.debt:undefined;
+  const [installments,setInstallments]=useState(false);
+  const [startDate,setStartDate]=useState(debt?debtStart(debt,plan):month+'-01');
+  const [debtKind,setDebtKind]=useState(debt?.kind??'loan');
+  const dueMonth=adjacentMonth(startDate.slice(0,7)||month,1);
+  const lastDay=new Date(Number(dueMonth.slice(0,4)),Number(dueMonth.slice(5)),0).getDate();
+  const firstDue=dueMonth+'-'+String(Math.min(+startDate.slice(8)||1,lastDay)).padStart(2,'0');
   const rule=edit.type==='rule'?edit.rule:undefined;
   const target=edit.type==='rule'?rule?.target??edit.target:'';
   const [kind,setKind]=useState<Rule['kind']>(rule?.kind??(target?'payment':'fixed'));
@@ -23,6 +29,8 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
   const title=salary?'Net maaş · '+monthTitle(salary):edit.type==='settings'?'Plan ayarları':
     edit.type==='debt'?debt?'Borcu düzenle':'Borç ekle':rule?'Planı düzenle':'Hareket planla';
   const assigned=debt&&plan.rules.some(r=>r.target===debt.id);
+  const defaultDate=month===today().slice(0,7)?today():month+'-01';
+  const earliest=debts.find(d=>d.id===target)?.startDate??'';
   const choices=debts.filter(d=>kind==='payment'||d.kind==='card');
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -42,8 +50,10 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
         next.start=value('start');next.payday=num('payday');next.cardDay=num('cardDay');
         next.opening=value('opening')?cents(value('opening'),true):null;
         next.autoCard=data.has('autoCard');
-        if(next.start!==plan.start&&(debts.length||plan.rules.length||Object.keys(plan.salaries).length)
-          &&!window.confirm('Başlangıç bakiyeleri yeni aya taşınacak. Maaş ve hareket tarihleri aynı kalacak. Devam edilsin mi?'))return;
+        if(next.start!==plan.start){
+          if(!window.confirm('Banka devri ve otomatik kart ödeme tahmininin başlangıcı değişecek. Borçların tarihleri korunacak. Devam edilsin mi?'))return;
+          next.debts=plan.debts.map(d=>({...d,startDate:debtStart(d,plan)}));
+        }
       }else if(salary){
         next.salaries={...plan.salaries};
         if(value('salary'))next.salaries[salary]=positive('salary');
@@ -57,12 +67,19 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
           const kind=value('debtKind') as Debt['kind'];
           if(debt&&kind!=='card'&&plan.rules.some(r=>r.target===debt.id&&r.kind!=='payment'))
             throw new Error('Önce bu karta bağlı harcamaları başka bir hesaba taşı.');
-          next.debts=replace(plan.debts,{id:debt?.id??newId(),kind,title,rate,opening:positive('opening'),
+          const id=debt?.id??newId();
+          if(debt&&startDate!==debtStart(debt,plan)&&plan.rules.some(r=>r.target===id&&r.date<startDate))
+            throw new Error('Başlangıçtan önce bir hareket var. Önce bağlı hareketin tarihini değiştir.');
+          if(!debt&&kind==='loan'&&installments){
+            next.rules=[...plan.rules,{id:newId(),title:(title.slice(0,140)+' taksiti'),kind:'payment',date:value('firstDue'),
+              target:id,count:num('terms'),amount:cents(value('payment')),memo:'',skip:[]}];
+          }
+          next.debts=replace(plan.debts,{id,kind,title,rate,startDate,opening:positive('opening'),
             limit:value('limit')?positive('limit'):null});
         }else{
-          const first=value('date').slice(0,7);
-          if(first!==rule?.date.slice(0,7)&&(first<plan.start||first>adjacentMonth(plan.start,35)))
-            throw new Error('Tarih plan dönemi dışında. Önce Plan ayarlarından başlangıç ayını değiştir.');
+          const linked=plan.debts.find(d=>d.id===value('target'));
+          if(linked&&value('date')<debtStart(linked,plan))
+            throw new Error('İlk tarih borcun başlangıcından önce olamaz.');
           next.rules=replace(plan.rules,{id:rule?.id??newId(),kind,title,date:value('date'),amount:cents(value('amount')),
             memo:value('memo'),count:repeat==='always'?0:repeat==='once'?1:num('count'),
             target:value('target'),skip:rule?.skip??[]});
@@ -83,7 +100,7 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
     <form onSubmit={submit} data-workspace-dirty={dirty} onChange={()=>setDirty(true)}>
       <fieldset disabled={busy}>
       {edit.type==='settings'?<>
-        <label>Başlangıç ayı<input name="start" required type="month" min="1900-01" max="9996-12" defaultValue={plan.start}/></label>
+        <label>Devir ayı<input name="start" required type="month" min="1900-01" max="9996-12" defaultValue={plan.start}/></label>
         <label>Banka devri (₺)<input name="opening" inputMode="decimal" placeholder="Hesaplardan hesapla" defaultValue={amount(plan.opening)}/></label>
         <small>Boş bırakırsan önceki ayın kapanışı kullanılır. Dönem içinde açılan hesapların bakiyesi ayrıca eklenir.</small>
         <label>Maaş günü<input name="payday" required type="number" min="1" max="31" defaultValue={plan.payday}/></label>
@@ -94,16 +111,26 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
         <small>Sonraki değişikliğe kadar geçerli. Boş bırakırsan önceki maaş devam eder. Durdurmak için 0 yaz.</small>
       </>:edit.type==='debt'?<>
         <label>Borç adı<input name="title" required autoFocus maxLength={150} defaultValue={debt?.title}/></label>
-        <label>Borç türü<select name="debtKind" defaultValue={debt?.kind??'loan'}>{Object.entries(debtKinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+        <label>Borç türü<select name="debtKind" value={debtKind} onChange={e=>setDebtKind(e.target.value as Debt['kind'])}>{Object.entries(debtKinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+        <label className="fp-wide">Borç başlangıç tarihi<input type="date" required min="1900-01-01" max="9996-12-31" value={startDate} onChange={e=>setStartDate(e.target.value)}/></label>
         <label>Başlangıç borcu (₺)<input name="opening" required inputMode="decimal" defaultValue={amount(debt?.opening)}/></label>
         <label>Aylık faiz (%)<input name="rate" required inputMode="decimal" defaultValue={amount(debt?.rate??0)}/></label>
         <label className="fp-wide">Limit (₺) · isteğe bağlı<input name="limit" inputMode="decimal" defaultValue={amount(debt?.limit)}/></label>
-        <small>{monthTitle(plan.start)} başındaki borcu gir. Hesaplar bölümündeki kartlar zaten dahil. Faiz ay başı borcu üzerinden ay sonunda eklenir.</small>
+        <small>Seçtiğin tarihteki borcu gir. Aylık faiz ay başı bakiyesine uygulanır. Hesaplarındaki kartları tekrar ekleme.</small>
+        {!debt&&debtKind==='loan'&&<>
+          <label className="fp-check"><input type="checkbox" checked={installments} onChange={e=>setInstallments(e.target.checked)}/> Taksit planı ekle</label>
+          {installments&&<>
+            <label className="fp-wide">İlk taksit tarihi<input key={startDate} name="firstDue" required type="date" min={startDate} max="9996-12-31" defaultValue={firstDue}/></label>
+            <label>Taksit tutarı (₺)<input name="payment" inputMode="decimal" required/></label>
+            <label>Taksit sayısı<input name="terms" type="number" min="1" max="600" required defaultValue="12"/></label>
+            <small>Geçmiş taksitler de plana dahil edilir. Ödenmemiş taksitler için İşlemler → Planlananlar bölümünden ilgili ayı atlayabilirsin.</small>
+          </>}
+        </>}
         {assigned&&<small>Silmek için önce bağlı hareket planlarını kaldır.</small>}
       </>:<>
         <label>Hareket adı<input name="title" autoFocus required maxLength={150} defaultValue={rule?.title??(target?debts.find(d=>d.id===target)?.title+' ödemesi':'')}/></label>
         <label>Tür<select value={kind} onChange={e=>setKind(e.target.value as Rule['kind'])}>{Object.entries(ruleKinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-        <label>İlk tarih<input required name="date" type="date" min={rule?'1900-01-01':plan.start+'-01'} max="9999-12-31" defaultValue={rule?.date??(month===today().slice(0,7)?today():month+'-01')}/></label>
+        <label>İlk tarih<input required name="date" type="date" min="1900-01-01" max="9996-12-31" defaultValue={rule?.date??(earliest>defaultDate?earliest:defaultDate)}/></label>
         <label>Tutar (₺)<input name="amount" inputMode="decimal" required defaultValue={amount(rule?.amount)}/></label>
         {kind!=='income'&&<label className="fp-wide">{kind==='payment'?'Ödenecek borç':'Ödeme kaynağı'}
           <select key={kind} name="target" required={kind==='payment'} defaultValue={target??''}>

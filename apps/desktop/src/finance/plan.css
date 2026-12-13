@@ -22,6 +22,11 @@
 .fp input,.fp select {background:var(--page);font:inherit;color:var(--text);min-width:0;accent-color:var(--text)}
 .fp input:not([type=checkbox]),.fp select {border:1px solid var(--border-strong);border-radius:7px;padding:8px 10px}
 .fp-toolbar select {font-weight:600}
+.fp .fp-chart select {background:transparent;font-weight:600;padding:5px 4px;border-color:transparent;font-size:15px}
+.fp .fp-chart select:hover {border-color:var(--border-strong)}
+.fp .fp-chart select option {background:var(--page)}
+.fp-debt-row>.text-button {display:flex;margin:8px 0}
+.fp-debt-row details header {margin-top:12px}
 .fp-no-bars {position:absolute;z-index:1;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--page);padding:6px;white-space:nowrap}
 .fp h2,.fp h3 {margin:0;letter-spacing:-.025em;overflow-wrap:anywhere}
 .fp h2 {font-size:19px}

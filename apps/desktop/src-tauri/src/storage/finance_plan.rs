@@ -13,6 +13,8 @@ struct Plan {
 #[serde(deny_unknown_fields)]
 struct Debt {
     id:String,title:String,kind:String,opening:u64,limit:Option<u64>,rate:u32,
+    #[serde(rename="startDate")]
+    start_date:Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,6 +34,7 @@ fn validate(value:&Value)->Result<(),TaskError>{
     let mut ids=HashSet::new();
     for d in &p.debts {
         if !planning::id(&d.id)||!ids.insert(&d.id)||!name(&d.title)||d.opening>LIMIT
+            ||d.start_date.as_deref().is_some_and(|s|!inbox::valid_day(s)||s<"1900-01-01"||s>"9996-12-31")
             ||d.limit.is_some_and(|n|n>LIMIT)||d.rate>10000
             ||!matches!(d.kind.as_str(),"card"|"loan"|"overdraft"|"tax"|"other"){return Err(bad())}
     }
@@ -90,6 +93,13 @@ fn plan_scope_conflict_and_backup(){
     let initial=run(&path,&owner,None,None).unwrap();
     let p=json!({"start":"2026-01","opening":null,"payday":15,"cardDay":20,"autoCard":true,"debts":[],"rules":[],"salaries":{"2026-01":100}});
     let expected=initial["digest"].as_str();
+    let mut backdated=p.clone();
+    backdated["debts"]=json!([{"id":"11111111111111111111111111111111","title":"Test","kind":"loan","opening":100,"limit":null,"rate":0,"startDate":"2025-11-13"}]);
+    assert!(validate(&backdated).is_ok());
+    backdated["debts"][0]["startDate"]=json!("2025-11-31");
+    assert!(validate(&backdated).is_err());
+    backdated["debts"][0].as_object_mut().unwrap().remove("startDate");
+    assert!(validate(&backdated).is_ok());
     run(&path,&owner,Some(p.clone()),expected).unwrap();
     assert!(run(&path,&owner,Some(p.clone()),expected).is_err());
     assert!(run(&path,&other,None,None).unwrap()["plan"].is_null());

@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import {ArrowUpRight,ChevronLeft,ChevronRight,Pencil} from 'lucide-react';
-import {money,today} from './money';
-import {monthTitle,debtKinds,ruleKinds,occurs,type Month,type Plan,type Projection,type Rule} from './forecast';
+import {adjacentMonth} from './MonthComparison';
+import {money} from './money';
+import {monthTitle,debtKinds,debtStart,ruleKinds,occurs,type Month,type Plan,type Projection,type Rule} from './forecast';
 import {Breakdown,Daily,Trend} from './PlanCharts';
 import type {Edit} from './PlanEditor';
 
@@ -15,7 +16,7 @@ function Metrics({items}:{items:[string,number|null,string][]}){
 }
 
 export function Summary({row:r,data,select,edit}:Page){
-  const current=data.rows.find(v=>v.month===today().slice(0,7));
+  const current=data.present;
   const [expanded,setExpanded]=useState(false);
   const events=r.events.filter(e=>e.kind!=='bill'&&e.amount!==0);
   const source={ledger:'Kayıt',auto:'Kart devri',plan:'Plan'};
@@ -25,7 +26,7 @@ export function Summary({row:r,data,select,edit}:Page){
       ['Ay sonu borç',r.debt,current?'Bugün '+money(current.debtNow):'Faiz dahil'],
       ['Net durum',r.net,r.credit?'Kart alacağı dahil':'Banka − borç'],
       ['Günlük limit',r.left?r.limit:null,r.left?r.left+' gün kaldı':'Dönem bitti']]}/>
-    <div className="fp-charts"><Trend rows={data.rows} selected={r} select={select}/><Daily key={r.month} row={r}/></div>
+    <div className="fp-charts"><Trend history={data.history.slice(-12)} future={data.rows} selected={r} select={select}/><Daily key={r.month} row={r}/></div>
     <div className="fp-charts"><Breakdown row={r}/>
       <section><h3>Ayın hareketleri</h3><dl>{([
         ['Gelir',r.income],['Borç ödemesi',r.paid],['Kart alışverişi',r.added],
@@ -44,26 +45,29 @@ export function Summary({row:r,data,select,edit}:Page){
 }
 
 export function Timeline({data,row,select}:Page){
-  return <div className="fp-scroll"><table><thead><tr>
+  const [past,setPast]=useState(false);
+  const period=past?data.history:data.rows;
+  return <><header><h3>{monthTitle(period[0].month)} – {monthTitle(period[35].month)}</h3>
+    <button className="text-button" onClick={()=>setPast(!past)}>{past?'İleriye bak':'Geçmişe bak'}</button></header>
+    <div className="fp-scroll"><table><thead><tr>
     {['Ay','Gelir','Sabit gider','Borç ödemesi','Günlük öncesi','Günlük gider','Kalan','Kart alışverişi','Banka','Borç','Net'].map(k=><th key={k}>{k}</th>)}
-  </tr></thead><tbody>{data.rows.map(r=><tr key={r.month} aria-current={r===row?'date':undefined}>
+  </tr></thead><tbody>{period.map(r=><tr key={r.month} aria-current={r===row?'date':undefined}>
     <th><button className="text-button" onClick={()=>select(r.month)}>{monthTitle(r.month)} <ArrowUpRight size={13}/></button></th>
     {[r.income,r.fixed,r.paid,r.remaining+r.daily,r.daily,r.remaining,r.added,r.bank,r.debt,r.net].map((n,i)=>
       <td className={signed(n)} key={i}>{money(n)}</td>)}
-  </tr>)}</tbody></table></div>
+  </tr>)}</tbody></table></div></>
 }
 
 export function Salaries({plan,row,data,select,edit}:Page){
-  const offset=Math.floor(data.rows.indexOf(row)/12)*12;
-  const year=data.rows.slice(offset,offset+12);
+  const year=data.year;
   return <>
     <Metrics items={[['Seçili ay',row.expectedSalary,row.actualSalary?'Maaş kaydı kullanıldı':'Planlanan net'],
       ['Bugüne kadar',row.salaryReceived,'Seçili ay içinde'],['12 aylık gelir',year.reduce((s,r)=>s+r.expectedSalary,0),'Yalnızca maaş'],
       ['36 aylık gelir',data.rows.reduce((s,r)=>s+r.expectedSalary,0),'Yalnızca maaş']]}/>
     <header><div className="fp-tools">
-      <button aria-label="Önceki dönem" className="text-button" disabled={!offset} onClick={()=>select(data.rows[offset-12].month)}><ChevronLeft size={16}/></button>
+      <button aria-label="Önceki dönem" className="text-button" disabled={row.month<'1901-01'} onClick={()=>select(adjacentMonth(row.month,-12))}><ChevronLeft size={16}/></button>
       <h3>{monthTitle(year[0].month)} – {monthTitle(year[11].month)}</h3>
-      <button aria-label="Sonraki dönem" className="text-button" disabled={offset===24} onClick={()=>select(data.rows[offset+12].month)}><ChevronRight size={16}/></button>
+      <button aria-label="Sonraki dönem" className="text-button" disabled={row.month>='9996-01'} onClick={()=>select(adjacentMonth(row.month,12))}><ChevronRight size={16}/></button>
     </div><button className="text-button" onClick={()=>edit({type:'settings'})}>Maaş günü · {plan.payday} <Pencil size={13}/></button></header>
     <p>Yalnızca değiştiği ayı gir. “Maaş” kategorisindeki gelirler o ayın planının yerini alır.</p>
     <div className="fp-scroll"><table><thead><tr><th>Ay</th><th>Girilen net</th><th>Geçerli maaş</th><th>Kaynak</th><th></th></tr></thead>
@@ -75,17 +79,26 @@ export function Salaries({plan,row,data,select,edit}:Page){
   </>
 }
 
-export function Debts({data,row,edit}:Page){
-  const now=data.rows.find(r=>r.month===today().slice(0,7));
+export function Debts({data,row,edit,plan,select}:Page){
+  const now=data.present;
+  const [history,setHistory]=useState<string>();
   return <>
     <Metrics items={[['Bugünkü borç',now?.debtNow??null,'Plan dahil'],['Ödemeler',row.paid,'Seçili ay'],
       ['Aylık faiz',Object.values(row.interest).reduce((a,b)=>a+b,0),'Seçili ay'],['Kalan borç',row.debt,'Ay sonunda']]}/>
     {!data.debts.length&&<p>Kredi, kredi kartı, ek hesap, vergi veya diğer borçlarını ekleyerek geri ödeme planı oluştur.</p>}
     {data.debts.map(d=>{
       const id=d.id,linked=id.startsWith('card:'),balance=row.balances[id];
+      const start=linked?undefined:debtStart(d,plan);
+      const startMonth=start?.slice(0,7);
+      const series=plan.rules.filter(rule=>rule.kind==='payment'&&rule.target===id);
+      if(startMonth&&startMonth>row.month)return <section className="fp-debt-row" key={id}><header>
+        <h3>{d.title}</h3><button className="text-button" onClick={()=>select(startMonth)}>Başlangıca git · {day(start!)}</button>
+      </header></section>;
+      const past=data.history.slice(0,-1).filter(r=>!startMonth||r.month>=startMonth);
+      const schedule=history===id&&past.length>12?[...past,row]:[...past.slice(-12),...data.rows].slice(0,36);
       const limit=d.limit,available=limit===null?null:limit-balance;
       return <section className="fp-debt-row" key={id}>
-        <header><div><h3>{d.title}</h3><small>{debtKinds[d.kind]} · {linked?'Hesaplardan geldi':'Aylık %'+(d.rate/100).toLocaleString('tr-TR')}</small></div>
+        <header><div><h3>{d.title}</h3><small>{debtKinds[d.kind]} · {start&&<><button className="text-button" onClick={()=>select(start.slice(0,7))}>{day(start)}</button> · </>}{linked?'Hesaplardan geldi':'Aylık %'+(d.rate/100).toLocaleString('tr-TR')}</small></div>
           <div className="fp-tools"><button className="text-button" onClick={()=>edit({type:'rule',target:id})}>Ödeme planla</button>
           {!linked&&<button className="text-button" onClick={()=>edit({type:'debt',debt:d})}><Pencil size={14}/> Düzenle</button>}</div>
         </header>
@@ -96,9 +109,15 @@ export function Debts({data,row,edit}:Page){
           {available!==null&&<div><dt>Kullanılabilir limit</dt><dd className={signed(available)}>{money(available)}</dd></div>}
         </dl>
         {limit!==null&&limit>0&&<progress max={limit} value={Math.max(0,balance)} aria-label="Limit kullanımı"/>}
+        {series.map(r=><button className="text-button" key={r.id} onClick={()=>edit({type:'rule',rule:r})}>
+          {day(r.date)} · {r.count?r.count+' × ':'Her ay '}{money(r.amount)} <Pencil size={13}/>
+        </button>)}
         <details><summary>36 aylık borç dökümü</summary>
+          <header><small>{monthTitle(schedule[0].month)} – {monthTitle(schedule[schedule.length-1].month)}</small>
+            {past.length>12&&<button className="text-button" onClick={()=>setHistory(history===id?undefined:id)}>{history===id?'Ödeme planına dön':'Önceki ayları göster'}</button>}
+          </header>
           <div className="fp-scroll"><table><thead><tr><th>Ay</th><th>Başlangıç</th><th>Net hareket</th><th>Faiz</th><th>Ödeme</th><th>Kalan</th><th>Boş limit</th></tr></thead>
-          <tbody>{data.rows.map(r=><tr key={r.month} aria-current={row===r?'date':undefined}><th>{monthTitle(r.month)}</th>
+          <tbody>{schedule.map(r=><tr key={r.month} aria-current={row===r?'date':undefined}><th><button className="text-button" onClick={()=>select(r.month)}>{monthTitle(r.month)}</button></th>
             {[r.opening[id],r.balances[id]-r.opening[id]-r.interest[id]+r.payments[id],r.interest[id],r.payments[id],r.balances[id],limit===null?null:limit-r.balances[id]]
               .map((v,i)=><td key={i}>{v===null?'—':money(v)}</td>)}</tr>)}</tbody></table></div>
         </details>

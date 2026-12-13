@@ -17,7 +17,15 @@ export function MoneyBoard({view,rememberMonth,owner,initialMonth='',initialId='
  useEffect(()=>{if(!initialId)return;let live=true;setLoadingRecord(true);call<RecordItem>('money_get',owner,{kind:'finance',id:initialId}).then(r=>{if(live){setEditor(r);if('entryDate' in r.payload)setMonth(r.payload.entryDate.slice(0,7))}}).catch(e=>{if(live)setError(errorText(e))}).finally(()=>{if(live)setLoadingRecord(false)});return()=>{live=false}},[owner.projectRef,owner.userId,initialId]);
  function setEditor(r:RecordItem){setEditing(r);setDraft(structuredClone(r.payload));setAmount(amountText('openingCents' in r.payload?r.payload.openingCents:r.payload.amountCents));setLimit(amountText('openingCents' in r.payload?r.payload.card?.limitCents??0:0));}
  function abandon(){return !dirty||window.confirm('Kaydedilmemiş finans değişikliklerinden vazgeçilsin mi?')}
- function create(kind:RecordItem['kind']){if(saving||loadingRecord||!abandon())return;++sequence.current;setError('');setNotice('');setEditor({id:crypto.randomUUID().replaceAll('-',''),kind,payload:fresh(kind),digest:''});}
+ function create(kind:RecordItem['kind']){if(saving||loadingRecord||!abandon())return;++sequence.current;setError('');setNotice('');const payload=fresh(kind);
+   if(month!==today().slice(0,7)){
+     const date=month+'-01';
+     if('openingDate' in payload)payload.openingDate=date;
+     else payload.entryDate=date;
+     if('firstDate' in payload)payload.firstDate=date;
+   }
+   setEditor({id:crypto.randomUUID().replaceAll('-',''),kind,payload,digest:''});
+ }
  async function open(r:RecordItem){if(saving||loadingRecord||!abandon())return;const n=++sequence.current;setLoadingRecord(true);setError('');try{const v=await call<RecordItem>('money_get',owner,{kind:r.kind,id:r.id});if(sequence.current===n)setEditor(v)}catch(e){setError(errorText(e))}finally{if(sequence.current===n)setLoadingRecord(false)}}
  async function save(){if(!editing||!draft||saving)return;setSaving(true);setError('');try{const p:Payload='openingCents' in draft?{...draft,openingCents:cents(amount,true)}:{...draft,amountCents:cents(amount)};if('openingCents' in p&&p.kind==='credit'&&p.card)p.card={...p.card,limitCents:cents(limit)};p.title=p.title.trim();if('category' in p)p.category=p.category.trim();const saved=await call<RecordItem>('money_save',owner,{kind:editing.kind,id:editing.id,digest:editing.digest,payload:p});setEditor(saved);setRefresh(n=>n+1);setNotice('Kaydedildi. Eşitleme açıksa gönderim sırasına alınır.');window.dispatchEvent(new Event('metis:finance-changed'));}catch(e){setError(errorText(e))}finally{setSaving(false)}}
  function copy(r:RecordItem){if(disabled||!abandon())return;const p=structuredClone(r.payload);if('book' in p){p.book.voided=false;p.book.reason='';}if('fromAccountId' in p||'firstDate' in p){p.voided=false;p.reason='';}setEditor({id:crypto.randomUUID().replaceAll('-',''),kind:r.kind,payload:p,digest:''});setNotice('Kopya taslağı hazır. Tutarı ve tarihi kontrol edip kaydet.');}

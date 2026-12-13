@@ -13,6 +13,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
   const [reload,setReload]=useState(0),[editing,edit]=useState<Edit>(),[saving,setSaving]=useState(false);
   const locked=useRef(false);
   const date=today(),current=date.slice(0,7);
+  const year=+month.slice(0,4);
   const [empty]=useState(()=>newPlan(current));
   useEffect(()=>{
     let live=true;
@@ -28,23 +29,23 @@ export function PlanView({owner,view,month,select,overview}:Props){
     return ()=>window.removeEventListener('metis-workspace-updated',refresh);
   },[editing]);
   const plan=snapshot?.plan??empty;
+  const lastYear=Math.max(+current.slice(0,4)+10,Number(plan.start.slice(0,4))+3,year);
   const result=useMemo(()=>{
-    try{return {data:forecast(plan,snapshot?.ledger??[],date)}}
-    catch(err){return {message:(err as Error).message,data:forecast(newPlan(plan.start),[],date)}}
-  },[snapshot,plan,date]);
+    try{return {data:forecast(plan,snapshot?.ledger??[],date,month)}}
+    catch(err){return {message:(err as Error).message,data:forecast(newPlan(plan.start),[],date,month)}}
+  },[snapshot,plan,date,month]);
   const {data,message}=result;
-  const row=data.rows.find(r=>r.month===month);
-  const last=data.rows[35].month;
+  const row=data.rows[0];
   async function save(next:Plan){
     if(locked.current||!snapshot)throw new Error('Kayıt sürüyor.');
-    forecast(next,snapshot.ledger,date);
+    const destination=editing?.type==='rule'&&!editing.rule?next.rules[next.rules.length-1].date.slice(0,7):
+      editing?.type==='salary'?editing.month:month;
+    forecast(next,snapshot.ledger,date,destination);
     locked.current=true;setSaving(true);setError('');
     try{
       const updated=await call<Snapshot>('finance_plan',owner,{plan:next,expected:snapshot.digest});
       setSnapshot(updated);
-      if(editing?.type==='rule'&&!editing.rule)select(next.rules[next.rules.length-1].date.slice(0,7));
-      if(next.start!==plan.start&&(month<next.start||month>adjacentMonth(next.start,35)))select(next.start);
-      if(editing?.type==='salary')select(editing.month);
+      if(destination!==month)select(destination);
     }finally{locked.current=false;setSaving(false)}
   }
   function toggle(rule:Rule){
@@ -53,21 +54,23 @@ export function PlanView({owner,view,month,select,overview}:Props){
   }
   if(!snapshot)return error?<p role="alert">{error} <button className="text-button" onClick={()=>setReload(n=>n+1)}>Yenile</button></p>:<p role="status">Finans planı hazırlanıyor…</p>;
   const settings=view==='settings';
-  const props={plan,row:row??data.rows[0],data,select,edit};
+  const props={plan,row,data,select,edit};
   return <section className="fp" aria-busy={saving}>
     <header className="fp-toolbar">
       {settings?<h2>Plan ayarları</h2>:<div className="fp-tools">
-        <button aria-label="Önceki ay" className="text-button" disabled={!row||month<=plan.start} onClick={()=>select(adjacentMonth(month,-1))}><ChevronLeft size={17}/></button>
+        <button aria-label="Önceki ay" className="text-button" disabled={month<='1900-01'} onClick={()=>select(adjacentMonth(month,-1))}><ChevronLeft size={17}/></button>
         <select aria-label="Görüntülenen ay" value={month} onChange={e=>select(e.target.value)}>
-          {!row&&<option value={month}>{monthTitle(month)}</option>}
-          {data.rows.map(r=><option value={r.month} key={r.month}>{monthTitle(r.month)}</option>)}
+          {data.year.map(r=><option value={r.month} key={r.month}>{monthTitle(r.month).split(' ')[0]}</option>)}
         </select>
-        <button aria-label="Sonraki ay" className="text-button" disabled={!row||month>=last} onClick={()=>select(adjacentMonth(month,1))}><ChevronRight size={17}/></button>
-        {month!==current&&current>=plan.start&&current<=last&&<button className="text-button" onClick={()=>select(current)}>Bu ay</button>}
+        <select aria-label="Görüntülenen yıl" value={year} onChange={e=>select(e.target.value+month.slice(4))}>
+          {Array.from({length:lastYear-1899},(_,i)=><option key={i} value={lastYear-i}>{lastYear-i}</option>)}
+        </select>
+        <button aria-label="Sonraki ay" className="text-button" disabled={month>=lastYear+'-12'} onClick={()=>select(adjacentMonth(month,1))}><ChevronRight size={17}/></button>
+        {month!==current&&<button className="text-button" onClick={()=>select(current)}>Bu ay</button>}
       </div>}
       <div className="fp-tools">
         <button aria-label="Planı yenile" title="Yenile" className="text-button" disabled={saving} onClick={()=>{setSnapshot(undefined);setReload(n=>n+1)}}><RotateCw size={15}/></button>
-        {settings||!row?<button className="secondary-button" onClick={()=>edit({type:'settings'})}>Ayarları düzenle</button>:
+        {settings?<button className="secondary-button" onClick={()=>edit({type:'settings'})}>Ayarları düzenle</button>:
          view==='salaries'?<button className="primary-button" onClick={()=>edit({type:'salary',month})}><Plus size={16}/> Net maaş gir</button>:
          view==='debts'?<button className="primary-button" onClick={()=>edit({type:'debt'})}><Plus size={16}/> Borç ekle</button>:
          <button className="primary-button" onClick={()=>edit({type:'rule'})}><Plus size={16}/> Hareket planla</button>}
@@ -77,20 +80,21 @@ export function PlanView({owner,view,month,select,overview}:Props){
     {data.warnings.map(w=><p role="status" key={w}>{w}</p>)}
     {settings?<section className="fp-settings">
       <dl>
-        <div><dt>Plan dönemi</dt><dd>{monthTitle(plan.start)} – {monthTitle(last)}</dd></div>
+        <div><dt>Devir ayı</dt><dd>{monthTitle(plan.start)}</dd></div>
         <div><dt>Banka devri</dt><dd>{plan.opening===null?'Otomatik · ':''}{money(plan.opening??data.calculatedOpening)}</dd></div>
         <div><dt>Maaş günü</dt><dd>{plan.payday}</dd></div>
         <div><dt>Kart harcamaları</dt><dd>{plan.autoCard?'Sonraki ayın '+plan.cardDay+'. günü':'Otomatik ödeme tahmini kapalı'}</dd></div>
       </dl>
       <h3>Nasıl kullanılır?</h3>
-      <p>Önce hesaplarını ekle. Devir tutarını yalnızca plan öncesi bakiyeyi kendin belirlemek istiyorsan gir.</p>
+      <p>Önce hesaplarını ekle. Devir ayından önceki kayıtlara da ulaşabilirsin. Devir tutarı girersen o ayın banka açılışında önceki bakiyenin yerini alır.</p>
       <p>Maaşlar bölümünde net maaşı, Borçlar bölümünde başlangıç borçlarını tanımla. Hesaplarındaki kartları tekrar ekleme.</p>
       <p>İşlemler → Planlananlar bölümünde kira, fatura ve borç ödemesi gibi tekrarları oluştur. Ödeme tahmini kalan borç ve faizle sınırlıdır.</p>
       <p>Planlar bu cihazda saklanır ve yerel yedeğe eklenir. Gerçek ödeme veya banka bağlantısı oluşturulmaz.</p>
-    </section>:!row?<p>Seçilen ay plan döneminin dışında. <button className="text-button" onClick={()=>select(plan.start)}>{monthTitle(plan.start)} ayına git</button></p>:
+    </section>:
     <>
       {(view==='overview'||view==='timeline')&&<details className="fp-help">
-        <summary>Kayıtlar ve planlar · tahmini tutarlar</summary>
+        <summary>{month<current?'Geçmiş ay · kayıtlar ve planlar':month>current?'Gelecek ay · tahmin':'Bu ay · kayıtlar ve planlar'}</summary>
+        <p>Geçmişteki planlar da hesaba katılır. Sadece gerçekleşen işlemler için Yalnızca kayıtlar sekmesini aç.</p>
         <p>Banka, nakit ve hesaba bağlanmamış hareketleri içerir. “Kira”, “Fatura” ve “Sabit gider” dışındaki harcamalar günlük gider sayılır. Günlük limit, aylık gelirden banka giderleri ve borç ödemeleri çıktıktan sonra kalanın bugünden itibaren kalan günlere bölünmesiyle hesaplanır.</p>
         <p>Kart alışverişi borcu artırır. Otomatik tahmin açıksa önceki ayın kart harcamaları ve o aya düşen taksitler, bu ayki kart ödemeleri düşülerek plana alınır. Banka ekstresinden farklı olabilir.</p>
         <p>Bugünkü tahmin vadesi gelmiş planları içerir. Maaş dışındaki planları ayrıca kaydedersen İşlemler → Planlananlar bölümünden o ayı atla.</p>

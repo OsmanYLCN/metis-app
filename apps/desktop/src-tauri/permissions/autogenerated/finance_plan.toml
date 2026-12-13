@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-finance-plan"
+description = "Enables the finance_plan command without any pre-configured scope."
+commands.allow = ["finance_plan"]
+
+[[permission]]
+identifier = "deny-finance-plan"
+description = "Denies the finance_plan command without any pre-configured scope."
+commands.deny = ["finance_plan"]

@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { checkVersion } from './desktop-version.mjs';
+import { checkDesktopCommands } from './desktop-commands.mjs';
 
 checkVersion();
+checkDesktopCommands();
 
 // Add only the selected public project origin to Tauri CSP; no wildcard hosts or remote IPC.
 const desktop = fileURLToPath(new URL('../apps/desktop/', import.meta.url));

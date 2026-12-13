@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.64.0 · SQLite şema 26 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
+Windows masaüstü v0.64.2 · SQLite şema 26 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -62,12 +62,15 @@ Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışm
 
 [0015–0016 kurulumu, kullanım ve doğrulamalar](docs/package-5.md). [Dosyaları kullanma ve isteğe bağlı R2 kurulumu](docs/file-storage.md). Not koleksiyonları/etiketleri, Markdown, yerel sürüm geçmişi; dosya kütüphanesi, klasörler, not ekleri ve kesilen aktarımı sürdürme hazır. Dosya içeriği metadata eşitlemesinden ayrı, elle yüklenir/indirilir. R2 varsayılan kapalı; ücretsiz yerel demo yalnızca Development ortamında. Canlı R2 ve iki cihaz kabulü henüz yapılmadı. Yedek boyut sınırları dosya rehberinde açıklanmıştır.
 
-## Finans planı · Pre 0.64.0
+## Finans planı · Pre 0.64.2
 
-**Finans → Plan ayarları** üzerinden 36 aylık dönemin başlangıcını, banka devrini, maaş gününü ve kart ödeme tahminini ayarlayabilirsin. İlk planı kaydedene kadar başlangıç ayı içinde bulunduğun aydır.
+**Finans → Özet** ekranında ayı ve yılı ayrı seçebilirsin. Oklar yıl sınırlarını da geçer. “Bu ay” bugüne döner. Grafik seçilen ayla biten son 12 ayı gösterir. “36 aylık tahmin” seçilen aydan ileriye bakar. 36 aylık tabloda “Geçmişe bak” aynı ayla biten üç yılı açar.
+
+**Plan ayarları** içindeki devir ayı, banka açılış tutarının uygulanacağı aydır. Otomatik devirde önceki ayın kapanışı kullanılır. Elle girilen tutar o ayın banka açılışının yerine geçer. Daha eski hareketleri incelemek veya eklemek için devir ayını değiştirmek gerekmez.
 
 - **Maaşlar** bölümünde net tutarı yalnızca değiştiği ay gir. Boş ay önceki tutarı devralır, sıfır maaşı durdurur. “Maaş” kategorisinde bir gelir kaydedildiğinde o ayın tahmininde bu kayıt kullanılır.
-- **Borçlar** bölümünde açılış borcu, isteğe bağlı limit ve aylık oran gir. Hesaplar bölümündeki kartlar zaten dahildir. Eklediğin borçlarda faiz, ay başındaki pozitif tutar üzerinden hesaplanır ve ay sonunda eklenir.
+- **Borçlar → Borç ekle** bölümünde borcun başladığı tarihi ve o tarihteki tutarı gir. Önceden kaydedilen tarihsiz borçlar ilk planın devir ayının ilk gününden başlar. Hesaplar bölümündeki kartlar zaten dahildir. Faiz ay başındaki pozitif tutar üzerinden hesaplanır ve ay sonunda eklenir. Ay içinde başlayan bir borca ilk kısmi ay için faiz eklenmez.
+- **Kredi → Taksit planı ekle** ile ilk taksit tarihini, tutarı ve sayıyı seçebilirsin. Geçmiş taksitler de tahmini borçtan ve banka bakiyesinden düşülür. Bu işlem hesaba ödeme kaydı yazmaz. Ödenmemiş bir taksiti “İşlemler → Planlananlar” altında ilgili ay için atla. Taksit planını borcun altındaki tarih ve tutara tıklayarak düzenleyebilirsin.
 - **İşlemler → Planlananlar** ile gelir, sabit gider, günlük harcama veya borç ödemesi tanımla. Tek sefer, belirli sayıda ay veya her ay seçenekleri var. Maaş dışındaki bir planı hesap hareketi olarak da kaydettiğinde o ayı atla.
 - **Özet** bölümündeki eğriden bir ay seçerek banka, borç, net durum ve günlük harcamayı incele. “Yalnızca kayıtlar” görünümü tahminleri dışarıda bırakır. Günlük limit, aylık gelirden banka giderleri ve borç ödemeleri çıkarıldıktan sonra kalan pozitif tutarın bugünü de kapsayan kalan günlere bölünmesiyle hesaplanır.
 - Kart alışverişi borcu hemen artırır. Ödeme tahmini açıkken önceki ayın kart harcamaları ve o aya düşen taksitlerden bu ay girilmiş kart ödemeleri düşülür. Tahminler banka işlemi başlatmaz. Gerçek ekstrenin, bordronun ve asgari ödeme hesabının yerini tutmaz.

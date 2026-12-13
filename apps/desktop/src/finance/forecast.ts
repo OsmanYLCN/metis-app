@@ -3,7 +3,7 @@ import type {RecordItem} from './money';
 
 export const debtKinds={card:'Kredi kartı',overdraft:'Ek hesap',loan:'Kredi',tax:'Vergi',other:'Diğer'};
 export const ruleKinds={income:'Gelir',fixed:'Sabit gider',daily:'Günlük harcama',payment:'Borç ödemesi'};
-export type Debt={id:string;title:string;kind:keyof typeof debtKinds;opening:number;limit:number|null;rate:number};
+export type Debt={id:string;startDate?:string;title:string;kind:keyof typeof debtKinds;opening:number;limit:number|null;rate:number};
 export type Rule={id:string;title:string;kind:keyof typeof ruleKinds;date:string;amount:number;count:number;target:string;memo:string;skip:string[]};
 export type Plan={start:string;opening:number|null;payday:number;cardDay:number;autoCard:boolean;salaries:Record<string,number>;debts:Debt[];rules:Rule[]};
 export type LedgerRow=Pick<RecordItem,'kind'|'id'|'payload'>&{schedule:[string,number][]};
@@ -16,7 +16,7 @@ const dateOf=(m:string,d:number)=>m+'-'+String(Math.min(days(m),d)).padStart(2,'
 const total=(values:number[])=>values.reduce((a,b)=>a+b,0);
 const sumDebt=(values:Record<string,number>)=>total(Object.values(values).map(n=>Math.max(0,n)));
 const cardId=(id:string)=>'card:'+id;
-type Kind=Rule['kind']|'salary'|'opening'|'refund'|'purchase'|'bill'|'advance';
+type Kind=Rule['kind']|'debtOpening'|'salary'|'opening'|'refund'|'purchase'|'bill'|'advance';
 type Flow={date:string;kind:Kind;amount:number;title:string;target:string;source:'ledger'|'plan'|'auto';rule?:string};
 export function occurs(rule:Rule,month:string){
   const delta=index(month)-index(rule.date);
@@ -65,10 +65,18 @@ function ledgerFlows(ledger:LedgerRow[]){
   return {cards,flows,missing};
 }
 
-export function forecast(plan:Plan,ledger:LedgerRow[],today:string){
+export const debtStart=(debt:Debt,plan:Plan)=>debt.startDate??plan.start+'-01';
+export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.start){
   const {cards,flows,missing}=ledgerFlows(ledger);
   const debts=[...plan.debts,...cards];
-  const balances:Record<string,number>=Object.fromEntries(debts.map(d=>[d.id,d.opening]));
+  // Changing the visible month must never move an opening balance or restart a series.
+  const currentMonth=today.slice(0,7);
+  const historyStart=adjacentMonth(focus,-35);
+  const start=[historyStart,currentMonth,plan.start,...Object.keys(plan.salaries),
+    ...plan.debts.map(d=>debtStart(d,plan).slice(0,7)),...plan.rules.map(r=>r.date.slice(0,7))].sort()[0];
+  const end=[currentMonth,adjacentMonth(focus,35)].sort().pop()!;
+  const balances:Record<string,number>=Object.fromEntries(debts.map(d=>[d.id,0]));
+  const debtDates=new Map(plan.debts.map(d=>[d.id,debtStart(d,plan)]));
   let bank=0;
   function post(f:Flow){
     const n=f.amount,id=f.target;
@@ -83,34 +91,43 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string){
   const byMonth=new Map<string,Flow[]>();
   for(const f of flows){
     const m=f.date.slice(0,7);
-    if(m<plan.start){post(f);continue}
+    if(m<start){post(f);continue}
     if(!byMonth.has(m))byMonth.set(m,[]);
     byMonth.get(m)!.push(f);
   }
-  const calculatedOpening=bank;
-  if(plan.opening!==null)bank=plan.opening;
+  let calculatedOpening=bank;
   const unlinked=plan.rules.filter(r=>r.target&&!(r.target in balances));
   const warnings=new Set<string>();
   if(unlinked.length||missing)warnings.add('Bazı hesaplar bulunamadı. Eksik bağlantıları kontrol et.');
   let due:Record<string,number>={};
-  const previous=adjacentMonth(plan.start,-1);
+  const previous=adjacentMonth(start,-1);
   for(const f of flows){
     if(f.target&&f.date.startsWith(previous)&&['daily','fixed','bill','refund'].includes(f.kind))
       due[f.target]=(due[f.target]??0)+(f.kind==='refund'?-f.amount:f.amount);
   }
   let salary=0;
-  const changes=Object.keys(plan.salaries).sort();
-  for(const m of changes)if(m<plan.start)salary=plan.salaries[m];
-  const rows=Array.from({length:36},(_,i)=>{
-    const month=adjacentMonth(plan.start,i);
+  const months=Array.from({length:index(end)-index(start)+1},(_,i)=>{
+    const month=adjacentMonth(start,i);
+    if(month===plan.start){
+      calculatedOpening=bank;
+      if(plan.opening!==null)bank=plan.opening;
+    }
     const events=[...(byMonth.get(month)??[])];
+    for(const d of plan.debts){
+      const date=debtDates.get(d.id)!;
+      if(!date.startsWith(month))continue;
+      if(date.endsWith('-01'))balances[d.id]=d.opening;
+      else events.push({date,kind:'debtOpening',amount:d.opening,target:d.id,title:d.title+' · başlangıç',source:'plan'});
+    }
     const current=month===today.slice(0,7);
     salary=plan.salaries[month]??salary;
     const paidSalary=events.filter(f=>f.kind==='salary');
     if(!paidSalary.length&&salary)events.push({date:dateOf(month,plan.payday),title:'Maaş',amount:salary,kind:'salary',target:'',source:'plan'});
     for(const rule of plan.rules){
       if(!occurs(rule,month)||rule.skip.includes(month)||(rule.target&&!(rule.target in balances)))continue;
-      events.push({date:dateOf(month,+rule.date.slice(8)),kind:rule.kind,amount:rule.amount,title:rule.title,target:rule.target,source:'plan',rule:rule.id});
+      const date=dateOf(month,+rule.date.slice(8));
+      if(date<(debtDates.get(rule.target)??''))continue;
+      events.push({date,kind:rule.kind,amount:rule.amount,title:rule.title,target:rule.target,source:'plan',rule:rule.id});
     }
     const startBank=bank,opening={...balances},billed:Record<string,number>={};
     const interest:Record<string,number>={},payments:Record<string,number>={};
@@ -120,13 +137,13 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string){
       payments[d.id]=0;
       const paid=total(events.filter(e=>e.target===d.id&&e.kind==='payment').map(e=>e.amount));
       const auto=Math.max(0,Math.min(due[d.id]||0,opening[d.id])-paid);
-      if(plan.autoCard&&auto>0)events.push({date:dateOf(month,plan.cardDay),kind:'payment',amount:auto,
+      if(plan.autoCard&&auto>0&&(month>=plan.start||debtDates.has(d.id)))events.push({date:dateOf(month,plan.cardDay),kind:'payment',amount:auto,
         title:d.title+' · önceki ay',target:d.id,source:'auto'});
     }
     const dailyBars=Array(days(month)).fill(0) as number[];
     let income=0,fixed=0,daily=0,added=0,paid=0,salaryReceived=0;
     let bankNow=bank,now={...balances};
-    events.sort((a,b)=>a.date.localeCompare(b.date));
+    events.sort((a,b)=>a.date.localeCompare(b.date)||Number(b.kind==='debtOpening')-Number(a.kind==='debtOpening'));
     for(const f of events){
       const id=f.target;
       if(f.kind==='payment'){
@@ -163,7 +180,11 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string){
       debt,net,credit,income,fixed,paid,daily,added,startBank,remaining,left,limit,dailyBars,salary,
       salaryReceived,actualSalary:paidSalary.length>0,expectedSalary:paidSalary.length?total(paidSalary.map(f=>f.amount)):salary};
   });
-  return {rows,debts,warnings:[...warnings],calculatedOpening};
+  const selected=index(focus)-index(start);
+  const january=selected-Number(focus.slice(5))+1;
+  return {rows:months.slice(selected,selected+36),history:months.slice(selected-35,selected+1),
+    year:months.slice(january,january+12),present:months[index(currentMonth)-index(start)],
+    debts,warnings:[...warnings],calculatedOpening};
 }
 export type Projection=ReturnType<typeof forecast>;
 export type Month=Projection['rows'][number];

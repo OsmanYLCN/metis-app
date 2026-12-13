@@ -4,21 +4,24 @@ import {monthTitle,type Month} from './forecast';
 
 const short=(n:number)=>new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1}).format(n/100);
 const monthLabel=(m:string)=>new Date(m+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'short',year:'2-digit'});
-export function Trend({rows,selected,select}:{rows:Month[];selected:Month;select:(m:string)=>void}){
-  const [hover,setHover]=useState(-1);
+export function Trend({history,future,selected,select}:{history:Month[];future:Month[];selected:Month;select:(m:string)=>void}){
+  const [outlook,setOutlook]=useState(false);
+  const rows=outlook?future:history;
+  const [hover,setHover]=useState('');
   const [net,setNet]=useState(false);
   const values=rows.flatMap(r=>net?[r.net]:[r.bank,r.debt]);
   const low=Math.min(0,...values),high=Math.max(0,...values),range=high-low||100;
   const y=(v:number)=>6+88*(1-(v-low)/range);
   const x=(i:number)=>(i+.5)*100/rows.length;
-  const active=rows[hover]??selected;
+  const active=rows.find(r=>r.month===hover)??selected;
   const line=(key:'bank'|'debt'|'net')=><polyline points={rows.map((r,i)=>x(i)+','+y(r[key])).join(' ')}
     className={'fp-'+key} fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>;
   return <section className="fp-chart">
-    <header><h3>36 aylık tahmin</h3><button className="text-button" onClick={()=>setNet(!net)}>{net?'Banka ve borç':'Net durumu gör'}</button></header>
+    <header><select aria-label="Grafik dönemi" value={outlook?'future':'past'} onChange={e=>setOutlook(e.target.value==='future')}>
+      <option value="past">Son 12 ay</option><option value="future">36 aylık tahmin</option></select><button className="text-button" onClick={()=>setNet(!net)}>{net?'Banka ve borç':'Net durumu gör'}</button></header>
     <div className="fp-legend"><strong>{monthLabel(active.month)}</strong>{net?<span className="fp-net">Net {money(active.net)}</span>:<>
       <span className="fp-bank">Banka {money(active.bank)}</span><span className="fp-debt">Borç {money(active.debt)}</span></>}</div>
-    <div className="fp-plot" onMouseLeave={()=>setHover(-1)}>
+    <div className="fp-plot" onMouseLeave={()=>setHover('')}>
       {[0,.5,1].map(f=><div key={f} className="fp-axis" style={{top:y(low+f*range)+'%'}}><small>{short(low+f*range)}</small></div>)}
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
         {low<0&&<line x1="0" x2="100" y1={y(0)} y2={y(0)} stroke="var(--muted)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke"/>}
@@ -26,14 +29,14 @@ export function Trend({rows,selected,select}:{rows:Month[];selected:Month;select
       </svg>
       {rows.map((r,i)=><button key={r.month} aria-current={active===r?'date':undefined} tabIndex={selected===r?0:-1}
         aria-label={monthTitle(r.month)+' banka '+money(r.bank)+' borç '+money(r.debt)+' net '+money(r.net)}
-        onMouseEnter={()=>setHover(i)} onFocus={()=>setHover(i)} onBlur={()=>setHover(-1)}
+        onMouseEnter={()=>setHover(r.month)} onFocus={()=>setHover(r.month)} onBlur={()=>setHover('')}
         onKeyDown={e=>{const next=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:-1;
           if(rows[next]){e.preventDefault();e.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()}}}
         onClick={()=>select(r.month)}>
         {active===r&&(net?['net'] as const:['bank','debt'] as const).map(key=><i key={key} className={'fp-'+key} style={{top:y(r[key])+'%'}}/>)}
       </button>)}
     </div>
-    <div className="fp-labels">{[0,12,24,35].map(i=><span key={i}>{monthLabel(rows[i].month)}</span>)}</div>
+    <div className="fp-labels">{(outlook?[0,12,24,35]:[0,4,8,11]).map(i=><span key={i}>{monthLabel(rows[i].month)}</span>)}</div>
   </section>
 }
 
