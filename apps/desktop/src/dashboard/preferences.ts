@@ -1,11 +1,12 @@
 import { useState } from 'react';
 
 export const widgets = {
+  completion:'Görev durumu',weekly:'Haftalık ilerleme',
   metrics: 'Günün özeti', today: 'Bugünün planı', upcoming: 'Sıradaki işler',
   habits: 'Alışkanlıklar ve rutinler', reminders: 'Hatırlatmalar',
   notes: 'Sabit notlar', goals: 'Öncelikli hedefler', overdue: 'Geciken görevler',
   projects: 'Aktif projeler', finance: 'Aylık finans özeti',
-  weekly:'Haftalık ilerleme', recentNotes:'Son düzenlenen notlar',
+  recentNotes:'Son düzenlenen notlar',
 };
 export type Widget = keyof typeof widgets;
 export type Theme = 'system'|'dark'|'light';
@@ -25,10 +26,10 @@ function menuItems(data:{pinned?:unknown;menuVersion?:number},names:string[]) {
   return [...new Set(data.menuVersion===2?order:[...order,...everyday])];
 }
 export type Layout = {
-  pinned:string[]; quick:QuickKind; showDate:boolean; showShortcuts:boolean;
+  hideEmpty:boolean;personalGreeting:boolean;pinned:string[]; quick:QuickKind; showDate:boolean; showShortcuts:boolean;
   scale:100|110|120; reduceMotion:boolean; order:Widget[]; hidden:Widget[]; compact:boolean; start:string; months:3|6|12};
 const keys = Object.keys(widgets) as Widget[];
-export const defaults:Layout = {order:keys, hidden:['finance','projects','recentNotes'], compact:false, start:'Dashboard', months:6,
+export const defaults:Layout = {hideEmpty:true,personalGreeting:true,order:keys, hidden:['finance','projects','recentNotes'], compact:false, start:'Dashboard', months:6,
   pinned:everyday, quick:'task', showDate:true, showShortcuts:true, scale:100, reduceMotion:false};
 const storageKey = 'metis-layout-v1';
 export function readLayout(names:string[]):Layout {
@@ -36,10 +37,19 @@ export function readLayout(names:string[]):Layout {
     const data = JSON.parse(localStorage.getItem(storageKey) || 'null');
     if (!data || !Array.isArray(data.order) || !Array.isArray(data.hidden)) return defaults;
     const order = [...new Set<Widget>([...data.order.filter((k:Widget)=>keys.includes(k)), ...keys])];
+    if(!data.order.includes('completion')){
+      // Keep the relative order of existing lists. Leave explicitly moved weekly summaries in place.
+      order.splice(order.indexOf('completion'),1);
+      if(data.order.indexOf('weekly')===data.order.indexOf('finance')+1&&data.order.includes('finance')){
+        order.splice(order.indexOf('weekly'),1);
+        order.unshift('weekly');
+      }
+      order.unshift('completion');
+    }
     const hidden = keys.filter(k=>data.hidden.includes(k)||(!data.order.includes(k)&&defaults.hidden.includes(k)));
     const pinned=menuItems(data,names);
     const start=legacyGroups[data.start]??data.start;
-    return {pinned, quick:typeof data.quick==='string'&&Object.hasOwn(quickTypes,data.quick)?data.quick:'task',
+    return {pinned,hideEmpty:data.hideEmpty!==false,personalGreeting:data.personalGreeting!==false, quick:typeof data.quick==='string'&&Object.hasOwn(quickTypes,data.quick)?data.quick:'task',
       showDate:data.showDate!==false,showShortcuts:data.showShortcuts!==false,
       scale:[110,120].includes(data.scale)?data.scale:100,reduceMotion:data.reduceMotion===true,
       order,hidden:hidden.length===keys.length?defaults.hidden:hidden,

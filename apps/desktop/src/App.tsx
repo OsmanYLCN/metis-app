@@ -221,6 +221,8 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     else setViewVersion(v=>v+1);
   }
 
+  const firstName=session.phase==='signedIn'?session.profile?.firstName:'';
+  const greeting=firstName?'Merhaba, '+firstName:'Merhaba';
   const ThemeIcon=theme==='system'?Monitor:theme==='dark'?Moon:Sun;
   const dark=theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
   const themeLabel=({system:'Sistem',light:'Açık',dark:'Koyu'})[theme]+' · '+(dark?'Açık temaya geç':'Koyu temaya geç');
@@ -279,7 +281,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           {(volatile||themeError)&&<p role="alert">Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.</p>}
           {remoteUpdate&&<p role="status">Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>görünümü yenile</button>.</p>}
           {root==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:
-          <div className="page-heading"><div>{layout.showDate&&<div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}<h1 ref={pageTitle} tabIndex={-1}>{current.label}</h1></div></div>}
+          <div className="page-heading"><div>{layout.showDate&&<div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}<h1 ref={pageTitle} tabIndex={-1}>{selected==='Dashboard'&&layout.personalGreeting?greeting:current.label}</h1></div></div>}
 
           {!!tabs.length&&<nav aria-label={current.label+' bölümleri'} className="pref-tabs section-tabs">
             {tabs.map(([path,label])=><button key={path} aria-current={activeTab===path?'page':undefined}
@@ -292,7 +294,6 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
               selected==='Automations'?<AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>:
               <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
           </SettingsView> : selected === 'Dashboard' ? <>
-            {layout.showShortcuts&&<div className="dashboard-actions" aria-label="Hızlı oluştur"><button className="primary-button" onClick={()=>navigate('Tasks:new')}><CheckCheck size={17}/> Görev ekle</button><button className="secondary-button" onClick={()=>navigate('Notes:new')}><StickyNote size={17}/> Not yaz</button><button className="secondary-button" onClick={()=>navigate('Projects:new')}><FolderKanban size={17}/> Proje oluştur</button><button className="secondary-button" onClick={()=>navigate('Calendar')}><CalendarDays size={17}/> Takvimi aç</button></div>}
             <ProductOverview navigate={navigate} layout={layout} change={change}/>
           </> : active==='Tasks:stats'||active==='Habits:stats'||active==='Finance:reports' ?
             <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}

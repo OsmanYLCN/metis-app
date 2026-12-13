@@ -9,7 +9,7 @@ async function fixtures(page: Page) {
     issuer: 'https://test-project.supabase.co/auth/v1',
   } }));
   await page.route('https://test-project.supabase.co/auth/v1/token?grant_type=password', route => route.fulfill({ json: {
-    access_token: 'ui-test-token', refresh_token: 'unused-test-value', token_type: 'bearer', expires_in: 3600,
+    user:{id:'11111111-1111-4111-8111-111111111111',user_metadata:{first_name:'Deniz',last_name:'Kaya'}},access_token: 'ui-test-token', refresh_token: 'unused-test-value', token_type: 'bearer', expires_in: 3600,
   } }));
   await page.route('**/api/v1/auth/session', route => route.fulfill({ json: {
     authenticated: true, state: 'signedIn', user: { id: '11111111-1111-4111-8111-111111111111', displayName: null },
@@ -30,10 +30,21 @@ test('Metis login persists across navigation, clears on logout and never persist
   await page.getByLabel('E-posta', { exact: true }).fill('test@example.test');
   await page.getByLabel('Parola', { exact: true }).fill('fake-test-password');
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Merhaba, Deniz', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Görevler' }).click();
   await page.getByRole('button', { name: 'Genel bakış', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Merhaba, Deniz', exact: true })).toBeVisible();
+  await page.getByRole('button',{name:'Ayarlar',exact:true}).click();
+  await page.getByRole('button',{name:'Hesap',exact:true}).click();
+  await page.route('https://test-project.supabase.co/auth/v1/user',route=>{
+    expect(route.request().method()).toBe('PUT');
+    return route.fulfill({json:{id:'11111111-1111-4111-8111-111111111111',user_metadata:route.request().postDataJSON().data}});
+  });
+  await page.getByLabel('Ad',{exact:true}).fill('Ege');
+  await page.locator('.profile-form button').click();
+  await expect(page.locator('.profile-form')).toContainText('kaydedildi');
+  await page.locator('.sidebar').getByText('Genel bakış').click();
+  await expect(page.locator('h1')).toHaveText('Merhaba, Ege');
   await page.getByRole('button',{name:'Ayarlar',exact:true}).click();
   await page.getByRole('button',{name:'Hesap',exact:true}).click();
   await page.getByRole('button', { name: 'Bu cihazdan çıkış yap' }).click();
@@ -42,7 +53,7 @@ test('Metis login persists across navigation, clears on logout and never persist
   await page.getByLabel('E-posta', { exact: true }).fill('test@example.test');
   await page.getByLabel('Parola', { exact: true }).fill('fake-test-password');
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Merhaba, Deniz', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Metis', exact: true })).toBeVisible();
   expect(await page.evaluate(() => [Object.keys(localStorage).filter(k=>k!=='metis-theme'),sessionStorage.length])).toEqual([[],0]);
@@ -84,14 +95,14 @@ test('explicit remember restores after reload through mocked native vault and fr
   await page.getByLabel('Parola', { exact: true }).fill('fake-test-password');
   await page.getByLabel('Beni hatırla').check();
   await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Merhaba, Deniz', exact: true })).toBeVisible();
   const token=()=>JSON.parse(saved!.slice('metis-v2:'.length)).token;
   expect(token()).toBe('unused-test-value');
   await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
   const requests:string[]=[];
   page.on('request',r=>{if(r.url().includes('/api/v1/')||r.url().includes('/auth/v1/')||r.url().endsWith('/health'))requests.push(r.url())});
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Genel bakış', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Merhaba, Deniz', exact: true })).toBeVisible();
   await expect(page.locator('.sync-indicator')).toContainText('Çevrimdışı');
   expect(requests).toHaveLength(0);
   expect(token()).toBe('unused-test-value');
@@ -114,9 +125,15 @@ test('signup requires matching passwords and a verified session before opening t
   let requests=0;
   await page.route('https://test-project.supabase.co/auth/v1/signup',route=>{
     requests++;
+    expect(route.request().postDataJSON().data).toEqual({first_name:'Deniz',last_name:'Kaya',full_name:'Deniz Kaya'});
     return route.fulfill({json:{id:'11111111-1111-4111-8111-111111111111'}});
   });
+  await page.setViewportSize({width:1060,height:650});
   await page.getByRole('button',{name:'Hesap oluştur'}).click();
+  await expect(page.getByLabel('Ad',{exact:true})).toHaveAttribute('required','');
+  await page.getByLabel('Ad',{exact:true}).fill('  Deniz ');
+  await page.getByLabel('Soyad',{exact:true}).fill('Kaya');
+  await page.screenshot({path:'test-results/profile-signup.png',animations:'disabled'});
   await page.getByLabel('E-posta',{exact:true}).fill('test@example.test');
   await page.getByLabel('Parola',{exact:true}).fill('fixture-only');
   await page.getByLabel('Parola tekrarı').fill('mismatch');

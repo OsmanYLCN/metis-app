@@ -147,3 +147,13 @@
 @media(prefers-reduced-motion: reduce) {
   .auth-screen * { transition: none !important; }
 }
+
+.auth-names {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.auth-signup .auth-brand p {margin-bottom:20px}
+.auth-signup fieldset {gap:14px}
+@media(max-height:740px){
+ .auth-signup .auth-input,.auth-signup .auth-submit {height:43px}
+ .auth-signup .auth-brand p,.auth-signup .auth-switch {margin-block:10px}
+ .auth-signup .auth-field {gap:5px}
+ .auth-signup .auth-emblem {width:42px;height:42px}
+}

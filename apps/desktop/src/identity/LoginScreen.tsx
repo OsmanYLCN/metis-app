@@ -1,3 +1,4 @@
+import {cleanName} from './profile';
 import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import { loginStore, type LoginView } from './login';
@@ -59,6 +60,12 @@ export function LoginScreen({session}:{session:LoginView}) {
     if (busy || !configured) return;
     const data = new FormData(event.currentTarget);
     const secret = String(data.get('password') ?? '');
+    const profile={firstName:cleanName(data.get('firstName')),lastName:cleanName(data.get('lastName'))};
+    if(signup&&(!profile.firstName||!profile.lastName)){
+      setError('Adını ve soyadını gir.');
+      event.currentTarget.querySelector<HTMLInputElement>(profile.firstName?'#account-lastName':'#account-firstName')?.focus();
+      return;
+    }
     if (signup && data.get('confirm') !== secret) {
       setError('Parolalar eşleşmiyor. İkinci parolayı kontrol et.');
       event.currentTarget.querySelector<HTMLInputElement>('#account-confirm')?.focus();
@@ -69,13 +76,13 @@ export function LoginScreen({session}:{session:LoginView}) {
     if (password.current) password.current.value = '';
     const confirmation = event.currentTarget.querySelector<HTMLInputElement>('#account-confirm');
     if (confirmation) confirmation.value = '';
-    if (signup) void loginStore.signUp(email, secret);
+    if (signup) void loginStore.signUp(email, secret,profile);
     else void loginStore.signIn(email, secret, data.get('remember') === 'on');
   }
 
   return <main className="auth-screen" aria-labelledby="auth-title">
     <Landscape/>
-    <section className="auth-panel">
+    <section className={signup?"auth-panel auth-signup":"auth-panel"}>
       <header className="auth-brand">
         <Emblem/>
         <h1 id="auth-title">Metis</h1>
@@ -88,6 +95,14 @@ export function LoginScreen({session}:{session:LoginView}) {
       </div> :
       <form key={signup ? 'signup' : 'login'} className="auth-form" onSubmit={submit} aria-busy={busy}>
         <fieldset disabled={busy || !configured}>
+          {signup&&<div className="auth-names">
+            {[['firstName','Ad','given-name'],['lastName','Soyad','family-name']].map(([name,label,complete])=>
+              <div className="auth-field" key={name}>
+                <label htmlFor={'account-'+name}>{label}</label>
+                <div className="auth-input"><input id={'account-'+name} name={name} autoComplete={complete}
+                  maxLength={60} required onChange={()=>setError('')}/></div>
+              </div>)}
+          </div>}
           <div className="auth-field">
             <label htmlFor="account-email">E-posta</label>
             <div className="auth-input"><Mail size={18}/>

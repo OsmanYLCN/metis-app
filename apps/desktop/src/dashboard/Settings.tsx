@@ -18,7 +18,11 @@ export function LayoutEditor({layout,change}:Controls) {
  }
  return <section className="layout-editor panel">
    <div className="section-heading"><h2>Genel bakış bölümleri</h2>
-   <button className="text-button" onClick={()=>change({...layout,hidden:defaults.hidden,order:defaults.order})}><RotateCcw size={14}/> Düzeni sıfırla</button></div>
+   <button className="text-button" onClick={()=>change({...layout,hidden:defaults.hidden,order:defaults.order,personalGreeting:true,hideEmpty:true})}><RotateCcw size={14}/> Düzeni sıfırla</button></div>
+   <div className="overview-options">
+     <label><input type="checkbox" checked={layout.personalGreeting} onChange={e=>change({...layout,personalGreeting:e.target.checked})}/> Kişisel karşılama</label>
+     <label><input type="checkbox" checked={layout.hideEmpty} onChange={e=>change({...layout,hideEmpty:e.target.checked})}/> Boş listeleri gizle</label>
+   </div>
    <p>Bölümleri sürükleyerek veya oklarla sırala. En az bir bölüm açık kalır.</p>
    <ol>{layout.order.map((key,i)=>{
      const visible=!layout.hidden.includes(key);

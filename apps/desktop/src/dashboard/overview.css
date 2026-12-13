@@ -1,0 +1,91 @@
+/* A shared surface for the two charts, with only row dividers. */
+.product-overview {
+  container: overview / inline-size;
+  --completed: color-mix(in srgb,var(--text) 92%,var(--page));
+  --pending: color-mix(in srgb,var(--text) 26%,var(--page));
+  --faint: color-mix(in srgb,var(--text) 9%,var(--page));
+}
+.main-layout main:has(.product-overview) .page-heading {margin-bottom:16px}
+.main-layout main:has(.product-overview) h1 {overflow-wrap:anywhere;letter-spacing:-.9px}
+.overview-toolbar,.overview-tools,.week-heading,.overview-options {
+  display:flex;align-items:center;gap:10px;
+}
+.overview-toolbar {margin-bottom:22px}
+.main-layout .overview-toolbar .dashboard-actions {margin:0;gap:7px}
+.main-layout .overview-toolbar .dashboard-actions button {border-radius:8px;min-height:34px;padding:8px 11px;gap:7px}
+.main-layout .overview-toolbar .secondary-button {background:transparent;border-color:transparent}
+.main-layout .overview-toolbar .secondary-button:hover {background:var(--accent-soft)}
+.overview-tools {margin-left:auto;gap:5px}
+.overview-tools button[aria-expanded=true] {color:var(--text);background:var(--accent-soft)}
+.overview-options {flex-wrap:wrap;gap:16px;margin:16px 0}
+.overview-options label {display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.overview-options input {accent-color:var(--text);width:16px;height:16px;margin:0}
+.main-layout .product-overview .widget-grid {display:flex;flex-wrap:wrap;column-gap:36px;row-gap:0}
+.main-layout .product-overview .widget-grid>.widget {
+  flex:1 1 calc(50% - 18px);min-width:0;width:auto;max-width:none;box-sizing:border-box;
+  padding:20px 0;
+}
+.main-layout .product-overview .widget-grid>:is(.widget-metrics,.widget-finance) {flex-basis:100%}
+.main-layout .product-overview .widget-grid>.widget:empty,.widget-grid:has(.widget:not(:empty)) .overview-quiet {display:none}
+.overview-quiet {color:var(--muted);font-size:14px}
+.widget-grid .progress-chart {min-width:0;font-variant-numeric:tabular-nums}
+.progress-chart .chart-heading {
+  display:flex;gap:7px;align-items:center;border:0;background:none;padding:0;font:inherit;
+  color:var(--text);font-size:15px;font-weight:600;
+}
+.chart-heading svg {color:var(--muted);transition:transform .15s}
+.chart-heading:hover svg {transform:translate(1px,-1px);color:var(--text)}
+.completion-chart {display:flex;align-items:center;gap:clamp(16px,4cqw,48px);min-height:166px;padding-top:8px}
+.completion-ring {width:clamp(108px,16cqw,143px);aspect-ratio:1;display:grid;place-items:center;flex:none}
+.completion-ring>* {grid-area:1 / 1}
+.completion-ring svg {width:100%;height:100%;fill:none;stroke-width:10}
+.ring-track {stroke:var(--pending)}
+.ring-done {stroke:var(--completed);transition:stroke-dasharray .25s}
+.completion-ring strong {font-size:clamp(21px,3cqw,27px);letter-spacing:-1px;font-weight:600}
+.chart-key {margin:0;display:grid;gap:14px;flex:1;max-width:200px}
+.chart-key div,.chart-key dt {display:flex;align-items:center;gap:9px}
+.chart-key dt {font-size:14px;color:var(--muted)}
+.chart-key dt:before {content:'';width:9px;height:9px;border-radius:50%;background:var(--completed)}
+.chart-key div+div dt:before {background:var(--pending)}
+.chart-key dd {margin:0 0 0 auto;font-size:16px;font-weight:550}
+.week-heading {justify-content:space-between}
+.week-heading small,.week-caption,.week-day span {font-size:12px;color:var(--muted)}
+.week-plot {position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:23px 0 0;}
+.week-plot:before {position:absolute;inset:0 0 auto;content:'';height:96px;background:repeating-linear-gradient(to top,var(--faint) 0 1px,transparent 1px 32px);border-top:1px solid var(--faint)}
+.week-day {text-align:center;cursor:default;}
+.week-day span {display:block;margin-top:6px}
+.week-day[aria-current] span {font-weight:650;color:var(--text)}
+.week-bar {position:relative;height:96px;display:flex;align-items:end;justify-content:center}
+.week-bar>div {width:46%;max-width:29px;display:flex;align-items:end;background:var(--pending);border-radius:5px 5px 0 0;overflow:hidden}
+.week-bar i {width:100%;background:var(--completed)}
+.week-day small {
+  display:none;position:absolute;z-index:1;top:-22px;left:50%;transform:translateX(-50%);
+  padding:5px 10px;white-space:nowrap;border-radius:6px;background:var(--text);color:var(--page);font-size:12px;
+}
+.week-day:is(:hover,:focus-visible) small {display:block}
+.week-caption {margin-top:10px;text-align:right}
+.main-layout .product-overview .widget-grid>.widget-metrics {padding-block:12px}
+.main-layout .product-overview .overview-metrics button {display:flex;align-items:center;justify-content:center;gap:9px;min-height:38px;padding:4px}
+.main-layout .product-overview .overview-metrics span {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:13px}
+.main-layout .product-overview .overview-metrics strong {font-weight:600;font-size:18px}
+.main-layout .product-overview .overview-metrics svg {width:17px}
+.widget-grid .plan-today {margin-top:10px;color:var(--muted)}
+.widget-grid .section-heading {margin:0 0 8px;gap:10px;flex-wrap:wrap}
+.widget-grid .section-heading .text-button {color:var(--muted);font-weight:500}
+.widget-grid .section-heading .text-button:hover {color:var(--text)}
+.widget-grid .widget .overview-list .text-button {text-align:left;overflow-wrap:anywhere}
+@container overview (max-width:680px) {
+  .main-layout .product-overview .widget-grid>.widget {flex-basis:100%}
+  .overview-toolbar {align-items:flex-start}
+  .main-layout .overview-toolbar .dashboard-actions {gap:3px}
+  .main-layout .overview-toolbar .dashboard-actions button {padding:8px;font-size:12px}
+  .main-layout .product-overview .overview-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+  .main-layout .product-overview .overview-metrics button:nth-child(odd) {border-left:0}
+  .completion-chart {min-height:140px;gap:30px}
+}
+@container overview (max-width:360px) {
+  .completion-chart {gap:12px}
+  .completion-ring {width:90px}
+  .chart-key dt {font-size:12px}
+  .main-layout .product-overview .overview-metrics svg {display:none}
+}

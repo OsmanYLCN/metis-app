@@ -711,6 +711,7 @@ fn workspace_summary_counts_all_records_and_date_boundaries(){
  tasks::set_planning(&temp.db(),&owner,&format!("{:032x}",1),None,Some("2026-11-16"),0).unwrap();
  let sunday=tasks::summary(&temp.db(),&owner,"2026-11-22","2026-11-29").unwrap();
  assert_eq!((sunday.week_total,sunday.week_completed),(2,1));
+ assert_eq!(sunday.week_days,[[1,1],[1,0],[0,0],[0,0],[0,0],[0,0],[0,0]]);
  assert_eq!(result.total,1005);assert_eq!(result.completed,1);assert_eq!(result.overdue,1);assert_eq!(result.today,1);assert_eq!(result.upcoming,2);assert_eq!(result.unscheduled,1001);assert_eq!(result.active_projects,105);assert_eq!(result.today_events,1);
  assert_eq!(tasks::summary(&temp.db(),&other,"2026-11-17","2026-11-24").unwrap().total,0);
  assert_eq!(tasks::summary(&temp.db(),&other,"2026-11-17","2026-11-24").unwrap().active_projects,0);

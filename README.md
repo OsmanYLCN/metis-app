@@ -6,7 +6,11 @@ Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sür
 
 Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLite ve merkezi PostgreSQL/Supabase. Android ve web henüz uygulanmadı.
 
-Sol menüde Genel bakış, Takvim, Görevler, Notlar, Takip, Finans, Dosyalar ve Ayarlar bulunur. Projeler ve pano Görevler altında, alışkanlıklar, hedefler ve rutinler Takip altında yer alır. İstatistikleri ilgili bölümden, finans raporlarını **Finans → Raporlar** sekmesinden açabilirsin. Genel bakışta haftalık ilerleme pazartesiden pazara kadar son tarihi olan görevleri sayar. Son düzenlenen notları **Bölümleri düzenle** ile gösterebilirsin.
+Sol menüde Genel bakış, Takvim, Görevler, Notlar, Takip, Finans, Dosyalar ve Ayarlar bulunur. Projeler ve pano Görevler altında, alışkanlıklar, hedefler ve rutinler Takip altında yer alır. İstatistikleri ilgili bölümden, finans raporlarını **Finans → Raporlar** sekmesinden açabilirsin.
+
+Kayıtta verdiğin adı ve soyadı **Ayarlar → Hesap** bölümünden değiştirebilirsin. Daha önce kayıt olduysan adını buradan ekleyebilirsin.
+
+Genel bakışta **Görev durumu** tüm görevlerin tamamlanma oranını gösterir. **Bu hafta** grafiği görevleri son tarihine göre pazartesiden pazara gruplar. **Bölümleri düzenle** ile grafikleri ve son düzenlenen notlar gibi listeleri gösterip gizleyebilir, sıralarını değiştirebilirsin. Kişisel karşılamayı ve boş listelerin görünürlüğünü de ayarlayabilirsin.
 
 Üst çubuktaki zil bildirimleri, yıldız simgesi asistanı açar. Esc ile sayfana dönebilirsin. Kuralları **Ayarlar → Otomasyonlar** altında yönetebilirsin. Dosya favorileri ve son kullanılan 100 dosyanın listesi bu cihazda hesaba özel tutulur ve eşitlenmez.
 

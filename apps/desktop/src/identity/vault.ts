@@ -1,4 +1,5 @@
-export type LocalLease = {userId:string; until:number};
+import {cleanName,type Profile} from './profile';
+export type LocalLease = {userId:string; until:number;profile?:Profile};
 const prefix = 'metis-v2:';
 export interface SessionVault {
   read(): Promise<string | (LocalLease & {token:string}) | null>;
@@ -27,7 +28,8 @@ export function nativeVault(issuer: string): SessionVault | undefined {
       const entry = JSON.parse(value.slice(prefix.length));
       if (typeof entry?.token !== 'string' || !entry.token || typeof entry.userId !== 'string'
         || !Number.isSafeInteger(entry.until)) throw Error('Invalid saved session');
-      return {token:entry.token, userId:entry.userId, until:entry.until};
+      const firstName=cleanName(entry.profile?.firstName),lastName=cleanName(entry.profile?.lastName);
+      return {token:entry.token, userId:entry.userId, until:entry.until,profile:firstName?{firstName,lastName}:undefined};
     },
     write: (token, lease) => {
       const wrapped = lease ? prefix + JSON.stringify({token, ...lease}) : token;

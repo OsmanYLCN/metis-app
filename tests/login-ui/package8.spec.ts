@@ -28,7 +28,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
        const task={...args,createdAt:stamp,updatedAt:stamp,completed:false,projectId:null};
        created.push(task);return task;
      }
-     case 'workspace_summary':return {total:created.length,completed:0,weekTotal:0,weekCompleted:0,today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:0,doneProjects:0,todayEvents:0};
+     case 'workspace_summary':return {total:18+created.length,completed:12,weekTotal:14,weekCompleted:9,weekDays:[[2,2],[3,2],[2,1],[4,3],[2,1],[1,0],[0,0]],today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:0,doneProjects:0,todayEvents:0};
      case 'goals_summary':return {total:0,active:0,paused:0,done:0,overdue:0,averageProgress:0,upcoming:[]};
      case 'workspace_search':return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
      case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[{id:'b'.repeat(32),at:'2026-12-01T11:00:00Z',prompt:'Seyahat fikri',context:[],state:'done',provider:'demo',reply:'Örnek plan'}],actions:[],archived:false}};
@@ -53,7 +53,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.route('**/api/v1/**',r=>r.fulfill({status:503,json:{code:'test_only'}}));
  await page.route('**/src/identity/login.ts*',async route=>{
    const response=await route.fetch();
-   await route.fulfill({response,body:(await response.text())+'\nconst fixtureSession={phase:"signedIn",userId:"11111111-1111-4111-8111-111111111111",expiresAt:Date.now()+3600000,remembered:false};loginStore.readChanges=async()=>({items:[],hasMore:false});loginStore.start=()=>{};loginStore.getSnapshot=()=>fixtureSession;\n'});
+   await route.fulfill({response,body:(await response.text())+'\nconst fixtureSession={phase:"signedIn",profile:{firstName:"Deniz",lastName:"Kaya"},userId:"11111111-1111-4111-8111-111111111111",expiresAt:Date.now()+3600000,remembered:false};loginStore.readChanges=async()=>({items:[],hasMore:false});loginStore.start=()=>{};loginStore.getSnapshot=()=>fixtureSession;\n'});
  });
  await page.goto('/');
  await expect(page.locator('.widget-today')).toBeVisible();
@@ -86,6 +86,15 @@ test('personal layout, account-scoped search, quick capture, history and analyti
    await page.locator('.sidebar').getByRole('button',{name:file==='projects'?'Görevler':name,exact:true}).click();
    if(file==='projects')await page.locator('.section-tabs').getByText('Projeler').click();
    await expect(page.locator(selector)).toBeVisible();
+   if(file==='overview'){
+     const chart=page.locator('.widget-completion');
+     const week=page.locator('.widget-weekly');
+     expect((await chart.boundingBox())!.y).toBe((await week.boundingBox())!.y);
+     await page.setViewportSize({width:760,height:620});
+     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+     expect((await week.boundingBox())!.y).toBeGreaterThan((await chart.boundingBox())!.y);
+     await page.setViewportSize({width:1140,height:740});
+   }
    if(file==='notes')await expect(page.getByText('Bu görünümde not yok.')).toBeVisible();
    if(file==='projects')await expect(page.locator('.workspace-list-empty')).toBeVisible();
    if(file==='calendar')await expect(page.locator('.calendar-layout')).toHaveAttribute('aria-busy','false');
@@ -152,9 +161,15 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.locator('.sidebar').getByRole('button',{name:'Genel bakış'}).click();
  await page.getByRole('button',{name:'Bölümleri düzenle'}).click();
  await page.getByRole('checkbox',{name:'Aylık finans özeti'}).check();
+ await expect(page.locator('.completion-ring')).toContainText('%67');
+ await expect(page.locator('.week-day')).toHaveCount(7);
+ await page.getByRole('checkbox',{name:'Görev durumu',exact:true}).uncheck();
+ await page.getByRole('checkbox',{name:'Kişisel karşılama'}).uncheck();
  await page.getByRole('button',{name:'Bugünün planı yukarı'}).click();
  await page.reload();
- await expect(page.locator('.widget').first()).toHaveClass(/widget-today/);
+ await expect(page.locator('.widget-completion')).toHaveCount(0);
+ await expect(page.locator('h1')).toHaveText('Genel bakış');
+ await expect(page.locator('.widget').nth(1)).toHaveClass(/widget-today/);
  await expect(page.locator('.widget-finance')).toContainText('Gider');
  const connect=(online:boolean)=>page.evaluate(value=>{
    Object.defineProperty(navigator,'onLine',{configurable:true,value});

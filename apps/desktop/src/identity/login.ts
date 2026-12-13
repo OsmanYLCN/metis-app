@@ -1,3 +1,4 @@
+import {profileData,readProfile,type Profile} from './profile';
 import { offline, requestOnline } from '../api/network';
 import {bindDesktopSession} from '../desktop/session';
 import { API_URL } from '../api/health';
@@ -8,7 +9,7 @@ import { nativeVault, SessionVaultBusyError, type LocalLease, type SessionVault 
 export type LoginView =
   | { phase: 'signedOut'; message?: string; confirmation?: boolean; retrySaved?: boolean; retryClear?: boolean }
   | { phase: 'signingIn' | 'signingOut'; restoring?: boolean }
-  | { phase: 'signedIn'; userId: string; expiresAt: number; remembered: boolean; localOnly?: boolean };
+  | { phase: 'signedIn'; userId: string; expiresAt: number; remembered: boolean; profile?:Profile; localOnly?: boolean };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isObject(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null; }
 class LoginError extends Error { }
@@ -327,7 +328,7 @@ export class LoginStore {
     this.refreshToken = token;
     this.lease = lease;
     this.renewAt = 0;
-    this.publish({phase:'signedIn',userId:lease.userId,expiresAt:lease.until,remembered:true,localOnly:true});
+    this.publish({phase:'signedIn',userId:lease.userId,expiresAt:lease.until,remembered:true,localOnly:true,profile:lease.profile});
     this.timer = setTimeout(this.checkExpiry, offline() ? remaining : Math.min(remaining,30000));
     return true;
   }
@@ -337,13 +338,36 @@ export class LoginStore {
     await this.exchange('refresh_token', async () => {
       const entry = await this.disk(() => this.vault!.read());
       if (entry && typeof entry !== 'string') {
-        lease = {userId:entry.userId, until:entry.until};
+        lease = {userId:entry.userId, until:entry.until,profile:entry.profile};
         return {refresh_token:entry.token};
       }
       return entry ? {refresh_token:entry} : null;
     }, true, () => lease);
   }
-  async signUp(email: string, password: string) {
+  async updateProfile(profile:Profile,signal:AbortSignal){
+    const token=this.accessToken, current=this.view, generation=this.generation;
+    if(!token||!this.config||current.phase!=='signedIn'||current.expiresAt<=Date.now()||offline())
+      throw new Error('Adını güncellemek için internete bağlan.');
+    const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&this.view===current;
+    const response=await requestOnline(this.config.issuer+'/user',{
+      method:'PUT',headers:{'Content-Type':'application/json',apikey:this.config.publishableKey,Authorization:'Bearer '+token},
+      credentials:'omit',cache:'no-store',redirect:'error',body:JSON.stringify({data:profileData(profile)}),
+      signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),
+    });
+    const saved=response.ok?readProfile(await response.json(),current.userId):undefined;
+    if(!active()||!saved||saved.firstName!==profile.firstName||saved.lastName!==profile.lastName)
+      throw new Error('Profil doğrulanamadı.');
+    let cached=true;
+    if(this.lease&&this.vault&&this.refreshToken&&current.remembered){
+      const lease={...this.lease,profile:saved},refresh=this.refreshToken;
+      this.lease=lease;
+      try{await this.disk(async()=>{if(active())await this.vault!.write(refresh,lease)})}
+      catch{cached=false}
+    }
+    if(active())this.publish({...current,profile:saved});
+    return cached;
+  }
+  async signUp(email: string, password: string, profile:Profile) {
     if (this.view.phase !== 'signedOut') return;
     if (!this.config || !email.trim() || !password) {
       this.publish({ phase: 'signedOut', message: 'Hesap bilgilerini ve bağlantı ayarlarını kontrol et.' });
@@ -351,7 +375,7 @@ export class LoginStore {
     }
     await this.exchange('signup', async () => {
       if (this.vault) await this.disk(() => this.vault!.clear());
-      return { email: email.trim(), password };
+      return { email: email.trim(), password, data:profileData(profile) };
     }, false);
   }
   async signIn(email: string, password: string, remember = false) {
@@ -365,7 +389,7 @@ export class LoginStore {
       return { email: email.trim(), password };
     }, remember);
   }
-  private async exchange(grant: 'password' | 'refresh_token' | 'signup', body: () => Promise<Record<string, string> | null>, remember: boolean, restoredLease?:()=>LocalLease|undefined) {
+  private async exchange(grant: 'password' | 'refresh_token' | 'signup', body: () => Promise<({refresh_token:string}|{email:string;password:string;data?:ReturnType<typeof profileData>}) | null>, remember: boolean, restoredLease?:()=>LocalLease|undefined) {
     if (!this.config) return;
     const previousUser = this.view.phase === 'signedIn' ? this.view.userId : null;
     const attempt = ++this.generation;
@@ -393,7 +417,7 @@ export class LoginStore {
       if (restoring && !saved) { this.publish({ phase: 'signedOut' }); return; }
       const lease = restoredLease?.() ?? this.lease;
       if (offline()) {
-        const token = saved?.refresh_token ?? this.refreshToken;
+        const token = (saved&&'refresh_token' in saved?saved.refresh_token:this.refreshToken);
         if (grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
         throw new LoginError('Çevrimdışısın. Bu cihazda oturum açmak için internete bağlan.');
       }
@@ -403,7 +427,7 @@ export class LoginStore {
       } catch (error) {
         if (controller.signal.aborted || attempt !== this.generation) return;
         // No refresh has been sent. A network outage cannot rotate the saved token.
-        const token = saved?.refresh_token ?? this.refreshToken;
+        const token = (saved&&'refresh_token' in saved?saved.refresh_token:this.refreshToken);
         const unreachable = offline() || error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError');
         if (unreachable && grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
         throw new LoginError('Metis hesap servisine ulaşılamadı. Yerel API bağlantısını kontrol edip tekrar dene.');
@@ -461,7 +485,8 @@ export class LoginStore {
         || (lease && session.user.id !== lease.userId)) throw new LoginError('Metis oturumu doğrulanamadı.');
       if (attempt !== this.generation || controller.signal.aborted) return;
       if (expiresAt <= Date.now()) throw new LoginError('Oturumun süresi doldu. Tekrar giriş yap.');
-      const nextLease = remember ? {userId:session.user.id, until:startedAt + 7 * 86400000} : undefined;
+      const profile=readProfile(value.user,session.user.id);
+      const nextLease = remember ? {userId:session.user.id, until:startedAt + 7 * 86400000, profile} : undefined;
       if (remember) await this.disk(async () => {
         if (attempt === this.generation && !controller.signal.aborted) await this.vault!.write(refresh as string, nextLease);
       });
@@ -473,7 +498,7 @@ export class LoginStore {
       issuedToken = null;
       this.refreshToken = remember ? refresh as string : null;
       this.renewAt = remember ? expiresAt - Math.min(60000, value.expires_in * 500) : expiresAt;
-      this.publish({ phase: 'signedIn', userId: session.user.id, expiresAt, remembered: remember });
+      this.publish({ phase: 'signedIn', userId: session.user.id, expiresAt, remembered: remember, profile });
       this.timer = setTimeout(this.checkExpiry, Math.max(0, this.renewAt - Date.now()));
     } catch (error) {
       if (attempt === this.generation) {

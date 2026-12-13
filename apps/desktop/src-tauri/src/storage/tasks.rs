@@ -238,20 +238,26 @@ pub fn delete(path: &Path, owner: &TaskOwner, id: &str, expected_title: &str) ->
 #[serde(rename_all="camelCase")]
 pub struct WorkspaceSummary {
  pub total:u64,pub completed:u64,pub overdue:u64,pub today:u64,pub upcoming:u64,pub unscheduled:u64,
- pub week_total:u64,pub week_completed:u64,
+ pub week_total:u64,pub week_completed:u64,pub week_days:[[u64;2];7],
  pub active_projects:u64,pub paused_projects:u64,pub done_projects:u64,pub today_events:u64,
 }
 pub fn summary(path:&Path,owner:&TaskOwner,today:&str,week:&str)->Result<WorkspaceSummary,TaskError>{
  owner.validate()?;if !valid_date(today)||!valid_date(week)||week<today{return Err(TaskError::InvalidInput)}
  let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;
- let rows=db.query("SELECT COUNT(*),COALESCE(SUM(t.completed),0),COALESCE(SUM(t.completed=0 AND a.due_date<?3),0),COALESCE(SUM(t.completed=0 AND a.due_date=?3),0),COALESCE(SUM(t.completed=0 AND a.due_date>=?3 AND a.due_date<=?4),0),COALESCE(SUM(t.completed=0 AND a.due_date IS NULL),0),
- COUNT(CASE WHEN a.due_date BETWEEN date(?3,'weekday 0','-6 days') AND date(?3,'weekday 0') THEN 1 END),
- COUNT(CASE WHEN t.completed=1 AND a.due_date BETWEEN date(?3,'weekday 0','-6 days') AND date(?3,'weekday 0') THEN 1 END)
- FROM active_tasks t LEFT JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2",&[&owner.project_ref,&owner.user_id,today,week])?;
+ let rows=db.query("SELECT COUNT(*),COALESCE(SUM(t.completed),0),COALESCE(SUM(t.completed=0 AND a.due_date<?3),0),COALESCE(SUM(t.completed=0 AND a.due_date=?3),0),COALESCE(SUM(t.completed=0 AND a.due_date>=?3 AND a.due_date<=?4),0),COALESCE(SUM(t.completed=0 AND a.due_date IS NULL),0) FROM active_tasks t LEFT JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2",&[&owner.project_ref,&owner.user_id,today,week])?;
+ // Monday through Sunday, [scheduled, completed] by due date. Use the same snapshot as the totals.
+ let mut week_days=[[0u64;2];7];
+ for row in db.query("SELECT (CAST(strftime('%w',a.due_date) AS INTEGER)+6)%7,COUNT(*),SUM(t.completed)
+    FROM active_tasks t JOIN task_attributes a ON a.task_id=t.id
+    WHERE t.project_ref=?1 AND t.user_id=?2 AND a.due_date BETWEEN date(?3,'weekday 0','-6 days') AND date(?3,'weekday 0')
+    GROUP BY 1",&[&owner.project_ref,&owner.user_id,today])?{
+   let day=row[0].parse::<usize>().map_err(|_|StorageError::InvalidSchema)?;
+   week_days[day]=[row[1].parse().map_err(|_|StorageError::InvalidSchema)?,row[2].parse().map_err(|_|StorageError::InvalidSchema)?];
+ }
  let projects=db.query("SELECT COALESCE(SUM(state='active'),0),COALESCE(SUM(state='paused'),0),COALESCE(SUM(state='done'),0) FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND kind='project'",&[&owner.project_ref,&owner.user_id])?;
  let events=super::planning::occurrences_db(&db,owner,today,today,&super::planning::device_zone())?;if events.truncated{return Err(TaskError::InvalidInput)}
  let n=|rows:&Vec<Vec<String>>,i:usize|->Result<u64,TaskError>{rows.first().and_then(|r|r.get(i)).ok_or(StorageError::InvalidSchema)?.parse().map_err(|_|StorageError::InvalidSchema.into())};
- let result=WorkspaceSummary{total:n(&rows,0)?,completed:n(&rows,1)?,overdue:n(&rows,2)?,today:n(&rows,3)?,upcoming:n(&rows,4)?,unscheduled:n(&rows,5)?,week_total:n(&rows,6)?,week_completed:n(&rows,7)?,active_projects:n(&projects,0)?,paused_projects:n(&projects,1)?,done_projects:n(&projects,2)?,today_events:events.items.len()as u64};
+ let result=WorkspaceSummary{total:n(&rows,0)?,completed:n(&rows,1)?,overdue:n(&rows,2)?,today:n(&rows,3)?,upcoming:n(&rows,4)?,unscheduled:n(&rows,5)?,week_total:week_days.iter().map(|v|v[0]).sum(),week_completed:week_days.iter().map(|v|v[1]).sum(),week_days,active_projects:n(&projects,0)?,paused_projects:n(&projects,1)?,done_projects:n(&projects,2)?,today_events:events.items.len()as u64};
  tx.commit()?;Ok(result)
 }
 

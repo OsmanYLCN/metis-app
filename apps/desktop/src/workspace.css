@@ -87,7 +87,6 @@
 .main-layout .product-overview {display:block; margin:0}
 .main-layout .product-overview>.section-heading {margin:0 0 12px;gap:12px;flex-wrap:wrap;}
 .main-layout .product-overview>.section-heading h2 {font-size:18px;letter-spacing:-.3px;}
-.main-layout .product-overview .widget-grid {display:block}
 .widget-grid>.widget {padding:18px 0; border-top:1px solid var(--border)}
 .widget-grid>.widget .panel {height:auto}
 .widget-grid>.widget .panel>p {margin:8px 0 0}
