@@ -60,6 +60,33 @@ test('Metis login persists across navigation, clears on logout and never persist
   await page.screenshot({ path: 'test-results/m0.5-login.png', fullPage: true });
 });
 
+test('pending login keeps the password masked until cancellation', async ({ page }) => {
+  await fixtures(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/v1/auth/session', async route => {
+    await pending;
+    await route.abort();
+  });
+  const password = page.getByLabel('Parola', { exact: true });
+  await page.getByLabel('E-posta', { exact: true }).fill('test@example.test');
+  await password.fill('fake-test-password');
+  await page.getByRole('button', { name: 'Parolayı göster' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  try {
+    await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Giriş yapılıyor…' })).toBeVisible();
+    await expect(password).toBeDisabled();
+    await expect(password).toHaveAttribute('type', 'password');
+    await expect(password).toHaveValue('fake-test-password');
+    await page.getByRole('button', { name: 'İptal et' }).click();
+    await expect(password).toBeEnabled();
+    await expect(password).toHaveValue('');
+  } finally {
+    release();
+  }
+});
+
 test('API rejection shows a safe error and clears the password', async ({ page }) => {
   await fixtures(page);
   await page.route('**/api/v1/auth/session', route => route.fulfill({ status: 401, json: { authenticated: false, user: null } }));

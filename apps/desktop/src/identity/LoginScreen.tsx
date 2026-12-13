@@ -1,5 +1,5 @@
 import {cleanName} from './profile';
-import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import { loginStore, type LoginView } from './login';
 import { loginSettings } from './config';
@@ -33,7 +33,7 @@ export function LoginScreen({session}:{session:LoginView}) {
   const [visible,setVisible] = useState(false);
   const [dismissed,setDismissed] = useState<LoginView|null>(null);
   const [error,setError] = useState('');
-  const password = useRef<HTMLInputElement>(null);
+  const submittedForm = useRef<HTMLFormElement | null>(null);
   const busy = session.phase !== 'signedOut';
   const restoring = session.phase === 'signingIn' && session.restoring;
   const leaving = session.phase === 'signingOut';
@@ -47,6 +47,13 @@ export function LoginScreen({session}:{session:LoginView}) {
   }, [signup]);
   useEffect(() => {
     if (session.phase === 'signedOut' && session.confirmation) setRegister(false);
+  }, [session]);
+  // Success unmounts the form. On rejection or cancellation, clear only the submitted fields.
+  useLayoutEffect(() => {
+    if (session.phase !== 'signedOut' || !submittedForm.current) return;
+    submittedForm.current.querySelectorAll<HTMLInputElement>('input[name="password"], input[name="confirm"]')
+      .forEach(field => { field.value = ''; });
+    submittedForm.current = null;
   }, [session]);
 
   function switchMode() {
@@ -73,9 +80,7 @@ export function LoginScreen({session}:{session:LoginView}) {
     }
     setError('');
     setVisible(false);
-    if (password.current) password.current.value = '';
-    const confirmation = event.currentTarget.querySelector<HTMLInputElement>('#account-confirm');
-    if (confirmation) confirmation.value = '';
+    submittedForm.current = event.currentTarget;
     if (signup) void loginStore.signUp(email, secret,profile);
     else void loginStore.signIn(email, secret, data.get('remember') === 'on');
   }
@@ -113,7 +118,7 @@ export function LoginScreen({session}:{session:LoginView}) {
           <div className="auth-field">
             <label htmlFor="account-password">Parola</label>
             <div className="auth-input"><LockKeyhole size={18}/>
-              <input id="account-password" ref={password} name="password" type={visible?'text':'password'}
+              <input id="account-password" name="password" type={visible&&!busy?'text':'password'}
                 autoComplete={signup?'new-password':'current-password'} maxLength={1024} required/>
               <button type="button" aria-label={visible?'Parolayı gizle':'Parolayı göster'} aria-pressed={visible}
                 onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button>
@@ -122,7 +127,7 @@ export function LoginScreen({session}:{session:LoginView}) {
           {signup ? <div className="auth-field">
             <label htmlFor="account-confirm">Parola tekrarı</label>
             <div className="auth-input"><LockKeyhole size={18}/>
-              <input id="account-confirm" name="confirm" type={visible?'text':'password'} autoComplete="new-password"
+              <input id="account-confirm" name="confirm" type={visible&&!busy?'text':'password'} autoComplete="new-password"
                 maxLength={1024} required onChange={()=>setError('')}/>
             </div>
           </div> : loginStore.canRemember() && <label className="auth-remember">
