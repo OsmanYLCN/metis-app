@@ -73,15 +73,15 @@
 .main-layout main .work-kanban>section {padding:12px 4px}
 .main-layout main .work-kanban .work-card {padding:12px 6px}
 .main-layout main .workspace-item {border:0;border-top:1px solid var(--border);border-radius:0;padding:14px 5px}
-.main-layout main .work-tabs,.main-layout main .calendar-view-switch {
+.main-layout main .work-tabs {
   display:flex;flex-wrap:wrap;gap:18px;border:0;border-radius:0; padding:0;background:none;
 }
-.main-layout main :is(.work-tabs,.calendar-view-switch) button {
+.main-layout main .work-tabs button {
   border:0; border-bottom:2px solid transparent; border-radius:0;
   padding:10px 0; min-height:0; background:none; color:var(--muted); font-weight:500; font-size:14px;
 }
-.main-layout main :is(.work-tabs,.calendar-view-switch) button:is(:hover,[aria-pressed=true]) {color:var(--text)}
-.main-layout main :is(.work-tabs,.calendar-view-switch) button[aria-pressed=true] {border-bottom-color:var(--text);font-weight:600}
+.main-layout main .work-tabs button:is(:hover,[aria-pressed=true]) {color:var(--text)}
+.main-layout main .work-tabs button[aria-pressed=true] {border-bottom-color:var(--text);font-weight:600}
 .main-layout .dashboard-actions { margin:0 0 26px;gap:10px; }
 .main-layout .dashboard-actions button {min-height:36px; padding:9px 13px; font-size:13px}
 .main-layout .product-overview {display:block; margin:0}
@@ -144,25 +144,11 @@
 .main-layout .workspace-list-empty {padding:25px 0;margin:0;color:var(--muted);font-size:14px;text-align:left;border-top:1px solid var(--border)}
 .main-layout main .task-form .list-options {margin:0}
 .main-layout main .list-options .task-planning-fields {margin-top:14px}
-.main-layout main .calendar-layout {display:block;}
-.main-layout main .calendar-agenda {position:static;margin-top:24px;}
-.main-layout main .calendar-agenda>.cadence-card {border-top:1px solid var(--border);margin:18px 0;padding-top:18px}
-.main-layout main .calendar-agenda h2 {margin:0 0 15px; font-size:18px;}
-.calendar-options {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:8px 0 14px;}
-.main-layout main .calendar-view-switch,.main-layout main .calendar-zone {margin:0}
-.main-layout main .calendar-zone select {max-width:180px; padding:6px 8px; font-size:13px;}
-.main-layout main .calendar-toolbar h2 {font-size:20px}
-.main-layout main .calendar-grid>button {min-height:74px;}
-.main-layout main .calendar-week-grid>button {min-height:140px;}
 @media(max-width:940px){
   .widget-grid>.widget .overview-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}
   .widget-grid>.widget .overview-metrics button:nth-child(odd) {border:0;padding-left:0}
 }
 
-.calendar-tools {display:flex;flex-wrap:wrap;align-items:center;gap:14px}
-.calendar-tools .primary-button {min-height:36px;font-size:13px;padding:8px 12px;}
-.calendar-agenda {scroll-margin-top:18px}
-.calendar-agenda:focus {outline:none}
 .main-layout main .workspace-list-head {padding:0;align-items:center;font-size:12px;}
 .main-layout .widget-grid>.widget .overview-metrics button {min-width:0}
 

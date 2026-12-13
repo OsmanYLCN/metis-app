@@ -1,11 +1,29 @@
 import {test,expect} from '@playwright/test';
 
-async function workspace(page:import('@playwright/test').Page){
+async function workspace(page:import('@playwright/test').Page,calendar=false){
+ const events:any[]=[];
+ const task={id:'a'.repeat(32),title:'Dosyaları düzenle',priority:2,dueDate:'2026-12-15',projectId:null,
+   completed:false,createdAt:'2026-12-01T09:00:00Z',updatedAt:'2026-12-01T09:00:00Z'};
+ if(calendar){
+   for(const [i,title] of ['Haftalık plan','Sunum hazırlığı','Kitap kulübü','Yüzme','Tasarım toplantısı','Kahve','Rapor teslimi'].entries()){
+     events.push({id:String(i+1).repeat(32),title,details:'',eventDate:'2026-12-'+[14,15,15,16,18,19,22][i],revision:1,
+       startTime:['09:00','10:00','10:30','12:00','14:00','09:30',null][i],endTime:['10:00','11:00','11:30','13:00','15:30','10:00',null][i],
+       plan:{timeZone:'Europe/Istanbul',category:i===1?'block':'event',recurrence:{frequency:'none',interval:1,weekdays:[],count:null,until:null},exceptions:[],taskId:null}});
+   }
+ }
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const created:any[]=[];
  let financePlan:any=null;
  let scans=0,enabled=false,receiving=false;
  await page.exposeFunction('workspaceFixture',(command:string,args:any)=>{
+   if(calendar){
+     if(command==='events_occurrences')return {items:events.filter(e=>e.eventDate>=args.from&&e.eventDate<=args.to),truncated:false};
+     if(command==='events_get')return events.find(e=>e.id===args.id);
+     if(command==='events_overlaps')return 0;
+     if(command==='events_commit'){const event={...args,revision:1};events.push(event);return event}
+     if(command==='tasks_scheduled')return task.dueDate>=args.from&&task.dueDate<=args.to?[task]:[];
+     if(command==='tasks_set_completed'){task.completed=args.completed;return task}
+   }
    switch(command){
      case 'desktop_config':return {digest:'fixture',history:[],preferences:{notifications:false,reminders:true,preview:false,quiet:true,quietStart:'22:00',quietEnd:'07:00',dailyAt:'08:00',leadMinutes:15,automationMessages:false,timeZone:'Europe/Istanbul',closeToTray:false}};
      case 'sync_status':return {enabled,receiving,paused:false,pending:0,rejected:0,mergeConflicts:0};
@@ -394,5 +412,47 @@ test('finance plan links salaries, debt payments, monthly charts and skipped occ
  await expect(oldLoan.locator('tbody tr')).toHaveCount(36);
  await page.setViewportSize({width:760,height:620});
  expect(await page.locator('.finance-space').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ expect(errors).toEqual([]);
+});
+
+test('calendar switches dates, filters, completes tasks and adds a timed event',async({page})=>{
+ const {errors}=await workspace(page,true);
+ await page.setViewportSize({width:1140,height:760});
+ await page.locator('.sidebar').getByText('Takvim',{exact:true}).click();
+ const cal=page.locator('.calendar-layout');
+ const button=(name:string)=>cal.getByRole('button',{name,exact:true});
+ await page.getByLabel('Tarihe git').fill('2026-12-15');
+ await expect(cal.locator('.cal-plan')).toContainText('Sunum hazırlığı');
+ await page.screenshot({path:'test-results/calendar-month.png'});
+ await button('Dosyaları düzenle görevini tamamla').click();
+ await expect(button('Dosyaları düzenle görevini yeniden aç')).toBeVisible();
+ await button('Hafta').click();
+ await expect(cal.locator('.cal-track')).toHaveCount(7);
+ await expect(cal.locator('.cal-timed')).toHaveCount(6);
+ await page.screenshot({path:'test-results/calendar-week.png'});
+ await cal.locator('.cal-track[data-selected=true] .cal-slot').nth(26).click();
+ const dialog=page.getByRole('dialog');
+ await expect(dialog.getByLabel('Başlangıç')).toHaveValue('13:00');
+ await dialog.getByLabel('Başlık').fill('Görüşme');
+ await dialog.getByText('30 dk',{exact:true}).click();
+ await expect(dialog.getByLabel('Bitiş')).toHaveValue('13:30');
+ await page.screenshot({path:'test-results/calendar-editor.png'});
+ await button('Kaydet').click();
+ await button('Gün').click();
+ await expect(cal.locator('.cal-track')).toHaveCount(1);
+ await expect(cal.locator('.cal-plan')).toContainText('Görüşme');
+ await button('Ajanda').click();
+ await button('Takvimde ara').click();
+ await cal.getByLabel('Görünen tarihlerde ara').fill('gorusme');
+ await expect(cal.locator('.cal-list .cal-item')).toHaveCount(1);
+ await button('Aramayı kapat').click();
+ await button('Takvim filtreleri').click();
+ await cal.getByLabel('Odak zamanları').uncheck();
+ await expect(cal.locator('.cal-list')).not.toContainText('Sunum hazırlığı');
+ await button('Ay').click();
+ await button('Sonraki ay').click();
+ await expect(cal.getByLabel('Tarihe git')).toHaveValue('2027-01-15');
+ await page.setViewportSize({width:760,height:620});
+ expect(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  expect(errors).toEqual([]);
 });

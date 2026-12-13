@@ -1,84 +1,205 @@
-import {CadenceDay} from '../cadence/CadenceDay';
-import { defaultPlan, deviceZone, zones } from '../planning/client';
-import { EventPlanning } from '../planning/EventPlanning';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { loginStore } from '../identity/login';
-import { loginSettings } from '../identity/config';
-import { scheduledTasks, type Task, type TaskOwner } from '../tasks/client';
-import { listEntries, type Entry } from '../workspace/client';
-import { eventOverlaps, getEvent, createEvent, deleteEvent, listEvents, saveEvent, type CalendarEvent, type EventDraft } from './client';
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {ChevronDown,ChevronLeft,ChevronRight,Plus,Search,SlidersHorizontal,X} from 'lucide-react';
+import {loginStore} from '../identity/login';
+import {loginSettings} from '../identity/config';
+import {defaultPlan,deviceZone,zones} from '../planning/client';
+import {completeTask,scheduledTasks,type Task,type TaskOwner} from '../tasks/client';
+import {listEntries} from '../workspace/client';
+import {getEvent,listEvents,type CalendarEvent} from './client';
+import {clock,datesFor,emptyFilter,groupDays,isBlock,iso,label,local,moveDate,views,type View} from './calendarModel';
+import {CalendarEditor,draftOf,finishAt,type EditorState} from './CalendarEditor';
+import {Agenda,DayPlan,MonthGrid,TimeGrid,type Controls} from './CalendarDisplay';
+import './calendar.css';
 
-const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-const monthName = (date: Date) => date.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
-
-export function CalendarView({ onAccount, onTasks, initialId = '',initialDay }: { onAccount: () => void; onTasks: (intent?:string) => void; initialId?: string; initialDay?:string }) {
-  const session = useSyncExternalStore(loginStore.subscribe, loginStore.getSnapshot);
-  if (!window.__TAURI__ || session.phase !== 'signedIn' || session.expiresAt <= Date.now() || loginSettings.kind !== 'ready')
-    return <section className="empty-state"><h2>Takvimini görmek için giriş yap.</h2><p>Tarihli görevlerin bu cihazdaki takvimde görünür.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
-  const owner = { projectRef: new URL(loginSettings.config.url).hostname.split('.')[0], userId: session.userId.toLowerCase() };
-  return <CalendarBoard key={`${owner.projectRef}:${owner.userId}`} owner={owner} onTasks={onTasks} initialId={initialId} initialDay={initialDay} />;
+type BoardProps={owner:TaskOwner;onTasks:(intent?:string)=>void;initialId:string;initialDay?:string};
+export function CalendarView({onAccount,onTasks,initialId='',initialDay}:Omit<BoardProps,'owner'|'initialId'>&{onAccount:()=>void;initialId?:string}){
+  const session=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
+  if(!window.__TAURI__||session.phase!=='signedIn'||session.expiresAt<=Date.now()||loginSettings.kind!=='ready')
+    return <section className="empty-state"><h2>Takvimini görmek için giriş yap.</h2><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
+  const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()};
+  return <CalendarBoard key={owner.projectRef+':'+owner.userId} owner={owner} onTasks={onTasks} initialId={initialId} initialDay={initialDay}/>;
 }
 
-export function CalendarBoard({ owner, onTasks, initialId,initialDay }: { owner: TaskOwner; onTasks: (intent?:string) => void; initialId: string; initialDay?:string }) {
-  const [selected, setSelected] = useState(()=>initialDay && iso(new Date(initialDay+'T12:00:00'))===initialDay ? initialDay : iso(new Date()));
-  const [month, setMonth] = useState(() => new Date(selected.slice(0,7)+'-01T00:00:00'));
-  const [view, setView] = useState<'month' | 'week' | 'agenda'>('month');
-  const agenda=useRef<HTMLElement>(null);
-  const createId = useRef('');
-  const [tasks, setTasks] = useState<Task[]>([]); const [projects, setProjects] = useState<Entry[]>([]);
-  const [zone,setZone]=useState(deviceZone);const [refresh,setRefresh]=useState(0);const [occurrence,setOccurrence]=useState<CalendarEvent|null>(null);const [moveDate,setMoveDate]=useState('');
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [editing, setEditing] = useState<CalendarEvent | 'new' | null>(null);
-  const [draft, setDraft] = useState<EventDraft>({title:'',details:'',eventDate:iso(new Date()),startTime:null,endTime:null,plan:defaultPlan()});
-  const[overlaps,setOverlaps]=useState<number|null>(null);const[overlapError,setOverlapError]=useState('');
-  const overlapId=editing&&editing!=='new'?editing.id:'';
-  useEffect(()=>{let active=true;setOverlaps(null);setOverlapError('');
-    if(!editing||!draft.startTime||!draft.endTime||draft.endTime<=draft.startTime||!draft.eventDate)return;
-    const timer=setTimeout(()=>{eventOverlaps(owner,overlapId,draft).then(n=>{if(active)setOverlaps(n)}).catch(()=>{if(active)setOverlapError('Saat çakışması kontrol edilemedi.');});},250);
-    return()=>{active=false;clearTimeout(timer)};
-  },[owner.projectRef,owner.userId,!!editing,overlapId,draft.eventDate,draft.startTime,draft.endTime,draft.plan?.timeZone,events]);
-  const [saving, setSaving] = useState(false); const [confirm, setConfirm] = useState(false);
-  const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
-  const[targetLoading,setTargetLoading]=useState(!!initialId);const[targetError,setTargetError]=useState('');
-  useEffect(()=>{if(!initialId)return;let active=true;getEvent(owner,initialId).then(event=>{if(active){setEditing(event);setDraft({title:event.title,details:event.details,eventDate:event.eventDate,startTime:event.startTime,endTime:event.endTime,plan:event.plan??defaultPlan()});setSelected(event.eventDate);const day=new Date(`${event.eventDate}T12:00:00`);setMonth(new Date(day.getFullYear(),day.getMonth(),1));}}).catch(()=>{if(active)setTargetError('Etkinlik açılamadı; silinmiş olabilir.');}).finally(()=>{if(active)setTargetLoading(false)});return()=>{active=false}},[owner.projectRef,owner.userId,initialId]);
-  const grid = useMemo(() => { const start = view==='week'?new Date(`${selected}T12:00:00`):new Date(month); start.setDate((view==='week'?start.getDate():1)-((start.getDay()+6)%7)); return Array.from({length:view==='week'?7:42},(_,i)=>{const day=new Date(start);day.setDate(start.getDate()+i);return day;}); }, [month,view,selected]);
-  useEffect(() => { let active=true; setLoading(true); setError(''); const from=iso(grid[0]), to=iso(grid[grid.length-1]);
-    Promise.all([scheduledTasks(owner,from,to),listEntries(owner,'project'),listEvents(owner,from,to,zone)]).then(([items,page,entries])=>{if(active){setTasks(items);setProjects(page.items);setEvents(entries);}}).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'Takvim açılamadı.');}).finally(()=>{if(active)setLoading(false);}); return()=>{active=false};
-  },[owner.projectRef,owner.userId,grid[0].getTime(),grid.length,zone,refresh]);
-  const selectedTasks=tasks.filter(task=>task.dueDate===selected);
-  const selectedEvents=events.filter(event=>event.eventDate===selected).sort((a,b)=>(a.startTime??'').localeCompare(b.startTime??'')||a.id.localeCompare(b.id));
-  const dirty=!!editing&&(editing==='new'?!!(draft.title||draft.details||draft.startTime||draft.endTime||draft.eventDate!==selected||JSON.stringify(draft.plan)!==JSON.stringify(defaultPlan())):draft.title!==editing.title||draft.details!==editing.details||draft.eventDate!==editing.eventDate||draft.startTime!==editing.startTime||draft.endTime!==editing.endTime||JSON.stringify(draft.plan)!==JSON.stringify(editing.plan));
-  async function open(value:CalendarEvent|'new'){if(saving||targetLoading)return;if(dirty&&!window.confirm('Kaydedilmemiş etkinlik değişiklikleri silinsin mi?'))return;setTargetLoading(true);setError('');try{
- const base=value==='new'?'new':await getEvent(owner,value.id);if(base==='new')createId.current=crypto.randomUUID().replaceAll('-','');
- setEditing(base);setOccurrence(value==='new'?null:value);setMoveDate(value==='new'?selected:(base!=='new'?base.plan?.exceptions.find(e=>e.date===value.occurrenceDate)?.movedDate:null)??value.occurrenceDate??value.eventDate);
- setDraft(base==='new'?{title:'',details:'',eventDate:selected,startTime:null,endTime:null,plan:defaultPlan()}:{title:base.title,details:base.details,eventDate:base.eventDate,startTime:base.startTime,endTime:base.endTime,plan:base.plan??defaultPlan()});setConfirm(false);
- }catch(e){setError(e instanceof Error?e.message:'Etkinlik açılamadı.')}finally{setTargetLoading(false)}}
- async function changeOccurrence(cancelled:boolean){if(!editing||editing==='new'||!occurrence||saving||dirty)return;setSaving(true);setError('');try{const plan=editing.plan??defaultPlan();const date=occurrence.occurrenceDate??editing.eventDate;
- await saveEvent(owner,editing,{...draft,plan:{...plan,exceptions:[...plan.exceptions.filter(e=>e.date!==date),{date,cancelled,movedDate:moveDate,startTime:plan.exceptions.find(e=>e.date===date)?.startTime??editing.startTime,endTime:plan.exceptions.find(e=>e.date===date)?.endTime??editing.endTime}]}});
- setEditing(null);setRefresh(n=>n+1);
- }catch(e){setError(e instanceof Error?e.message:'Tarih değiştirilemedi.')}finally{setSaving(false)}}
-  async function save(e:React.FormEvent){e.preventDefault();if(!editing||saving)return;setSaving(true);setError('');try{const result=editing==='new'?await createEvent(owner,createId.current,draft):await saveEvent(owner,editing,draft);setRefresh(n=>n+1);const savedDay=editing==='new'||draft.eventDate!==editing.eventDate?result.eventDate:selected;setSelected(savedDay);const savedDate=new Date(`${savedDay}T12:00:00`);setMonth(new Date(savedDate.getFullYear(),savedDate.getMonth(),1));setEditing(null)}catch(failure){setError(failure instanceof Error?failure.message:'Kaydedilemedi.')}finally{setSaving(false)}}
-  async function remove(){if(!editing||editing==='new'||!confirm)return;setSaving(true);try{await deleteEvent(owner,editing);setEvents(old=>old.filter(item=>item.id!==editing.id));setEditing(null)}catch(failure){setError(failure instanceof Error?failure.message:'Silinemedi.')}finally{setSaving(false)}}
-  function copyEvent(event:CalendarEvent){if(saving||targetLoading)return;if(dirty&&!window.confirm('Kaydedilmemiş değişiklikler silinsin mi?'))return;createId.current=crypto.randomUUID().replaceAll('-','');setEditing('new');setDraft({title:event.title,details:event.details,eventDate:event.eventDate,startTime:event.startTime,endTime:event.endTime,plan:{...defaultPlan(),timeZone:zone}});setConfirm(false);setError('');}
-  const move=(delta:number)=>{if(view==='week'){const day=new Date(`${selected}T12:00:00`);day.setDate(day.getDate()+7*delta);setSelected(iso(day));setMonth(new Date(day.getFullYear(),day.getMonth(),1));}else setMonth(value=>new Date(value.getFullYear(),value.getMonth()+delta,1));};
-  const agendaDays=grid.filter(day=>day.getMonth()===month.getMonth()&&day.getFullYear()===month.getFullYear()).map(day=>({day,date:iso(day),events:events.filter(event=>event.eventDate===iso(day)),tasks:tasks.filter(task=>task.dueDate===iso(day))})).filter(item=>item.events.length||item.tasks.length);
-  return <section className="calendar-layout" data-workspace-dirty={dirty} aria-busy={loading}>
-    <div className="panel calendar-panel"><div className="calendar-toolbar"><div><h2>{view==='week'?`${grid[0].toLocaleDateString('tr-TR')} – ${grid[6].toLocaleDateString('tr-TR')}`:monthName(month)}</h2><p>{tasks.filter(task=>!task.completed).length} açık görev · {events.length} etkinlik</p></div><div><button className="icon-button" aria-label={view==='week'?'Önceki hafta':'Önceki ay'} onClick={()=>move(-1)}><ChevronLeft/></button><button className="secondary-button" onClick={()=>{const now=new Date();setMonth(new Date(now.getFullYear(),now.getMonth(),1));setSelected(iso(now));}}>Bugün</button><button className="icon-button" aria-label={view==='week'?'Sonraki hafta':'Sonraki ay'} onClick={()=>move(1)}><ChevronRight/></button></div></div>
-      <div className="calendar-options"><div className="calendar-view-switch" role="group" aria-label="Takvim görünümü"><button className={view==='month'?'active':''} aria-pressed={view==='month'} onClick={()=>setView('month')}>Ay</button><button className={view==='week'?'active':''} aria-pressed={view==='week'} onClick={()=>setView('week')}>Hafta</button><button className={view==='agenda'?'active':''} aria-pressed={view==='agenda'} onClick={()=>setView('agenda')}>Ajanda</button></div><div className="calendar-tools">
-        <button className="text-button" onClick={()=>{agenda.current?.focus({preventScroll:true});agenda.current?.scrollIntoView({block:'start'})}}>
-          {new Date(selected+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long'})} planı ↓
-        </button>
-        <label className="calendar-zone"><select aria-label="Saat dilimi" title="Saat dilimi" value={zone} onChange={e=>setZone(e.target.value)}>{[...new Set([zone,...zones().filter(z=>z!=='floating')])].map(z=><option key={z} value={z}>{z==='Europe/Istanbul'?'İstanbul':z.split('/').pop()?.replaceAll('_',' ')}</option>)}</select></label>
-        <button className="primary-button" disabled={targetLoading||saving} onClick={()=>open('new')}><Plus size={16}/> Etkinlik ekle</button>
-      </div></div>
-      {error && <p role="alert" className="workspace-error">{error}</p>}{view!=='agenda'?<><div className="calendar-weekdays">{['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(day=><span key={day}>{day}</span>)}</div>
-      <div className={`calendar-grid ${view==='week'?'calendar-week-grid':''}`}>{grid.map(day=>{const key=iso(day), dayTasks=tasks.filter(task=>task.dueDate===key),dayEvents=events.filter(event=>event.eventDate===key); return <button key={key} className={`${view!=='week'&&day.getMonth()!==month.getMonth()?'outside ':''}${key===selected?'selected ':''}${key===iso(new Date())?'today':''}`} onClick={()=>setSelected(key)}><span>{day.getDate()}</span><div>{dayEvents.slice(0,view==='week'?10:2).map(event=><i key={event.id+':'+(event.occurrenceDate??event.eventDate)} className="calendar-event-chip">{event.startTime&&`${event.startTime} `}{event.title}</i>)}{dayTasks.slice(0,view==='week'?10:2).map(task=><i key={task.id} className={task.completed?'done':''}>{task.title}</i>)}{dayTasks.length+dayEvents.length>Math.min(dayTasks.length,view==='week'?10:2)+Math.min(dayEvents.length,view==='week'?10:2)&&<small>+{dayTasks.length+dayEvents.length-Math.min(dayTasks.length,view==='week'?10:2)-Math.min(dayEvents.length,view==='week'?10:2)} daha</small>}</div></button>})}</div></>:<div className="calendar-month-agenda">{loading?<p>Planlar yükleniyor…</p>:agendaDays.length?agendaDays.map(({day,date,events:dayEvents,tasks:dayTasks})=><button key={date} className={date===selected?'selected':''} onClick={()=>setSelected(date)}><span>{day.toLocaleDateString('tr-TR',{day:'numeric',month:'short',weekday:'short'})}</span><div>{dayEvents.sort((a,b)=>(a.startTime??'').localeCompare(b.startTime??'')).map(event=><span key={event.id+':'+(event.occurrenceDate??event.eventDate)}>{event.startTime??'Tüm gün'} · {event.title}</span>)}{dayTasks.map(task=><span key={task.id} className={task.completed?'done':''}>Görev · {task.title}</span>)}</div></button>):<p>Bu ay için plan yok. Bir güne etkinlik veya görev ekleyebilirsin.</p>}</div>}
+const zoneOptions=[...new Set([deviceZone(),...zones().filter(z=>z!=='floating')])];
+const newId=()=>crypto.randomUUID().replaceAll('-','');
+const failure=(e:unknown)=>e instanceof Error?e.message:'Takvim açılamadı.';
+function period(selected:string,view:View,from:string,to:string){
+  if(view==='day')return label(selected,{day:'numeric',month:'long',year:'numeric'});
+  if(view==='week'){
+    const sameYear=from.slice(0,4)===to.slice(0,4);
+    return label(from,{day:'numeric',month:from.slice(0,7)===to.slice(0,7)?undefined:'short',year:sameYear?undefined:'numeric'})+
+      ' – '+label(to,{day:'numeric',month:'short',year:'numeric'});
+  }
+  return label(selected,{month:'long',year:'numeric'});
+}
+
+export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
+  const [selected,setSelected]=useState(()=>initialDay&&iso(local(initialDay))===initialDay?initialDay:iso(new Date()));
+  const [view,setView]=useState<View>('month');
+  const [zone,setZone]=useState(deviceZone),[now,setNow]=useState(()=>new Date());
+  const [filters,setFilters]=useState(emptyFilter),[filtering,setFiltering]=useState(false),[searching,setSearching]=useState(false);
+  const [editor,setEditor]=useState<EditorState>();
+  const [loading,setLoading]=useState(true),[opening,setOpening]=useState(!!initialId),[saving,setSaving]=useState(false);
+  const [error,setError]=useState(''),[openError,setOpenError]=useState(''),[refresh,setRefresh]=useState(0);
+  const [tasks,setTasks]=useState<Task[]>([]),[events,setEvents]=useState<CalendarEvent[]>([]);
+  const [projects,setProjects]=useState(new Map<string,string>());
+  const picker=useRef<HTMLInputElement>(null);
+  const zoneLabel=zone===deviceZone()?'':zone.split('/').pop()?.replaceAll('_',' ');
+  const current=useMemo(()=>clock(zone,now),[zone,now]);
+  const dates=useMemo(()=>datesFor(selected,view),[selected,view]);
+  const from=dates[0],to=dates[dates.length-1];
+  const days=useMemo(()=>groupDays(dates,events,tasks,filters),[dates,events,tasks,filters]);
+  const active=days.find(d=>d.date===selected)!;
+  const scoped=days.filter(d=>view!=='month'||d.date.slice(0,7)===selected.slice(0,7));
+  const filtersOn=!filters.events||!filters.tasks||!filters.blocks||!filters.completed||!!filters.project;
+  const filtered=filtersOn||!!filters.search.trim();
+  const busy=saving||opening;
+
+  useEffect(()=>{
+    const timer=setInterval(()=>setNow(new Date()),30000);
+    const reload=()=>setRefresh(n=>n+1);
+    window.addEventListener('metis-workspace-updated',reload);
+    return ()=>{clearInterval(timer);window.removeEventListener('metis-workspace-updated',reload)};
+  },[]);
+  useEffect(()=>{
+    let live=true;
+    listEntries(owner,'project').then(page=>{
+      if(live)setProjects(new Map(page.items.map(p=>[p.id,p.title])));
+    }).catch(()=>{if(live)setProjects(new Map())});
+    return ()=>{live=false};
+  },[owner.projectRef,owner.userId,refresh]);
+  useEffect(()=>{
+    if(!initialId)return;
+    let live=true;
+    getEvent(owner,initialId).then(base=>{
+      if(!live)return;
+      setSelected(base.eventDate);setEditor({id:base.id,base,draft:draftOf(base)});
+    }).catch(e=>{if(live)setOpenError(failure(e))}).finally(()=>{if(live)setOpening(false)});
+    return ()=>{live=false};
+  },[initialId,owner.projectRef,owner.userId]);
+  useEffect(()=>{
+    let live=true;
+    setLoading(true);setError('');
+    Promise.all([scheduledTasks(owner,from,to),listEvents(owner,from,to,zone)]).then(([items,entries])=>{
+      if(live){setTasks(items);setEvents(entries)}
+    }).catch(e=>{
+      if(live){setError(failure(e));setEvents([]);setTasks([])}
+    }).finally(()=>{if(live)setLoading(false)});
+    return ()=>{live=false};
+  },[owner.projectRef,owner.userId,from,to,zone,refresh]);
+
+  const select=(date:string)=>{
+    if(date>='1900-01-01'&&date<='9998-12-31'&&iso(local(date))===date)setSelected(date);
+  };
+  async function open(occurrence:CalendarEvent){
+    if(busy)return;
+    setOpening(true);setOpenError('');
+    try{
+      const base=await getEvent(owner,occurrence.id);
+      if(base.revision!==occurrence.revision){
+        setRefresh(n=>n+1);setOpenError('Etkinlik değişti. Güncel halini tekrar aç.');return;
+      }
+      select(occurrence.eventDate);setEditor({id:base.id,base,occurrence,draft:draftOf(base)});
+    }catch(e){setOpenError(failure(e))}finally{setOpening(false)}
+  }
+  function add(date:string,time?:string){
+    if(busy)return;
+    select(date);setOpenError('');
+    setEditor({id:newId(),draft:{title:'',details:'',eventDate:date,startTime:time??null,
+      endTime:time?finishAt(time):null,plan:{...defaultPlan(),timeZone:zone}}});
+  }
+  function copy(event:CalendarEvent){
+    if(busy)return;
+    const overnight=event.endDate&&event.endDate!==event.eventDate;
+    const source=overnight?event.plan?.timeZone??zone:zone;
+    const original=event.plan?.exceptions.find(ex=>ex.date===event.occurrenceDate);
+    if(overnight){
+      setOpening(true);
+      getEvent(owner,event.id).then(base=>{
+        setEditor({id:newId(),draft:{...draftOf(base),eventDate:original?.movedDate??event.occurrenceDate??event.eventDate,
+          startTime:original?original.startTime:base.startTime,endTime:original?original.endTime:base.endTime,
+          plan:{...defaultPlan(),timeZone:source,category:base.plan?.category??'event'}}});
+      }).catch(e=>setOpenError(failure(e))).finally(()=>setOpening(false));
+    }else setEditor({id:newId(),draft:{...draftOf(event),plan:{...defaultPlan(),timeZone:zone,category:event.plan?.category??'event'}}});
+  }
+  async function toggle(task:Task){
+    if(busy)return;
+    setSaving(true);setOpenError('');
+    try{
+      const saved=await completeTask(owner,task.id,!task.completed);
+      setTasks(previous=>previous.map(item=>item.id===saved.id?saved:item));
+      setRefresh(n=>n+1);
+    }catch(e){setOpenError(failure(e))}finally{setSaving(false)}
+  }
+  const controls:Controls={select,detail:day=>{select(day);setView('day')},add,open,tasks:onTasks,toggle,busy};
+  const display={days,selected,today:current.day,controls};
+  const reset=()=>setFilters(emptyFilter);
+  const unit=view==='day'?'gün':view==='week'?'hafta':'ay';
+  const closeSearch=()=>{setSearching(false);setFilters({...filters,search:''})};
+  const showDay=view!=='week';
+  return <section className="calendar-layout cal" aria-busy={loading||busy}>
+    <div className="cal-toolbar">
+      <div className="cal-tools">
+        <button className="cal-icon" aria-label={'Önceki '+unit} onClick={()=>select(moveDate(selected,view,-1))}><ChevronLeft size={18}/></button>
+        <button className="cal-today" onClick={()=>select(current.day)}>Bugün</button>
+        <button className="cal-icon" aria-label={'Sonraki '+unit} onClick={()=>select(moveDate(selected,view,1))}><ChevronRight size={18}/></button>
+        <div className="cal-date-picker"><button title="Tarihe git" onClick={()=>picker.current?.showPicker()}>
+          {period(selected,view,from,to)} <ChevronDown size={15}/></button>
+          <input ref={picker} type="date" aria-label="Tarihe git" tabIndex={-1} min="1900-01-01" max="9998-12-31" value={selected} onChange={e=>select(e.target.value)}/>
+        </div>
+      </div>
+      <div className="cal-tools">
+        <button className="cal-icon" aria-label="Takvimde ara" title="Takvimde ara" aria-expanded={searching}
+          onClick={()=>searching?closeSearch():setSearching(true)}><Search size={17}/></button>
+        <button className="cal-icon" aria-label="Takvim filtreleri" title="Filtreler ve saat dilimi" aria-expanded={filtering}
+          data-active={filtersOn||!!zoneLabel} onClick={()=>setFiltering(!filtering)}><SlidersHorizontal size={17}/></button>
+        <button className="primary-button" disabled={busy} onClick={()=>add(selected)}><Plus size={16}/> Yeni etkinlik</button>
+      </div>
     </div>
-    <aside ref={agenda} tabIndex={-1} className="panel calendar-agenda">{targetLoading&&<p>Etkinlik açılıyor…</p>}{targetError&&<p role="alert">{targetError}</p>}<h2>{new Date(`${selected}T12:00:00`).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</h2>{selectedEvents.length>0&&<ul>{selectedEvents.map(event=><li key={event.id+':'+(event.occurrenceDate??event.eventDate)}><span className="priority"/><div><button className="calendar-event-link" onClick={()=>open(event)}><strong>{event.title}</strong></button><button className="text-button" disabled={saving} onClick={()=>copyEvent(event)}>Kopyala</button><small>{event.startTime?`${event.startTime}${event.endTime?`–${event.endTime}`:''}`:'Tüm gün'}{event.endDate&&event.endDate!==event.eventDate?` · Bitiş: ${event.endDate}`:''}{event.adjusted?' · Yaz saati geçişine uyarlandı':''}{event.plan?.recurrence.frequency!=='none'?' · Tekrarlı':''}{event.details?` · ${event.details}`:''}</small></div></li>)}</ul>}{selectedTasks.length?<ul>{selectedTasks.map(task=><li key={task.id}><span className={`priority priority-${task.priority}`}/><div><button className="text-button" onClick={()=>onTasks(`record:${task.id}`)}><strong className={task.completed?'done':''}>{task.title}</strong></button><small>Görev · {projects.find(project=>project.id===task.projectId)?.title??(task.projectId?'Bağlı proje':'Projesiz')}</small></div></li>)}</ul>:!selectedEvents.length&&<p>Bu gün için plan yok.</p>}<div className="workspace-quick-links"><button className="secondary-button" onClick={()=>onTasks(`new-date:${selected}`)}>Bu güne görev ekle</button><button className="text-button" onClick={()=>onTasks()}>Tüm görevler</button></div>
-      {editing&&<form className="calendar-event-form" onSubmit={save} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(!saving)e.currentTarget.requestSubmit()}}}><h3>{editing==='new'?'Yeni etkinlik':'Etkinliği / seriyi düzenle'}</h3>{editing==='new'&&<p className="section-description">Başlık ve tarihi kontrol edip kaydet.</p>}<label>Başlık<input disabled={saving} autoFocus required maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><label>Tarih<input type="date" disabled={saving} required value={draft.eventDate} onChange={e=>setDraft({...draft,eventDate:e.target.value,plan:{...(draft.plan??defaultPlan()),exceptions:[]}})}/></label><div className="calendar-time-fields"><label>Başlangıç<input type="time" disabled={saving} value={draft.startTime??''} onChange={e=>setDraft({...draft,startTime:e.target.value||null,endTime:e.target.value?draft.endTime:null})}/></label><label>Bitiş<input type="time" min={draft.startTime??undefined} disabled={saving||!draft.startTime} value={draft.endTime??''} onChange={e=>setDraft({...draft,endTime:e.target.value||null})}/></label></div>{overlapError&&<p role="status">{overlapError}</p>}{overlaps!==null&&overlaps>0&&<p role="status" className="workspace-notice">{overlaps} etkinlikle saat çakışıyor. İstersen yine de kaydedebilirsin.</p>}<p className="section-description">Saat kontrolü seçili tarihte başlangıç ve bitiş saati olan etkinlikleri ve tekrarları kapsar. Ctrl+S ile kaydet.</p><EventPlanning owner={owner} disabled={saving} plan={draft.plan??defaultPlan()} onChange={plan=>setDraft({...draft,plan})}/><label>Not<textarea disabled={saving} maxLength={5000} value={draft.details} onChange={e=>setDraft({...draft,details:e.target.value})}/></label>{error&&<p role="alert" className="workspace-error">{error}</p>}<div className="calendar-form-actions"><button type="button" className="secondary-button" onClick={()=>{if(!saving&&(!dirty||window.confirm('Kaydedilmemiş etkinlik değişiklikleri silinsin mi?')))setEditing(null)}}>Vazgeç</button><button className="primary-button" disabled={saving||!draft.title.trim()}>Kaydet</button></div>{editing!=='new'&&<div className="calendar-delete">{confirm?<><span>Etkinlik ve tüm tekrarları silinsin mi?</span><button type="button" onClick={()=>setConfirm(false)}>İptal</button><button type="button" disabled={saving} onClick={()=>void remove()}>Evet, sil</button></>:<button type="button" className="text-button" onClick={()=>setConfirm(true)}><Trash2 size={15}/> Etkinliği sil</button>}</div>}</form>}
-    {editing&&editing!=='new'&&occurrence&&editing.plan?.recurrence.frequency!=='none'&&<fieldset className="work-fields" disabled={saving||dirty}><legend>Yalnızca {occurrence.occurrenceDate??occurrence.eventDate}</legend><p>Serinin diğer tarihleri korunur. Önce açık taslağı kaydet veya geri al.</p><label>Yeni tarih (serinin saat diliminde)<input type="date" value={moveDate} onChange={e=>setMoveDate(e.target.value)}/></label><button type="button" className="secondary-button" onClick={()=>void changeOccurrence(false)}>Yalnız bu tarihi taşı</button><button type="button" className="text-button" onClick={()=>void changeOccurrence(true)}>Bu tekrarı atla</button></fieldset>}
-    <CadenceDay owner={owner} day={selected}/>
-    </aside>
-  </section>;
+    <div className="cal-mode">
+      <div role="group" aria-label="Takvim görünümü">{(Object.keys(views) as View[]).map(key=>
+        <button key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{views[key]}</button>)}</div>
+      <div className="cal-counts">
+        <span className="cal-event">{scoped.reduce((n,d)=>n+d.events.filter(e=>!isBlock(e)).length,0)} etkinlik</span>
+        <span className="cal-block">{scoped.reduce((n,d)=>n+d.events.filter(isBlock).length,0)} odak</span>
+        <span className="cal-task">{scoped.reduce((n,d)=>n+d.tasks.filter(t=>!t.completed).length,0)} açık görev</span>
+        {zoneLabel&&<span>{zoneLabel}</span>}
+      </div>
+    </div>
+    {searching&&<div className="cal-search"><Search size={16}/>
+      <input aria-label="Görünen tarihlerde ara" autoFocus type="search" maxLength={200} placeholder="Görünen tarihlerde etkinlik, not veya görev ara"
+        value={filters.search} onChange={e=>setFilters({...filters,search:e.target.value})}
+        onKeyDown={e=>{if(e.key==='Escape')closeSearch()}}/>
+      <button className="cal-icon" aria-label="Aramayı kapat" onClick={closeSearch}><X size={16}/></button></div>}
+    {filtering&&<div className="cal-filters">
+      {([['events','Etkinlikler'],['blocks','Odak zamanları'],['tasks','Görevler'],['completed','Tamamlananlar']] as const).map(([key,title])=>
+        <label key={key}><input type="checkbox" checked={filters[key]} disabled={key==='completed'&&!filters.tasks}
+          onChange={()=>setFilters({...filters,[key]:!filters[key]})}/>{title}</label>)}
+      <label>Proje<select disabled={!filters.tasks} value={filters.project} onChange={e=>setFilters({...filters,project:e.target.value})}>
+        <option value="">Tüm görevler</option>
+        {[...new Set([...projects.keys(),...tasks.flatMap(t=>t.projectId?[t.projectId]:[]),filters.project])].filter(Boolean)
+          .map(id=><option value={id} key={id}>{projects.get(id)??'Bağlı proje'}</option>)}</select></label>
+      <label>Saat dilimi<select value={zone} onChange={e=>setZone(e.target.value)}>{zoneOptions.map(z=><option key={z}>{z}</option>)}</select></label>
+      <button className="text-button" onClick={()=>{reset();setZone(deviceZone())}}>Sıfırla</button>
+    </div>}
+    {!filtering&&filtersOn&&<button className="text-button" onClick={reset}>Filtreleri temizle <X size={14}/></button>}
+    {(error||openError)&&<p role="alert" className="workspace-error">{error||openError} <button className="text-button" onClick={()=>{setOpenError('');setRefresh(n=>n+1)}}>Yenile</button></p>}
+    <div className={'cal-content cal-'+view}>
+      <div className="cal-board">
+        {view==='month'?<MonthGrid {...display}/>:view==='agenda'?<Agenda {...display}/>:
+          <TimeGrid {...display} minute={current.minute}/>}
+      </div>
+      {showDay&&<aside className="calendar-agenda cal-plan">
+        <DayPlan day={active} owner={owner} projects={projects} controls={controls} copy={copy}
+          filtered={filtered} reset={reset} hideCadence={filtered}/>
+      </aside>}
+    </div>
+    {editor&&<CalendarEditor owner={owner} editor={editor} close={()=>setEditor(undefined)}
+      onTask={id=>requestAnimationFrame(()=>onTasks('record:'+id))} updated={date=>{
+        setEditor(undefined);
+        if(date)select(date);
+        if(date&&!editor.base&&filtered)reset();
+        setRefresh(n=>n+1);
+      }}/>}
+  </section>
 }

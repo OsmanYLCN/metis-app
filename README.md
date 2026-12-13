@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.64.2 · SQLite şema 26 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
+Windows masaüstü v0.65.0 · SQLite şema 26 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -61,6 +61,13 @@ Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışm
 ## Paket 5: notlar ve dosyalar — geliştirme tamamlandı
 
 [0015–0016 kurulumu, kullanım ve doğrulamalar](docs/package-5.md). [Dosyaları kullanma ve isteğe bağlı R2 kurulumu](docs/file-storage.md). Not koleksiyonları/etiketleri, Markdown, yerel sürüm geçmişi; dosya kütüphanesi, klasörler, not ekleri ve kesilen aktarımı sürdürme hazır. Dosya içeriği metadata eşitlemesinden ayrı, elle yüklenir/indirilir. R2 varsayılan kapalı; ücretsiz yerel demo yalnızca Development ortamında. Canlı R2 ve iki cihaz kabulü henüz yapılmadı. Yedek boyut sınırları dosya rehberinde açıklanmıştır.
+
+## Takvim · Pre 0.65.0
+
+- Ay, hafta, gün ve ajanda görünümleri aynı seçili tarihi kullanır. Tarih başlığına tıklayarak istediğin güne git. “Bugün” seçili saat dilimindeki günü açar.
+- Ay kutusundaki artı işaretiyle veya hafta ve gün çizelgesinde boş bir yarım saate tıklayarak etkinlik oluştur. Çizelgede yön tuşlarıyla saat seçip Enter ile de açabilirsin. Saatli bir etkinlikte 15, 30, 60 veya 90 dakikalık süre seçebilirsin.
+- Gün planından görevleri tamamlayabilir veya yeniden açabilirsin. Büyüteç görünen tarih aralığında başlıkları ve etkinlik notlarını arar. Filtrelerden tür, proje, tamamlanma durumu ve saat dilimini seç.
+- Tekrarlayan etkinliğin ana formu tüm seriyi değiştirir. “Yalnızca” bölümünde bir tarihi taşıyabilir veya atlayabilirsin. Özel tarihlerden bu değişikliği geri alabilirsin.
 
 ## Finans planı · Pre 0.64.2
 
