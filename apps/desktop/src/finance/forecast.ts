@@ -1,0 +1,169 @@
+import {adjacentMonth} from './MonthComparison';
+import type {RecordItem} from './money';
+
+export const debtKinds={card:'Kredi kartı',overdraft:'Ek hesap',loan:'Kredi',tax:'Vergi',other:'Diğer'};
+export const ruleKinds={income:'Gelir',fixed:'Sabit gider',daily:'Günlük harcama',payment:'Borç ödemesi'};
+export type Debt={id:string;title:string;kind:keyof typeof debtKinds;opening:number;limit:number|null;rate:number};
+export type Rule={id:string;title:string;kind:keyof typeof ruleKinds;date:string;amount:number;count:number;target:string;memo:string;skip:string[]};
+export type Plan={start:string;opening:number|null;payday:number;cardDay:number;autoCard:boolean;salaries:Record<string,number>;debts:Debt[];rules:Rule[]};
+export type LedgerRow=Pick<RecordItem,'kind'|'id'|'payload'>&{schedule:[string,number][]};
+export type Snapshot={plan:Plan|null;ledger:LedgerRow[];digest:string};
+export const newPlan=(start:string):Plan=>({start,opening:null,payday:1,cardDay:15,autoCard:true,salaries:{},debts:[],rules:[]});
+export const monthTitle=(month:string)=>new Date(month+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+const index=(month:string)=>Number(month.slice(0,4))*12+Number(month.slice(5,7));
+const days=(month:string)=>new Date(+month.slice(0,4),+month.slice(5,7),0).getDate();
+const dateOf=(m:string,d:number)=>m+'-'+String(Math.min(days(m),d)).padStart(2,'0');
+const total=(values:number[])=>values.reduce((a,b)=>a+b,0);
+const sumDebt=(values:Record<string,number>)=>total(Object.values(values).map(n=>Math.max(0,n)));
+const cardId=(id:string)=>'card:'+id;
+type Kind=Rule['kind']|'salary'|'opening'|'refund'|'purchase'|'bill'|'advance';
+type Flow={date:string;kind:Kind;amount:number;title:string;target:string;source:'ledger'|'plan'|'auto';rule?:string};
+export function occurs(rule:Rule,month:string){
+  const delta=index(month)-index(rule.date);
+  return delta>=0&&(!rule.count||delta<rule.count);
+}
+
+// Cash and credit are separate. A purchase increases the card balance once,
+// while each installment contributes only its scheduled share to the next statement.
+function ledgerFlows(ledger:LedgerRow[]){
+  const accounts=new Set<string>(),cards:Debt[]=[],flows:Flow[]=[];
+  let missing=false;
+  for(const {payload:p,id} of ledger){
+    if(!('openingCents' in p))continue;
+    accounts.add(id);
+    if(p.kind==='credit')cards.push({id:cardId(id),title:p.title,kind:'card',opening:0,rate:0,limit:p.card?.limitCents??null});
+  }
+  const credit=new Set(cards.map(d=>d.id));
+  function target(id:string|null){
+    if(id&&!accounts.has(id))missing=true;
+    return id&&credit.has(cardId(id))?cardId(id):'';
+  }
+  for(const {payload:p,id,schedule} of ledger){
+    const push=(date:string,kind:Kind,amount:number,account:string)=>
+      flows.push({date,kind,amount,target:account,title:p.title,source:'ledger'});
+    if('openingCents' in p){
+      const account=target(id);
+      push(p.openingDate,'opening',account?-p.openingCents:p.openingCents,account);
+    }else if('book' in p){
+      if(p.book.voided)continue;
+      const card=target(p.book.accountId);
+      const cat=p.category.trim().toLocaleLowerCase('tr-TR');
+      const kind=p.direction==='income'?(card?'refund':cat==='maaş'?'salary':'income'):
+        ['sabit gider','kira','fatura'].includes(cat)?'fixed':'daily';
+      push(p.entryDate,kind,p.amountCents,card);
+    }else if(!p.voided&&'firstDate' in p){
+      const card=target(p.accountId);
+      if(!card){missing=true;continue}
+      push(p.entryDate,'purchase',p.amountCents,card);
+      for(const [date,amount] of schedule)push(date,'bill',amount,card);
+    }else if(!p.voided&&'fromAccountId' in p){
+      const from=target(p.fromAccountId),to=target(p.toAccountId);
+      if(from)push(p.entryDate,'advance',p.amountCents,from);
+      if(to)push(p.entryDate,'payment',p.amountCents,to);
+    }
+  }
+  return {cards,flows,missing};
+}
+
+export function forecast(plan:Plan,ledger:LedgerRow[],today:string){
+  const {cards,flows,missing}=ledgerFlows(ledger);
+  const debts=[...plan.debts,...cards];
+  const balances:Record<string,number>=Object.fromEntries(debts.map(d=>[d.id,d.opening]));
+  let bank=0;
+  function post(f:Flow){
+    const n=f.amount,id=f.target;
+    if(f.kind==='bill')return;
+    if(!id)bank+=['income','salary','opening'].includes(f.kind)?n:-n;
+    else{
+      balances[id]+=f.kind==='payment'||f.kind==='refund'?-n:n;
+      if(f.kind==='payment')bank-=n;
+      if(f.kind==='advance')bank+=n;
+    }
+  }
+  const byMonth=new Map<string,Flow[]>();
+  for(const f of flows){
+    const m=f.date.slice(0,7);
+    if(m<plan.start){post(f);continue}
+    if(!byMonth.has(m))byMonth.set(m,[]);
+    byMonth.get(m)!.push(f);
+  }
+  const calculatedOpening=bank;
+  if(plan.opening!==null)bank=plan.opening;
+  const unlinked=plan.rules.filter(r=>r.target&&!(r.target in balances));
+  const warnings=new Set<string>();
+  if(unlinked.length||missing)warnings.add('Bazı hesaplar bulunamadı. Eksik bağlantıları kontrol et.');
+  let due:Record<string,number>={};
+  const previous=adjacentMonth(plan.start,-1);
+  for(const f of flows){
+    if(f.target&&f.date.startsWith(previous)&&['daily','fixed','bill','refund'].includes(f.kind))
+      due[f.target]=(due[f.target]??0)+(f.kind==='refund'?-f.amount:f.amount);
+  }
+  let salary=0;
+  const changes=Object.keys(plan.salaries).sort();
+  for(const m of changes)if(m<plan.start)salary=plan.salaries[m];
+  const rows=Array.from({length:36},(_,i)=>{
+    const month=adjacentMonth(plan.start,i);
+    const events=[...(byMonth.get(month)??[])];
+    const current=month===today.slice(0,7);
+    salary=plan.salaries[month]??salary;
+    const paidSalary=events.filter(f=>f.kind==='salary');
+    if(!paidSalary.length&&salary)events.push({date:dateOf(month,plan.payday),title:'Maaş',amount:salary,kind:'salary',target:'',source:'plan'});
+    for(const rule of plan.rules){
+      if(!occurs(rule,month)||rule.skip.includes(month)||(rule.target&&!(rule.target in balances)))continue;
+      events.push({date:dateOf(month,+rule.date.slice(8)),kind:rule.kind,amount:rule.amount,title:rule.title,target:rule.target,source:'plan',rule:rule.id});
+    }
+    const startBank=bank,opening={...balances},billed:Record<string,number>={};
+    const interest:Record<string,number>={},payments:Record<string,number>={};
+    for(const d of debts){
+      const base=Math.max(0,opening[d.id]);
+      interest[d.id]=Math.floor(base/10000)*d.rate+Math.round((base%10000)*d.rate/10000);
+      payments[d.id]=0;
+      const paid=total(events.filter(e=>e.target===d.id&&e.kind==='payment').map(e=>e.amount));
+      const auto=Math.max(0,Math.min(due[d.id]||0,opening[d.id])-paid);
+      if(plan.autoCard&&auto>0)events.push({date:dateOf(month,plan.cardDay),kind:'payment',amount:auto,
+        title:d.title+' · önceki ay',target:d.id,source:'auto'});
+    }
+    const dailyBars=Array(days(month)).fill(0) as number[];
+    let income=0,fixed=0,daily=0,added=0,paid=0,salaryReceived=0;
+    let bankNow=bank,now={...balances};
+    events.sort((a,b)=>a.date.localeCompare(b.date));
+    for(const f of events){
+      const id=f.target;
+      if(f.kind==='payment'){
+        if(f.source!=='ledger'&&f.amount>Math.max(0,balances[id]+interest[id])){
+          f.amount=Math.max(0,balances[id]+interest[id]);
+        }
+        payments[id]+=f.amount;paid+=f.amount;
+      }
+      post(f);
+      if(f.kind==='income'||f.kind==='salary')income+=f.amount;
+      if(f.kind==='salary'&&f.date<=today)salaryReceived+=f.amount;
+      if(f.kind==='daily')dailyBars[+f.date.slice(8)-1]+=f.amount;
+      if(!id){
+        if(f.kind==='fixed')fixed+=f.amount;
+        if(f.kind==='daily')daily+=f.amount;
+      }else{
+        if(['daily','fixed','purchase'].includes(f.kind))added+=f.amount;
+        if(['daily','fixed','bill','refund'].includes(f.kind))
+          billed[id]=(billed[id]||0)+(f.kind==='refund'?-f.amount:f.amount);
+      }
+      if(f.date<=today){bankNow=bank;now={...balances}}
+    }
+    for(const d of debts)balances[d.id]+=interest[d.id];
+    due=billed;
+    const remaining=income-fixed-paid-daily;
+    const left=current?days(month)-Number(today.slice(8))+1:month>today.slice(0,7)?days(month):0;
+    const debt=sumDebt(balances);
+    const credit=total(Object.values(balances).map(n=>Math.max(0,-n)));
+    const net=bank+credit-debt;
+    const limit=left?Math.floor(Math.max(0,remaining)/left):0;
+    const values=[bank,net,debt,income,paid,added,startBank,bankNow,remaining,fixed,daily,credit,...Object.values(balances)];
+    if(values.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>9e13))throw new Error('Tahmin hesaplama sınırını aşıyor. Faiz ve tutarları kontrol et.');
+    return {month,events,opening,interest,payments,balances:{...balances},bank,bankNow,now,debtNow:sumDebt(now),
+      debt,net,credit,income,fixed,paid,daily,added,startBank,remaining,left,limit,dailyBars,salary,
+      salaryReceived,actualSalary:paidSalary.length>0,expectedSalary:paidSalary.length?total(paidSalary.map(f=>f.amount)):salary};
+  });
+  return {rows,debts,warnings:[...warnings],calculatedOpening};
+}
+export type Projection=ReturnType<typeof forecast>;
+export type Month=Projection['rows'][number];

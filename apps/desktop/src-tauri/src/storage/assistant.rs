@@ -151,7 +151,7 @@ pub fn apply_action(path:&Path,o:&TaskOwner,id:&str,digest:&str,turn:&str,kind:&
   let t=Temp::new();let path=t.db();let o=owner();let chat="a".repeat(32);let mut record=update(&path,&o,&chat,"","History",false).unwrap();let ctx=context_packet(&path,&o,&[]).unwrap();
   for n in 1..=5{let req=format!("{n:032x}");record=begin(&path,&o,&chat,record["digest"].as_str().unwrap(),&req,"Question",&[],ctx["digest"].as_str().unwrap(),n==5,"demo").unwrap();assert_eq!(record["payload"]["turns"][n-1]["history"].as_array().unwrap().len(),if n==5{6}else{0});record=finish(&path,&o,&chat,&req,"Answer","local-demo",0,0,false).unwrap();}
   record=update(&path,&o,&chat,record["digest"].as_str().unwrap(),"Archived",true).unwrap();assert!(begin(&path,&o,&chat,record["digest"].as_str().unwrap(),&"e".repeat(32),"Question",&[],ctx["digest"].as_str().unwrap(),false,"demo").is_err());assert_eq!(list(&path,&o,false,0).unwrap()["items"],json!([]));assert_eq!(list(&path,&o,true,0).unwrap()["items"].as_array().unwrap().len(),1);
-  let(db,_)=connect(&path).unwrap();let mut legacy=super::super::backup::collect(&db,&o).unwrap();legacy.schema=23;legacy.tables.truncate(28);super::super::backup::normalize(&mut legacy);assert_eq!(legacy.schema,25);assert_eq!(legacy.tables.len(),31);
+  let(db,_)=connect(&path).unwrap();let mut legacy=super::super::backup::collect(&db,&o).unwrap();legacy.schema=23;legacy.tables.truncate(28);super::super::backup::normalize(&mut legacy);assert_eq!(legacy.schema,26);assert_eq!(legacy.tables.len(),32);
  }
  #[test]fn approved_actions_sync_consent_receipts_and_conflicts(){
   let temp=Temp::new();let other=Temp::new();let path=temp.db();let o=owner();let chat="b".repeat(32);let turn="c".repeat(32);let ctx=context_packet(&path,&o,&[]).unwrap();

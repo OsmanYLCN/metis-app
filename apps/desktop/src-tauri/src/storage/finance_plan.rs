@@ -1,0 +1,103 @@
+use super::{connect, inbox, money, planning, sqlite::{Connection,Transaction}, tasks::{TaskError,TaskOwner}};
+use serde::Deserialize;
+use serde_json::{json,Value};
+use std::{collections::{HashMap,HashSet},path::Path};
+
+#[derive(Deserialize)]
+#[serde(rename_all="camelCase",deny_unknown_fields)]
+struct Plan {
+    start: String, opening: Option<i64>, payday: u8, card_day: u8, #[serde(rename="autoCard")] _auto_card: bool,
+    salaries: HashMap<String,u64>, debts: Vec<Debt>, rules: Vec<Rule>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Debt {
+    id:String,title:String,kind:String,opening:u64,limit:Option<u64>,rate:u32,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Rule {
+    id:String,title:String,kind:String,date:String,amount:u64,count:u16,target:String,memo:String,skip:Vec<String>,
+}
+const LIMIT:u64=999_999_999_999;
+fn bad()->TaskError{TaskError::InvalidInput}
+fn month(s:&str)->bool{s.len()==7 && inbox::valid_day(&format!("{s}-01"))}
+fn name(s:&str)->bool{!s.trim().is_empty()&&s.chars().count()<=150&&!s.chars().any(char::is_control)}
+
+fn validate(value:&Value)->Result<(),TaskError>{
+    let p:Plan=serde_json::from_value(value.clone()).map_err(|_|bad())?;
+    if !(1..=31).contains(&p.payday)||!(1..=31).contains(&p.card_day)||!month(&p.start)
+        ||p.opening.is_some_and(|n|n.unsigned_abs()>LIMIT)||p.debts.len()>100||p.rules.len()>5000
+        ||p.salaries.len()>1200||p.salaries.iter().any(|(m,n)|!month(m)||*n>LIMIT){return Err(bad())}
+    let mut ids=HashSet::new();
+    for d in &p.debts {
+        if !planning::id(&d.id)||!ids.insert(&d.id)||!name(&d.title)||d.opening>LIMIT
+            ||d.limit.is_some_and(|n|n>LIMIT)||d.rate>10000
+            ||!matches!(d.kind.as_str(),"card"|"loan"|"overdraft"|"tax"|"other"){return Err(bad())}
+    }
+    for r in &p.rules {
+        if !planning::id(&r.id)||!ids.insert(&r.id)||!name(&r.title)||r.memo.chars().count()>500
+            ||!inbox::valid_day(&r.date)||r.amount==0||r.amount>LIMIT||r.count>600
+            ||r.skip.len()>600||r.skip.iter().any(|m|!month(m))
+            ||!matches!(r.kind.as_str(),"income"|"fixed"|"daily"|"payment"){return Err(bad())}
+        if r.target.is_empty() {
+            if r.kind=="payment"{return Err(bad())}
+        } else if r.kind=="income"||!(r.target.strip_prefix("card:").is_some_and(planning::id)
+            ||p.debts.iter().any(|d|d.id==r.target&&(r.kind=="payment"||d.kind=="card"))){return Err(bad())}
+    }
+    Ok(())
+}
+
+pub(super) fn read(db:&Connection,o:&TaskOwner)->Result<Value,TaskError>{
+    let rows=db.query("SELECT payload FROM finance_plans WHERE project_ref=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?;
+    let Some(row)=rows.first() else{return Ok(Value::Null)};
+    let value=serde_json::from_str(&row[0]).map_err(|_|bad())?;
+    validate(&value)?;
+    Ok(value)
+}
+
+pub fn run(path:&Path,o:&TaskOwner,plan:Option<Value>,expected:Option<&str>)->Result<Value,TaskError>{
+    o.validate()?;
+    let (db,_)=connect(path)?;
+    let tx=Transaction::begin(&db)?;
+    let current=read(&db,o)?;
+    let plan=if let Some(next)=plan{
+        if expected!=Some(inbox::digest(&current)?.as_str()){return Err(TaskError::Conflict)}
+        validate(&next)?;
+        db.query("INSERT INTO finance_plans VALUES(?1,?2,?3) ON CONFLICT(project_ref,user_id) DO UPDATE SET payload=excluded.payload",
+            &[&o.project_ref,&o.user_id,&next.to_string()])?;
+        next
+    }else{current};
+    // One consistent snapshot, independent of the transaction list's page and search filters.
+    let mut ledger=vec![];
+    for (kind,id,p) in money::all(&db,o)? {
+        if p["voided"]==true||p["book"]["voided"]==true{continue}
+        let schedule=if kind=="installment"{super::cards::schedule(&p)?}else{vec![]};
+        ledger.push(json!({"kind":kind,"id":id,"payload":p,"schedule":schedule}));
+    }
+    let digest=inbox::digest(&plan)?;
+    tx.commit()?;
+    Ok(json!({"plan":plan,"digest":digest,"ledger":ledger}))
+}
+
+#[test]
+fn plan_scope_conflict_and_backup(){
+    let dir=std::env::temp_dir().join(format!("metis-plan-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    std::fs::create_dir(&dir).unwrap();
+    let path=dir.join("data.sqlite3");
+    let owner=TaskOwner{project_ref:"test-project".into(),user_id:"11111111-1111-4111-8111-111111111111".into()};
+    let other=TaskOwner{project_ref:owner.project_ref.clone(),user_id:"22222222-2222-4222-8222-222222222222".into()};
+    let initial=run(&path,&owner,None,None).unwrap();
+    let p=json!({"start":"2026-01","opening":null,"payday":15,"cardDay":20,"autoCard":true,"debts":[],"rules":[],"salaries":{"2026-01":100}});
+    let expected=initial["digest"].as_str();
+    run(&path,&owner,Some(p.clone()),expected).unwrap();
+    assert!(run(&path,&owner,Some(p.clone()),expected).is_err());
+    assert!(run(&path,&other,None,None).unwrap()["plan"].is_null());
+    let(db,_)=connect(&path).unwrap();
+    let snapshot=super::backup::collect(&db,&owner).unwrap();
+    let tx=Transaction::begin(&db).unwrap();
+    super::backup::install(&db,&owner,&snapshot).unwrap();
+    assert_eq!(read(&db,&owner).unwrap(),p);
+    tx.commit().unwrap();drop(db);
+    std::fs::remove_file(path).unwrap();let _=std::fs::remove_dir(dir);
+}

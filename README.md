@@ -1,6 +1,6 @@
 # Metis
 
-Windows masaüstü v0.63.0 · SQLite şema 25 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
+Windows masaüstü v0.64.0 · SQLite şema 26 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
@@ -62,9 +62,21 @@ Gerçek Supabase oturumu ve görev reader/writer bağlantısı önceki çalışm
 
 [0015–0016 kurulumu, kullanım ve doğrulamalar](docs/package-5.md). [Dosyaları kullanma ve isteğe bağlı R2 kurulumu](docs/file-storage.md). Not koleksiyonları/etiketleri, Markdown, yerel sürüm geçmişi; dosya kütüphanesi, klasörler, not ekleri ve kesilen aktarımı sürdürme hazır. Dosya içeriği metadata eşitlemesinden ayrı, elle yüklenir/indirilir. R2 varsayılan kapalı; ücretsiz yerel demo yalnızca Development ortamında. Canlı R2 ve iki cihaz kabulü henüz yapılmadı. Yedek boyut sınırları dosya rehberinde açıklanmıştır.
 
+## Finans planı · Pre 0.64.0
+
+**Finans → Plan ayarları** üzerinden 36 aylık dönemin başlangıcını, banka devrini, maaş gününü ve kart ödeme tahminini ayarlayabilirsin. İlk planı kaydedene kadar başlangıç ayı içinde bulunduğun aydır.
+
+- **Maaşlar** bölümünde net tutarı yalnızca değiştiği ay gir. Boş ay önceki tutarı devralır, sıfır maaşı durdurur. “Maaş” kategorisinde bir gelir kaydedildiğinde o ayın tahmininde bu kayıt kullanılır.
+- **Borçlar** bölümünde açılış borcu, isteğe bağlı limit ve aylık oran gir. Hesaplar bölümündeki kartlar zaten dahildir. Eklediğin borçlarda faiz, ay başındaki pozitif tutar üzerinden hesaplanır ve ay sonunda eklenir.
+- **İşlemler → Planlananlar** ile gelir, sabit gider, günlük harcama veya borç ödemesi tanımla. Tek sefer, belirli sayıda ay veya her ay seçenekleri var. Maaş dışındaki bir planı hesap hareketi olarak da kaydettiğinde o ayı atla.
+- **Özet** bölümündeki eğriden bir ay seçerek banka, borç, net durum ve günlük harcamayı incele. “Yalnızca kayıtlar” görünümü tahminleri dışarıda bırakır. Günlük limit, aylık gelirden banka giderleri ve borç ödemeleri çıkarıldıktan sonra kalan pozitif tutarın bugünü de kapsayan kalan günlere bölünmesiyle hesaplanır.
+- Kart alışverişi borcu hemen artırır. Ödeme tahmini açıkken önceki ayın kart harcamaları ve o aya düşen taksitlerden bu ay girilmiş kart ödemeleri düşülür. Tahminler banka işlemi başlatmaz. Gerçek ekstrenin, bordronun ve asgari ödeme hesabının yerini tutmaz.
+
+Planlar bu cihazda hesaba özel saklanır ve yerel yedeğe dahildir. Mevcut işlemlerin eşitlemesi korunur. Planlar buluta gönderilmez. SQLite geçişi 26 otomatik uygulanır, bu güncelleme için sunucuda SQL çalıştırılmaz.
+
 ## Paket 4: finans — geliştirme tamamlandı
 
-[0013–0014 SQL kurulumu, kullanım ve sınırlar](docs/package-4.md). Kullanıcı 1 Aralık 2026'da 0013–0014 kurulumunu tamamladığını bildirdi. Eski finans kayıtları kimlikleriyle korunur. Kart ödemeleri transferdir; tekrar gider yazılmaz. Taksitler aylık raporlara kendi tarihlerinde girer, toplam alışveriş kart limitini baştan kullanır. Ekstre kullanıcı kayıtlarından hesaplanır; banka entegrasyonu, faiz/asgari ödeme hesabı yoktur. [Kabul edilen tüm paketler](docs/delivery-plan.md).
+[0013–0014 SQL kurulumu, kullanım ve sınırlar](docs/package-4.md). Kullanıcı 1 Aralık 2026'da 0013–0014 kurulumunu tamamladığını bildirdi. Eski finans kayıtları kimlikleriyle korunur. Kart ödemeleri transferdir; tekrar gider yazılmaz. Taksitler aylık raporlara kendi tarihlerinde girer, toplam alışveriş kart limitini baştan kullanır. Ekstre kullanıcı kayıtlarından hesaplanır; bankadan veri alınmaz. Ekstreye gerçek faiz veya asgari ödeme eklenmez. [Kabul edilen tüm paketler](docs/delivery-plan.md).
 
 ## Paket 3: planlama — tamamlandı
 

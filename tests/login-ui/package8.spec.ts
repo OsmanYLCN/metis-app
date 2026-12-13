@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test';
 
-test('personal layout, account-scoped search, quick capture, history and analytics',async({page})=>{
+async function workspace(page:import('@playwright/test').Page){
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const created:any[]=[];
+ let financePlan:any=null;
  let scans=0,enabled=false,receiving=false;
  await page.exposeFunction('workspaceFixture',(command:string,args:any)=>{
    switch(command){
@@ -50,6 +51,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
      case 'workspace_search':return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
      case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[{id:'b'.repeat(32),at:'2026-12-01T11:00:00Z',prompt:'Seyahat fikri',context:[],state:'done',provider:'demo',reply:'Örnek plan'}],actions:[],archived:false}};
      case 'assistant_context':return {items:[],digest:'context'};
+     case 'finance_plan':financePlan=args.plan??financePlan;return {plan:financePlan,ledger:[],digest:'fixture'};
      case 'money_page':return {items:[],accounts:[],total:0,hasMore:false,incomeCents:0,expenseCents:0,transferCents:0,movementCount:0,unassignedCents:0,missingAccounts:0,balanced:true,expenseCategories:{}};
      case 'budgets_list':return [];
      case 'automations_list':return {rules:[],projects:[],history:[],hasMore:false};
@@ -75,6 +77,12 @@ test('personal layout, account-scoped search, quick capture, history and analyti
    await route.fulfill({response,body:(await response.text())+'\nconst fixtureSession={phase:"signedIn",profile:{firstName:"Deniz",lastName:"Kaya"},userId:"11111111-1111-4111-8111-111111111111",expiresAt:Date.now()+3600000,remembered:false};loginStore.readChanges=async()=>({items:[],hasMore:false});loginStore.start=()=>{};loginStore.getSnapshot=()=>fixtureSession;\n'});
  });
  await page.goto('/');
+ return {errors,created,get scans(){return scans},get active(){return enabled&&receiving}};
+}
+
+test('personal layout, account-scoped search, quick capture, history and analytics',async({page})=>{
+ const fixture=await workspace(page);
+ const {errors,created}=fixture;
  await expect(page.locator('.widget-today')).toBeVisible();
  await page.setViewportSize({width:1140,height:740});
  await expect(page.locator('.release-mark')).toHaveText(/^Pre \d+\.\d+\.\d+$/);
@@ -178,7 +186,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await menu.getByText('Genel bakış').click();
  await expect(page.locator('.widget-finance')).toHaveCount(0);
  await expect(page.locator('.sync-indicator')).toContainText('Eşitleme etkin');
- expect(enabled&&receiving).toBe(true);
+ expect(fixture.active).toBe(true);
  await expect(page.locator('.sidebar')).not.toContainText(/Kişisel alan|Veri ve eşitleme|Oturum açık/);
  await page.getByRole('button',{name:'Menüyü daralt'}).click();
  await expect(page.locator('.brand')).toBeHidden();
@@ -228,7 +236,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  },online);
  await expect(page.locator('.sync-indicator')).toContainText('Eşitleme etkin');
  await connect(false);
- const before=scans;
+ const before=fixture.scans;
  await page.keyboard.press('Control+Shift+A');
  const quick=page.locator('.quick-add');await quick.getByLabel('Başlık').fill('Yeni görev');
  page.once('dialog',dialog=>dialog.dismiss());
@@ -237,9 +245,9 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await quick.getByLabel('Son tarih').fill('2026-12-18');await quick.getByLabel('Öncelik').selectOption('2');
  await quick.getByRole('button',{name:'Kaydet'}).click();await expect(quick.getByRole('status')).toContainText('kaydedildi');
  await expect(page.locator('.sync-indicator')).toContainText('Çevrimdışı');
- expect(scans).toBe(before);
+ expect(fixture.scans).toBe(before);
  await connect(true);
- await expect.poll(()=>scans).toBeGreaterThan(before);
+ await expect.poll(()=>fixture.scans).toBeGreaterThan(before);
  expect(created).toHaveLength(1);expect(created[0]).toMatchObject({dueDate:'2026-12-18',priority:2,title:'Yeni görev'});
  await page.keyboard.press('Escape');
  await page.keyboard.press('Control+k');
@@ -300,14 +308,14 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.getByLabel('Varsayılan analiz dönemi').selectOption('3');
  await page.getByLabel('Açılış sayfası').selectOption('Finance');await page.reload();
  await expect(page.locator('.finance-metrics')).toBeVisible();
- await page.getByLabel('Görüntülenen ay').fill('2026-04');
+ const selectedMonth=await page.getByLabel('Görüntülenen ay').selectOption({index:3});
  await sections.getByText('İşlemler').click();
- await expect(page.getByLabel('Görüntülenen ay')).toHaveValue('2026-04');
+ await expect(page.getByLabel('Görüntülenen ay')).toHaveValue(selectedMonth[0]);
  await expect(page.locator('.money-movements')).toBeVisible();
  await sections.getByText('Bütçeler').click();
  await expect(page.locator('.budget-panel')).toBeVisible();
  await sections.getByText('Raporlar').click();
- await expect(page.getByLabel('Bitiş ayı')).toHaveValue('2026-04');
+ await expect(page.getByLabel('Bitiş ayı')).toHaveValue(selectedMonth[0]);
  await expect(page.getByLabel('Finans dönemi')).toHaveValue('3');
  await expect(page.locator('.period-detail')).toContainText('3 işlem');await page.locator('.period-detail summary').click();
  await expect(page.locator('.period-detail')).toContainText('Örnek kategori');
@@ -316,5 +324,53 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.getByRole('button',{name:'Genel bakış',exact:true}).click();
  await expect(page.locator('.widget-grid')).toBeVisible();
  await page.screenshot({path:'test-results/package8.png',fullPage:true});
+ expect(errors).toEqual([]);
+});
+
+test('finance plan links salaries, debt payments, monthly charts and skipped occurrences',async({page})=>{
+ const {errors}=await workspace(page);
+ await page.setViewportSize({width:1140,height:820});
+ await page.locator('.sidebar').getByText('Finans',{exact:true}).click();
+ const sections=page.locator('.section-tabs');
+ const dialog=page.getByRole('dialog');
+ const save=async()=>{
+   await dialog.getByText('Kaydet',{exact:true}).click();
+   await expect(dialog).toHaveCount(0);
+ };
+ await sections.getByText('Maaşlar').click();
+ await page.getByText('Net maaş gir',{exact:true}).click();
+ await dialog.getByLabel('Yeni net maaş').fill('1000');
+ await save();
+ await sections.getByText('Borçlar').click();
+ await page.getByText('Borç ekle',{exact:true}).click();
+ await dialog.getByLabel('Borç adı').fill('Test kredi');
+ await dialog.getByLabel('Başlangıç borcu').fill('450');
+ await save();
+ await page.getByText('Ödeme planla').click();
+ await dialog.getByLabel('Tutar').fill('150');
+ await dialog.getByLabel('Tekrar').selectOption('times');
+ await dialog.getByLabel('Kaç ay').fill('3');
+ await save();
+ await expect(page.locator('.fp-debt-row')).toContainText('300,00');
+ await sections.getByText('Özet').click();
+ await expect(page.locator('.fp-metrics')).toContainText('850,00');
+ await page.getByText('Hareket planla',{exact:true}).click();
+ await dialog.getByLabel('Hareket adı').fill('Deneme');
+ await dialog.getByRole('combobox',{name:'Tür',exact:true}).selectOption('daily');
+ await dialog.getByLabel('Tutar').fill('30,25');
+ await save();
+ await expect(page.locator('.fp-metrics')).toContainText('819,75');
+ await expect(page.locator('.fp-plot button')).toHaveCount(36);
+ await page.screenshot({path:'test-results/finance-overview.png'});
+ await page.getByText('36 aylık tablo',{exact:true}).click();
+ await expect(page.locator('.fp tbody tr')).toHaveCount(36);
+ await sections.getByText('İşlemler').click();
+ await page.getByText('Planlananlar',{exact:true}).click();
+ await page.locator('.fp-rule').filter({hasText:'Deneme'}).getByText('Bu ayı atla').click();
+ await expect(page.getByText('Bu aya geri al')).toBeVisible();
+ await sections.getByText('Özet').click();
+ await expect(page.locator('.fp-metrics')).toContainText('850,00');
+ await page.setViewportSize({width:760,height:620});
+ expect(await page.locator('.finance-space').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  expect(errors).toEqual([]);
 });
