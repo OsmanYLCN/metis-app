@@ -1,3 +1,6 @@
+import {label,moveDate} from '../calendar/calendarModel';
+import {Meter,Pages} from '../cadence/TrackingUI';
+import {totals} from '../cadence/trackingModel';
 import {list as practices,localDay,type Page} from '../cadence/client';
 type Filter={area:'tasks'|'tracking'|'finance';initialMonth?:string};
 import { workspaceSummary, type WorkspaceSummary } from '../workspace/summary';
@@ -88,7 +91,7 @@ function Board({ owner, navigate,area,initialMonth,defaultMonths }: Filter & {de
   const activeProjects = projects.filter(project => project.state === 'active');
   const activeGoals = goals?.upcoming ?? [];
   return <section className="analytics-board" aria-busy={loading}>
-    <div className="workspace-toolbar"><div><h2>{area==='tasks'?'Görev özeti':area==='tracking'?'İlerleme':'Gelir ve gider raporu'}</h2><p>Bu cihazdaki kayıtlardan hesaplanan görünüm.</p></div><button className="secondary-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={15}/> Yenile</button></div>
+    <div className="workspace-toolbar"><div><h2>{area==='tasks'?'Görev özeti':area==='tracking'?'İlerleme':'Gelir ve gider raporu'}</h2>{area!=='tracking'&&<p>Bu cihazdaki kayıtlardan hesaplanan görünüm.</p>}</div><button className="secondary-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={15}/> Yenile</button></div>
     {area==='finance'&&<div className="period-controls"><label>Finans dönemi<select value={period} onChange={e=>setPeriod(Number(e.target.value))}>
       {[3,6,12].map(n=><option value={n} key={n}>{n} ay</option>)}</select></label>
       <label>Bitiş ayı<input type="month" min="1901-01" max="9999-12" value={end} onChange={e=>{if(e.target.validity.valid&&/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value))setEnd(e.target.value)}}/></label>
@@ -134,8 +137,16 @@ function PracticeProgress({owner,navigate}:{owner:TaskOwner;navigate:(path:strin
       .catch(()=>{if(active)setFailed(true)});
     return ()=>{active=false};
   },[owner.projectRef,owner.userId,mode,offset]);
-  return <section>
-    <div className="section-heading"><h2>Planlanan günler</h2>
+  const items=page?.items??[];
+  const stats=totals(items,days);
+  const last=items[0]?.history.at(-1)?.day??localDay();
+  const daily=Array.from({length:days},(_,i)=>{
+    const day=moveDate(last,'day',i-days+1);
+    const scheduled=items.flatMap(item=>item.history.filter(h=>h.day===day&&h.day<=item.today&&h.scheduled));
+    return {day,count:scheduled.length,done:scheduled.filter(h=>h.done).length}
+  });
+  return <section className="tr-stats">
+    <div className="tr-line tr-tools"><h2>Planlanan günler</h2>
       <div className="work-actions">
         <select aria-label="Plan türü" value={mode} onChange={e=>{setMode(e.target.value);setOffset(0)}}>
           <option value="habit">Alışkanlıklar</option><option value="routine">Rutinler</option>
@@ -145,19 +156,30 @@ function PracticeProgress({owner,navigate}:{owner:TaskOwner;navigate:(path:strin
         </select>
       </div>
     </div>
-    {failed?<p role="alert">Planlar okunamadı.</p>:!page?<p>Yükleniyor…</p>:!page.items.length?<p>Bu türde plan yok.</p>:
-      page.items.map(item=>{
-        const scheduled=item.history.slice(-days).filter(h=>h.scheduled);
-        const done=scheduled.filter(h=>h.done).length;
-        return <div className="analytics-progress" key={item.id}>
-          <button className="text-button" onClick={()=>navigate('Habits:record:'+item.id)}>{item.payload.title}</button>
-          <strong>{scheduled.length?done+' / '+scheduled.length+' gün':'Planlı gün yok'} · Seri {item.streak}</strong>
-          <i><b style={{width:(scheduled.length?done/scheduled.length*100:0)+'%'}}/></i>
-        </div>
+    {failed?<p role="alert">Planlar okunamadı.</p>:!page?<p>Yükleniyor…</p>:!page.items.length?<p>Bu türde plan yok.</p>:<>
+      <div className="tr-line tr-goal-summary">
+        <strong>{stats.count?'%'+stats.percent:'—'}</strong>
+        {stats.count?stats.done+' / '+stats.count+' plan tamamlandı':'Bu dönemde planlı gün yok'}
+        {page.total>50&&<small>Bu sayfadaki planlar</small>}
+      </div>
+      <div className="tr-bars" aria-label="Günlük tamamlanma oranı">
+        {daily.map(({day,done,count},i)=>{
+          const text=label(day,{day:'numeric',month:'long'})+' · '+(count?done+' / '+count:'Plan yok');
+          return <div key={day} title={text} role="img" aria-label={text}>
+            <span data-empty={!count}><i style={{height:(count?100*done/count:0)+'%'}}/></span>
+            <small>{days===7?label(day,{weekday:'short'}):i%5===0||i===29?Number(day.slice(-2)):''}</small>
+          </div>
+        })}
+      </div>
+      {items.map(item=>{
+        const result=totals([item],days);
+        return <button className="tr-stat-row" key={item.id} onClick={()=>navigate('Habits:record:'+item.id)}>
+          <strong>{item.payload.title}</strong><Meter value={result.percent}/>
+          <span>{result.count?result.done+' / '+result.count+' gün':'Plan yok'}</span>
+          <span title="En fazla son 366 gün">{item.streak} gün seri</span>
+        </button>
       })}
-    {(!!offset||page?.hasMore)&&<div className="work-actions">
-      <button className="text-button" disabled={!offset} onClick={()=>setOffset(offset-50)}>Önceki</button>
-      <button className="text-button" disabled={!page?.hasMore} onClick={()=>setOffset(offset+50)}>Sonraki</button>
-    </div>}
+    </>}
+    {page&&<Pages offset={offset} total={page.total} change={setOffset} disabled={false}/>}
   </section>;
 }

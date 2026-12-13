@@ -1,10 +1,12 @@
 # Metis
 
-Windows masaüstü v0.65.0 · SQLite şema 26 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
+Windows masaüstü v0.66.0 · SQLite şema 26 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
 Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLite ve merkezi PostgreSQL/Supabase. Android ve web henüz uygulanmadı.
+
+**Takip** altında Alışkanlıklar ve Rutinler için haftadan bir gün seçebilirsin. Sayaca tıklayarak miktar gir veya onay düğmesiyle günlük hedefi tamamla. **30 gün** görünümündeki bir tarihe tıklayarak o günün kayıtlarını açabilirsin. İstatistikler son 7 veya 30 gündeki programlı günleri gösterir. Tekrarlayan görevler ayrı sekmededir ve otomatik oluşturma isteğe bağlıdır.
 
 Sol menüde Genel bakış, Takvim, Görevler, Notlar, Takip, Finans, Dosyalar ve Ayarlar bulunur. Projeler ve pano Görevler altında, alışkanlıklar, hedefler ve rutinler Takip altında yer alır. İstatistikleri ilgili bölümden, finans raporlarını **Finans → Raporlar** sekmesinden açabilirsin.
 

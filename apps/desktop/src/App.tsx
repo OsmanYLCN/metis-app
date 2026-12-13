@@ -108,7 +108,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const [panel,setPanel]=useState('');
   const [practiceMode,setPracticeMode]=useState('');
   const [lastMonth,setLastMonth]=useState('');
-  const activeTab=selected==='Habits'&&mode==='record'&&practiceMode==='routine'?'Habits:routines':active;
+  const activeTab=selected==='Habits'&&mode==='record'?(practiceMode==='routine'?'Habits:routines':practiceMode==='task'?'Habits:repeat':active):active;
   const pinned=layout.pinned.map(name=>sidebar.find(m=>m.name===name)!);
   useEffect(()=>{
     const handler=()=>{
@@ -304,7 +304,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
             <CalendarView key={route} initialId={entryIntent} initialDay={mode==='day'?record:undefined} onAccount={()=>navigate('Settings:account')}
               onTasks={(intent='')=>navigate(intent?'Tasks:'+intent:'Tasks')}/>
           : selected === 'Habits' ?
-            <CadenceView key={route} initialId={entryIntent} routines={mode==='routines'} onMode={setPracticeMode} onAccount={()=>navigate('Settings:account')}/>
+            <CadenceView key={route} initialId={entryIntent} initialMode={mode==='routines'?'routine':mode==='repeat'?'task':'habit'} onMode={setPracticeMode} onAccount={()=>navigate('Settings:account')}/>
           : selected === 'Goals' ?
             <GoalsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/>
           : selected === 'Finance' ?

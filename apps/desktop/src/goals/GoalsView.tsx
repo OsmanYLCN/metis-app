@@ -1,7 +1,10 @@
+import {Meter,Pages,TrackingDialog} from '../cadence/TrackingUI';
+import {localDay} from '../cadence/client';
+import {label} from '../calendar/calendarModel';
 import {GoalCadence} from '../cadence/GoalCadence';
 import { GoalSource } from '../planning/GoalSource';
 import { useEffect,useRef,useState,useSyncExternalStore,type FormEvent } from 'react';
-import { Flag,Plus,Target,Trash2 } from 'lucide-react';
+import { ChevronRight,Plus,Target,Trash2 } from 'lucide-react';
 import { loginStore } from '../identity/login';
 import { loginSettings } from '../identity/config';
 import type { TaskOwner } from '../tasks/client';
@@ -16,15 +19,91 @@ export function GoalBoard({owner,initialId}:{owner:TaskOwner;initialId:string}){
   useEffect(()=>{let active=true;setLoading(true);setError('');const timer=setTimeout(()=>{void goalPage(owner,query,filter,sort,offset).then(page=>{if(active){setItems(page.items);setTotal(page.total);setHasMore(page.hasMore)}}).catch(failure=>{if(active)setError(msg(failure))}).finally(()=>{if(active)setLoading(false)});},250);return()=>{active=false;clearTimeout(timer)}},[owner.projectRef,owner.userId,query,filter,sort,offset,refresh]);
   useEffect(()=>{let active=true;setSummaryError('');goalSummary(owner).then(value=>{if(active)setSummary(value)}).catch(()=>{if(active){setSummary(null);setSummaryError('Hedef özeti yüklenemedi.')}});return()=>{active=false}},[owner.projectRef,owner.userId,refresh]);
   const[targetLoading,setTargetLoading]=useState(!!initialId);const[targetError,setTargetError]=useState('');
-  useEffect(()=>{if(!initialId)return;let active=true;getGoal(owner,initialId).then(goal=>{if(active){setEditing(goal);setDraft(from(goal));}}).catch(failure=>{if(active)setTargetError(msg(failure));}).finally(()=>{if(active)setTargetLoading(false)});return()=>{active=false}},[owner.projectRef,owner.userId,initialId]);
+  useEffect(()=>{if(!initialId)return;if(initialId==="new"){newId.current=crypto.randomUUID().replaceAll("-","");setEditing("new");setTargetLoading(false);return}let active=true;getGoal(owner,initialId).then(goal=>{if(active){setEditing(goal);setDraft(from(goal));}}).catch(failure=>{if(active)setTargetError(msg(failure));}).finally(()=>{if(active)setTargetLoading(false)});return()=>{active=false}},[owner.projectRef,owner.userId,initialId]);
   const baseDirty=!!editing&&JSON.stringify(draft)!==JSON.stringify(editing==='new'?blank():from(editing));
   const dirty=baseDirty||sourceDirty;
-  function open(goal:Goal|'new'){if(busy||targetLoading)return;if(dirty&&!window.confirm('Kaydedilmemiş hedef değişiklikleri silinsin mi?'))return;setEditing(goal);setDraft(goal==='new'?blank():from(goal));setConfirm(false);setError('');setNotice('');if(goal==='new')newId.current=crypto.randomUUID().replaceAll('-','')}
+  function open(goal:Goal|'new'){if(busy||targetLoading)return;if(dirty&&!window.confirm('Kaydedilmemiş hedef değişiklikleri silinsin mi?'))return;setSourceDirty(false);setEditing(goal);setDraft(goal==='new'?blank():from(goal));setConfirm(false);setError('');setNotice('');if(goal==='new')newId.current=crypto.randomUUID().replaceAll('-','')}
   function duplicate(){if(busy||!editing||editing==='new')return;if(dirty){setError('Önce değişikliklerini kaydet.');return;}const copy={...from(editing),title:(editing.title+' — Kopya').slice(0,200),state:'active' as const,progress:0,targetDate:null};newId.current=crypto.randomUUID().replaceAll('-','');setEditing('new');setDraft(copy);setConfirm(false);setNotice('Hedef kopyası hazır. Tarih ve ilerleme sıfırlandı; Kaydet ile oluştur.');}
-  async function save(event:FormEvent){event.preventDefault();if(!editing||busy)return;const title=draft.title.trim();if(!title){setError('Hedefine bir ad ver.');return}setBusy(true);setError('');try{const saved=editing==='new'?await createGoal(owner,newId.current,{...draft,title}):await saveGoal(owner,editing,{...draft,title});setItems(old=>[saved,...old.filter(item=>item.id!==saved.id)]);setEditing(saved);setDraft(from(saved));setNotice('Hedef kaydedildi.');setOffset(0);setRefresh(n=>n+1)}catch(failure){setError(msg(failure))}finally{setBusy(false)}}
-  async function remove(){if(!editing||editing==='new'||!confirm)return;setBusy(true);try{await deleteGoal(owner,editing);setItems(old=>old.filter(item=>item.id!==editing.id));setEditing(null);setNotice('Hedef silindi.');setOffset(0);setRefresh(n=>n+1)}catch(failure){setError(msg(failure))}finally{setBusy(false)}}
-  const visible=items;
-  return <section className="goals-board" data-workspace-dirty={dirty} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();event.currentTarget.querySelector<HTMLFormElement>('form')?.requestSubmit()}}}><div className="workspace-toolbar"><div><h2>Yönünü görünür kıl</h2><p>Hedefini tanımla, tarih koy ve ilerlemeni güncelle.</p></div><button className="primary-button" onClick={()=>open('new')}><Plus size={16}/> Yeni hedef</button></div><p className="workspace-local-note">Hedefler cihazına kaydedilir. Bulut eşitlemesini Ayarlar’dan yönetebilirsin.</p>{summaryError&&<p role="alert" className="workspace-error">{summaryError}</p>}{summary&&<div className="analytics-metrics"><article className="panel"><span>Tüm hedefler</span><strong>{summary.total}</strong></article><article className="panel"><span>Aktif / beklemede</span><strong>{summary.active} / {summary.paused}</strong></article><article className="panel"><span>Tamamlanan / geciken</span><strong>{summary.done} / {summary.overdue}</strong></article><article className="panel"><span>Aktif hedeflerde ortalama ilerleme</span><strong>%{summary.averageProgress}</strong></article></div>}{notice&&<p className="workspace-notice">{notice}</p>}{error&&<p className="workspace-error" role="alert">{error}</p>}<div className="goal-filters"><label>Hedef ara<input type="search" value={query} onChange={event=>{setQuery(event.target.value);setOffset(0)}} maxLength={100} placeholder="Hedef adı"/></label><label>Durum<select value={filter} onChange={event=>{setFilter(event.target.value as typeof filter);setOffset(0)}}><option value="all">Tümü</option><option value="active">Aktif</option><option value="paused">Beklemede</option><option value="done">Tamamlanan</option></select></label></div>
-    <label className="workspace-search">Sırala<select value={sort} onChange={event=>{setSort(event.target.value);setOffset(0)}}><option value="date">Hedef tarihi</option><option value="progress">İlerleme</option><option value="title">Hedef adı</option></select></label><p className="section-description">{total} sonuç · {loading?'Yükleniyor…':`${total?offset+1:0}–${offset+items.length}`} · Ctrl+S ile kaydet</p>{targetLoading&&<p>Hedef açılıyor…</p>}{targetError&&<p role="alert" className="workspace-error">{targetError}</p>}<div className="workspace-quick-links"><button className="secondary-button" disabled={loading||offset===0} onClick={()=>setOffset(n=>Math.max(0,n-100))}>Önceki sayfa</button><button className="secondary-button" disabled={loading||!hasMore} onClick={()=>setOffset(n=>n+100)}>Sonraki sayfa</button></div><div className="goals-layout"><div className="goal-cards">{visible.map(goal=><button key={goal.id} className={`goal-card ${editing!=='new'&&editing?.id===goal.id?'selected':''}`} onClick={()=>open(goal)}><span className="goal-card-head"><Flag size={16}/><em>{goal.state==='active'?'Aktif':goal.state==='paused'?'Beklemede':'Tamamlandı'}</em></span><strong>{goal.title}</strong><span className="goal-target">{goal.targetDate?new Date(`${goal.targetDate}T12:00:00`).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'Tarih belirlenmedi'}</span><span className="goal-progress"><i style={{width:`${goal.source?.percent??goal.progress}%`}}/></span><small>%{goal.source?.percent??goal.progress} tamamlandı</small></button>)}{!busy&&!loading&&!items.length&&<div className="workspace-list-empty"><Target size={28}/><p>Bu filtrelerde hedef bulunamadı.</p></div>}{!busy&&items.length>0&&!visible.length&&<p className="section-description">Bu filtrelerde hedef bulunamadı.</p>}</div>
-      <div className="panel goal-editor">{!editing?<div className="workspace-editor-empty"><Target size={31}/><h3>Bir hedef seç veya yenisini oluştur.</h3><p>Büyük resmi küçük, ölçülebilir ilerlemelerle takip et.</p></div>:<form onSubmit={save}><div className="workspace-editor-head"><span>{editing==='new'?'YENİ HEDEF':'HEDEF DETAYI'}</span><button type="button" className="text-button" onClick={()=>{if(!busy&&(!dirty||window.confirm('Kaydedilmemiş hedef değişiklikleri silinsin mi?')))setEditing(null)}}>Kapat</button></div><div>{editing!=='new'&&<button type="button" className="secondary-button" disabled={busy} onClick={duplicate}>Hedefi kopyala</button>}</div><label>Hedef adı<input autoFocus value={draft.title} maxLength={200} onChange={event=>setDraft({...draft,title:event.target.value})}/></label><label>Açıklama<textarea value={draft.description} maxLength={10000} onChange={event=>setDraft({...draft,description:event.target.value})}/></label><div className="goal-fields"><label>Hedef tarihi<input type="date" value={draft.targetDate??''} onChange={event=>setDraft({...draft,targetDate:event.target.value||null})}/></label><label>Durum<select value={draft.state} onChange={event=>setDraft({...draft,state:event.target.value as GoalDraft['state']})}><option value="active">Aktif</option><option value="paused">Beklemede</option><option value="done">Tamamlandı</option></select></label></div><fieldset disabled={!!editing&&editing!=='new'&&!!editing.source&&editing.source.mode!=='manual'} className="work-fields"><label className="goal-range">Elle ilerleme <strong>%{draft.progress}</strong><input type="range" min="0" max="100" step="5" value={draft.progress} onChange={event=>setDraft({...draft,progress:Number(event.target.value)})}/></label><div className="note-tools"><button type="button" disabled={busy} onClick={()=>setDraft({...draft,progress:Math.max(0,draft.progress-10),state:draft.state==='done'?'active':draft.state})}>−%10</button><button type="button" disabled={busy} onClick={()=>setDraft({...draft,progress:Math.min(100,draft.progress+10)})}>+%10</button><button type="button" disabled={busy} onClick={()=>setDraft({...draft,progress:100,state:'done'})}>Tamamlandı olarak ayarla</button></div></fieldset><p className="section-description">Elle ilerleme yalnızca elle hesaplama modunda kullanılır. Otomatik kaynak aşağıdan seçilir.</p><div className="workspace-editor-actions">{editing!=='new'&&<button type="button" className="text-button workspace-delete" onClick={()=>setConfirm(true)}><Trash2 size={15}/> Sil</button>}<button className="primary-button" disabled={busy||!draft.title.trim()}>{busy?'Kaydediliyor…':'Kaydet'}</button></div>{confirm&&editing!=='new'&&<div className="workspace-confirm"><p><strong>{editing.title}</strong> silinsin mi?</p><div><button type="button" className="secondary-button" onClick={()=>setConfirm(false)}>İptal</button><button type="button" className="primary-button" onClick={()=>void remove()}>Evet, sil</button></div></div>}</form>}{editing&&editing!=='new'&&<GoalSource key={editing.id} owner={owner} goal={editing} disabled={busy||baseDirty} onDirty={setSourceDirty} onSaved={()=>{setRefresh(n=>n+1);void getGoal(owner,editing.id).then(value=>setEditing(current=>current&&current!=='new'&&current.id===value.id?value:current)).catch(e=>setError(msg(e)))}}/>}{editing&&editing!=='new'&&<GoalCadence key={editing.id+refresh} owner={owner} id={editing.id}/>}</div></div>
-  </section>}
+  async function save(event:FormEvent){event.preventDefault();if(!editing||busy||sourceDirty||confirm)return;const title=draft.title.trim();if(!title){setError('Hedefine bir ad ver.');return}setBusy(true);setError('');try{const saved=editing==='new'?await createGoal(owner,newId.current,{...draft,title}):await saveGoal(owner,editing,{...draft,title});setItems(old=>[saved,...old.filter(item=>item.id!==saved.id)]);setEditing(null);setDraft(from(saved));setNotice('Hedef kaydedildi.');setOffset(0);setRefresh(n=>n+1)}catch(failure){setError(msg(failure))}finally{setBusy(false)}}
+  async function remove(){if(!editing||editing==='new'||!confirm||busy)return;setBusy(true);try{await deleteGoal(owner,editing);setItems(old=>old.filter(item=>item.id!==editing.id));setEditing(null);setNotice('Hedef silindi.');setOffset(0);setRefresh(n=>n+1)}catch(failure){setError(msg(failure))}finally{setBusy(false)}}
+  const today=localDay();
+  const automatic=editing&&editing!=='new'&&editing.source&&editing.source.mode!=='manual';
+  const close=()=>{
+    if(busy||(dirty&&!window.confirm('Kaydedilmemiş hedef değişiklikleri silinsin mi?')))return;
+    setEditing(null);setConfirm(false);setSourceDirty(false);setError('');setNotice('')
+  };
+  const statuses={all:'Tümü',active:'Aktif',paused:'Beklemede',done:'Tamamlanan'};
+  return <section className="goals-board" data-workspace-dirty={dirty}>
+    <div className="tr-line tr-tools">
+      <div className="tr-line tr-options">
+        {Object.entries(statuses).map(([key,text])=><button key={key} aria-pressed={filter===key}
+          onClick={()=>{setFilter(key as typeof filter);setOffset(0)}}>{text} {summary?.[key==='all'?'total':key as Goal['state']]}</button>)}
+      </div>
+      <button className="primary-button" disabled={targetLoading||busy} onClick={()=>open('new')}><Plus size={16}/> Yeni hedef</button>
+    </div>
+    {summaryError&&<p role="alert" className="workspace-error">{summaryError}</p>}
+    {summary&&summary.active>0&&<div className="tr-line tr-goal-summary">
+      <Target size={19}/> Aktif hedeflerin ortalaması <Meter value={summary.averageProgress}/><strong>%{summary.averageProgress}</strong>
+      {!!summary.overdue&&<span className="tr-late">{summary.overdue} geciken</span>}
+    </div>}
+    <div className="tr-line tr-tools">
+      <input className="tr-search" aria-label="Hedef ara" type="search" value={query} onChange={event=>{setQuery(event.target.value);setOffset(0)}} maxLength={100} placeholder="Hedef ara"/>
+      <select aria-label="Sırala" value={sort} onChange={event=>{setSort(event.target.value);setOffset(0)}}>
+        <option value="date">Hedef tarihi</option><option value="progress">İlerleme</option><option value="title">Hedef adı</option>
+      </select>
+    </div>
+    {!editing&&notice&&<p role="status" className="workspace-notice">{notice}</p>}
+    {!editing&&(error||targetError)&&<p className="workspace-error" role="alert">{error||targetError}</p>}
+    {targetLoading&&<p>Hedef açılıyor…</p>}
+    <div aria-busy={loading}>
+      {items.map(goal=><button key={goal.id} className="tr-goal" onClick={()=>open(goal)}>
+        <span><strong>{goal.title}</strong>
+          <small className={goal.state==='active'&&goal.targetDate&&goal.targetDate<today?'tr-late':''}>
+            {goal.targetDate?(goal.targetDate===today?'Bugün':label(goal.targetDate,{day:'numeric',month:'long',year:'numeric'})):'Tarihsiz'}
+            {goal.source&&goal.source.mode!=='manual'&&' · '+goal.source.completed+'/'+goal.source.total+' görev'}
+          </small></span>
+        <span>{goal.state==='done'?'Tamamlandı':statuses[goal.state]}</span>
+        <Meter value={goal.source?.percent??goal.progress}/><strong>%{goal.source?.percent??goal.progress}</strong><ChevronRight size={16}/>
+      </button>)}
+      {!loading&&!items.length&&!error&&<div className="tr-empty"><Target size={28}/>
+        {query||filter!=='all'?<><h3>Eşleşen hedef yok</h3><button className="text-button" onClick={()=>{setQuery('');setFilter('all');setOffset(0)}}>Filtreleri temizle</button></>:
+        <><h3>İlk hedefini belirle</h3><p>İlerlemeni kendin güncelle veya bir projeye bağla.</p></>}
+      </div>}
+    </div>
+    <Pages offset={offset} size={100} total={total} change={setOffset} disabled={loading||(!hasMore&&!offset)}/>
+    {editing&&<TrackingDialog title={editing==='new'?'Yeni hedef':'Hedefi düzenle'} close={close} disabled={busy}>
+      {notice&&<p role="status">{notice}</p>}{error&&<p className="workspace-error" role="alert">{error}</p>}
+      <form onSubmit={save} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.currentTarget.requestSubmit()}}}>
+        <fieldset disabled={busy||sourceDirty||confirm} className="tr-fields">
+          <label>Hedef adı<input data-title required value={draft.title} maxLength={200} onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
+          <div className="tr-two">
+            <label>Hedef tarihi<input type="date" value={draft.targetDate??''} onChange={event=>setDraft({...draft,targetDate:event.target.value||null})}/></label>
+            <label>Durum<select value={draft.state} onChange={event=>setDraft({...draft,state:event.target.value as GoalDraft['state']})}>
+              <option value="active">Aktif</option><option value="paused">Beklemede</option><option value="done">Tamamlandı</option>
+            </select></label>
+          </div>
+          {automatic?<div>Görevlerden hesaplanan ilerleme · %{editing.source?.percent}</div>:<>
+            <label>İlerleme · %{draft.progress}<input type="range" min="0" max="100" step="1" value={draft.progress}
+              onChange={event=>setDraft({...draft,progress:Number(event.target.value)})}/></label>
+            <div className="tr-line tr-options">
+              {[-10,10].map(n=><button type="button" key={n} onClick={()=>setDraft({...draft,progress:Math.max(0,Math.min(100,draft.progress+n)),state:n<0&&draft.state==='done'?'active':draft.state})}>{n<0?'−%10':'+%10'}</button>)}
+              <button type="button" onClick={()=>setDraft({...draft,progress:100,state:'done'})}>Tamamlandı olarak ayarla</button>
+            </div>
+          </>}
+          <details open={!!draft.description}><summary>Açıklama</summary><textarea aria-label="Açıklama" value={draft.description} maxLength={10000} onChange={event=>setDraft({...draft,description:event.target.value})}/></details>
+        </fieldset>
+        {confirm&&editing!=='new'?<div className="tr-line"><strong>{editing.title} silinsin mi?</strong>
+          <button type="button" className="text-button" disabled={busy} onClick={()=>setConfirm(false)}>İptal</button>
+          <button type="button" className="primary-button" disabled={busy} onClick={()=>void remove()}>Evet, sil</button></div>:
+          <footer className="tr-line">
+            {editing!=='new'&&<>
+              <button type="button" className="text-button workspace-delete" disabled={busy||sourceDirty} onClick={()=>setConfirm(true)}><Trash2 size={15}/> Sil</button>
+              <button type="button" className="text-button" disabled={busy||dirty} onClick={duplicate}>Hedefi kopyala</button>
+            </>}
+            <button className="primary-button" disabled={busy||sourceDirty||!draft.title.trim()}>{busy?'Kaydediliyor…':'Kaydet'}</button>
+          </footer>}
+      </form>
+      {editing!=='new'&&<details><summary>İlerleme kaynağı</summary><GoalSource key={editing.id} owner={owner} goal={editing} disabled={busy||baseDirty||confirm} onDirty={setSourceDirty} onSaved={()=>{setRefresh(n=>n+1);void getGoal(owner,editing.id).then(value=>setEditing(current=>current&&current!=='new'&&current.id===value.id?value:current)).catch(e=>setError(msg(e)))}}/></details>}{editing!=='new'&&<details><summary>Bağlı alışkanlık ve rutinler</summary><GoalCadence key={editing.id+refresh} owner={owner} id={editing.id}/></details>}
+    </TrackingDialog>}
+  </section>
+}

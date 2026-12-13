@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-async function workspace(page:import('@playwright/test').Page,calendar=false){
+async function workspace(page:import('@playwright/test').Page,calendar=false,tracking=false){
  const events:any[]=[];
  const task={id:'a'.repeat(32),title:'Dosyaları düzenle',priority:2,dueDate:'2026-12-15',projectId:null,
    completed:false,createdAt:'2026-12-01T09:00:00Z',updatedAt:'2026-12-01T09:00:00Z'};
@@ -13,6 +13,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false){
  }
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const created:any[]=[];
+ const goals:any[]=[];
  let financePlan:any=null;
  let scans=0,enabled=false,receiving=false;
  await page.exposeFunction('workspaceFixture',(command:string,args:any)=>{
@@ -23,6 +24,27 @@ async function workspace(page:import('@playwright/test').Page,calendar=false){
      if(command==='events_commit'){const event={...args,revision:1};events.push(event);return event}
      if(command==='tasks_scheduled')return task.dueDate>=args.from&&task.dueDate<=args.to?[task]:[];
      if(command==='tasks_set_completed'){task.completed=args.completed;return task}
+   }
+   if(tracking){
+     if(command==='goals_page')return {items:goals,total:goals.length,hasMore:false};
+     if(command==='goals_create'){
+       const goal={...args,revision:1,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+       goals.push(goal);return goal;
+     }
+     if(command==='goal_plan_get')return {digest:'plan',plan:{mode:'manual',taskIds:[],projectId:null}};
+     if(command==='cadence_list'&&args.mode==='habit'){
+       const items=['Su iç','Kitap oku','Yürüyüş','Günlük yaz'].map((title,i)=>{
+         const target=[8,20,30,1][i];
+         const history=Array.from({length:30},(_,n)=>{
+           const day=new Date(Date.parse(args.day)-(29-n)*86400000).toISOString().slice(0,10);
+           const value=n===29?[5,20,10,1][i]:(i+n)%4?target:0;
+           return {day,value,target,scheduled:true,done:value>=target};
+         });
+         return {id:String(i+1).repeat(32),digest:'plan',revision:1,today:args.day,history,logs:[],scheduled:true,streak:2+i,
+           payload:{mode:'habit',title,details:'',target,unit:['bardak','sayfa','dk','kez'][i],steps:[],recurrence:{frequency:'daily',interval:1,weekdays:[]}}};
+       }).filter(item=>item.payload.title.includes(args.query));
+       return {items,total:items.length,hasMore:false,automatic:false};
+     }
    }
    switch(command){
      case 'desktop_config':return {digest:'fixture',history:[],preferences:{notifications:false,reminders:true,preview:false,quiet:true,quietStart:'22:00',quietEnd:'07:00',dailyAt:'08:00',leadMinutes:15,automationMessages:false,timeZone:'Europe/Istanbul',closeToTray:false}};
@@ -192,7 +214,8 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await menu.getByText('Takip').click();
  await sections.getByText('Rutinler').click();
  await page.getByRole('button',{name:'Rutin ekle'}).click();
- await expect(page.locator('.cadence-editor')).toContainText('Rutin');
+ await expect(page.getByRole('dialog',{name:'Rutin ekle'})).toBeVisible();
+ await page.keyboard.press('Escape');
  await sections.getByText('İstatistikler').click();
  await expect(page.getByText('Planlanan günler')).toBeVisible();
  await menu.getByText('Dosyalar').click();
@@ -454,5 +477,46 @@ test('calendar switches dates, filters, completes tasks and adds a timed event',
  await expect(cal.getByLabel('Tarihe git')).toHaveValue('2027-01-15');
  await page.setViewportSize({width:760,height:620});
  expect(await cal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ expect(errors).toEqual([]);
+});
+
+test('tracking views, goal creation and statistics',async({page})=>{
+ const {errors}=await workspace(page,false,true);
+ await page.setViewportSize({width:1140,height:760});
+ await page.locator('.sidebar').getByText('Takip',{exact:true}).click();
+ const tabs=page.locator('.section-tabs');
+ const board=page.locator('.cadence-board');
+ await expect(board.locator('.tr-row')).toHaveCount(4);
+ await expect(board.locator('.tr-meter i').first()).toBeVisible();
+ await page.screenshot({path:'test-results/tracking-day.png'});
+ await board.getByText('30 gün',{exact:true}).click();
+ await expect(board.locator('.tr-heat button')).toHaveCount(120);
+ await page.screenshot({path:'test-results/tracking-history.png'});
+ const historyDate=await board.getByLabel('Gün seç').inputValue();
+ await board.locator('.tr-heat button').first().click();
+ await expect(board.getByLabel('Gün seç')).not.toHaveValue(historyDate);
+ await board.getByLabel('Plan ara').click();
+ await board.getByRole('searchbox').fill('Kitap');
+ await expect(board.locator('.tr-row')).toHaveCount(1);
+ await tabs.getByText('Rutinler').click();
+ await board.getByText('Rutin ekle').click();
+ await page.getByRole('dialog').getByText('Sabah rutini').click();
+ await expect(page.getByLabel('Rutin adımı')).toHaveCount(3);
+ await page.getByRole('combobox',{name:'Tekrar',exact:true}).selectOption('weekly');
+ await page.getByText('Hafta içi',{exact:true}).click();
+ await expect(page.locator('dialog [aria-pressed=true]')).toHaveCount(5);
+ await page.screenshot({path:'test-results/tracking-routine.png'});
+ page.once('dialog',d=>d.accept());
+ await page.keyboard.press('Escape');
+ await tabs.getByText('Hedefler').click();
+ await page.getByText('Yeni hedef',{exact:true}).click();
+ await page.getByLabel('Hedef adı',{exact:true}).fill('İlk yürüyüş rotam');
+ await page.getByText('+%10',{exact:true}).click();
+ await page.getByRole('dialog').getByText('Kaydet',{exact:true}).click();
+ await expect(page.locator('.tr-goal')).toContainText('%10');
+ await tabs.getByText('İstatistikler').click();
+ await expect(page.locator('.tr-bars [role=img]')).toHaveCount(7);
+ await page.getByLabel('Takip dönemi').selectOption('30');
+ await expect(page.locator('.tr-bars [role=img]')).toHaveCount(30);
  expect(errors).toEqual([]);
 });
