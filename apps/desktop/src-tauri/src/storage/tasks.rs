@@ -69,10 +69,34 @@ pub fn list_filtered(path:&Path,owner:&TaskOwner,offset:u32,project:Option<&str>
  owner.validate()?;
  if project.is_some_and(|value|value!="none"&&!valid_id(value)){return Err(TaskError::InvalidInput)}
  let default=TaskFilters{query:String::new(),status:"all".into(),date:"all".into(),priority:"all".into(),sort:"newest".into(),today:"2000-01-01".into(),week:"2000-01-08".into()};let f=filters.unwrap_or(&default);
- if f.query.chars().count()>200||!matches!(f.status.as_str(),"all"|"open"|"done")||!matches!(f.date.as_str(),"all"|"none"|"today"|"week"|"overdue")||!matches!(f.priority.as_str(),"all"|"high"|"critical")||!matches!(f.sort.as_str(),"due"|"priority"|"newest")||f.today.len()!=10||f.week.len()!=10{return Err(TaskError::InvalidInput)}
- let order=match f.sort.as_str(){"due"=>"a.due_date IS NULL,a.due_date,COALESCE(a.priority,0) DESC,t.id", "priority"=>"COALESCE(a.priority,0) DESC,a.due_date IS NULL,a.due_date,t.id",_=>"t.created_at DESC,t.id DESC"};
+ if f.query.chars().count()>200
+    || !matches!(f.status.as_str(),"all"|"open"|"done")
+    || !matches!(f.date.as_str(),"all"|"none"|"today"|"week"|"overdue"|"range")
+    || !matches!(f.priority.as_str(),"all"|"low"|"normal"|"high"|"highOnly"|"critical")
+    || !valid_date(&f.today) || !valid_date(&f.week)
+    || (f.date=="range" && f.today>f.week) {
+     return Err(TaskError::InvalidInput);
+ }
+ // Stored priorities are 0 normal, 1 low, 2 high and 3 critical.
+ let rank="CASE a.priority WHEN 1 THEN -1 ELSE COALESCE(a.priority,0) END DESC";
+ let order=match f.sort.as_str(){
+    "due"=>format!("a.due_date IS NULL,a.due_date,{rank},t.id"),
+    "latestDue"=>format!("a.due_date IS NULL,a.due_date DESC,{rank},t.id"),
+    "priority"=>format!("{rank},a.due_date IS NULL,a.due_date,t.id"),
+    "newest"=>"t.created_at DESC,t.id DESC".into(),
+    "oldest"=>"t.created_at,t.id".into(),
+    _=>return Err(TaskError::InvalidInput),
+ };
  let(db,_)=connect(path)?;
- let sql=format!("{TASK_SELECT} WHERE t.id IN (SELECT id FROM active_tasks) AND t.project_ref=?1 AND t.user_id=?2 AND (?3='' OR (?3='none' AND a.project_id IS NULL) OR a.project_id=?3) AND (?4='all' OR (?4='open' AND t.completed=0) OR (?4='done' AND t.completed=1)) AND (?5='all' OR (?5='high' AND a.priority>=2) OR (?5='critical' AND a.priority=3)) AND (?6='all' OR (?6='none' AND a.due_date IS NULL) OR (?6='today' AND a.due_date=?7) OR (?6='week' AND a.due_date>=?7 AND a.due_date<=?8) OR (?6='overdue' AND t.completed=0 AND a.due_date<?7)) ORDER BY {order}");
+ let sql=format!("{TASK_SELECT} WHERE t.id IN (SELECT id FROM active_tasks) AND t.project_ref=?1 AND t.user_id=?2
+    AND (?3='' OR (?3='none' AND a.project_id IS NULL) OR a.project_id=?3)
+    AND (?4='all' OR (?4='open' AND t.completed=0) OR (?4='done' AND t.completed=1))
+    AND (?5='all' OR (?5='low' AND a.priority=1) OR (?5='normal' AND COALESCE(a.priority,0)=0)
+         OR (?5='high' AND a.priority>=2) OR (?5='highOnly' AND a.priority=2) OR (?5='critical' AND a.priority=3))
+    AND (?6='all' OR (?6='none' AND a.due_date IS NULL) OR (?6='today' AND a.due_date=?7)
+         OR (?6 IN ('week','range') AND a.due_date BETWEEN ?7 AND ?8)
+         OR (?6='overdue' AND t.completed=0 AND a.due_date<?7))
+    ORDER BY {order}");
  let fold=|text:&str|text.replace('I',"ı").replace('İ',"i").to_lowercase();let query=fold(f.query.trim());
  let mut found=Vec::new();let mut skipped=0;
  let sql=if query.is_empty(){format!("{sql} LIMIT 101 OFFSET {offset}")}else{sql};

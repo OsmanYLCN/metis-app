@@ -1,8 +1,11 @@
+import {TaskTools, clearFilters, readLayout, type Filters} from './TaskTools';
+import {TaskResults} from './TaskResults';
+import './tasks.css';
 import {WorkBoard} from '../work/WorkBoard';
 import {WorkEditor} from '../work/WorkEditor';
 import {lifecycle} from '../work/client';
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { CheckCheck, Copy, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCheck, Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { loginStore } from '../identity/login';
 import { loginSettings } from '../identity/config';
 import { getTask, cloudStatuses, completeTask, createTask, listTasks, renameTask, setTaskPlanning, type CloudStatus, type Task, type TaskOwner, type TaskPriority } from './client';
@@ -26,8 +29,8 @@ export function TasksView({ onAccount, intent = '', onList }: { onAccount: () =>
   // Unmount on logout/account changes: stale async replies and drafts cannot cross accounts.
   const owner={projectRef,userId};
   return intent==='board' || intent.startsWith('board:')
-    ? <WorkBoard owner={owner} kind="task" projectId={intent.slice(6)}/>
-    : <TaskList owner={owner} intent={intent} onList={onList}/>;
+    ? <WorkBoard key={projectRef+':'+userId} owner={owner} kind="task" projectId={intent.slice(6)}/>
+    : <TaskList key={projectRef+':'+userId} owner={owner} intent={intent} onList={onList}/>;
 }
 
 function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string; onList:()=>void }) {
@@ -40,19 +43,39 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   const [hasMore, setHasMore] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(true);
-  useEffect(()=>{if(loaded&&(intent==='new'||!!initialDate))document.getElementById('task-title')?.focus()},[loaded,intent]);
+  const [writing,setWriting]=useState(false);
+  const [composing,setComposing]=useState(intent==='new'||!!initialDate);
+  const [layout,setLayout]=useState(readLayout);
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    if(detailId&&!targetMode) dialog.current?.showModal();
+  },[detailId,targetMode]);
+  function closeDetail(){
+    if(dialog.current?.querySelector('.work-fields:disabled'))return;
+    if(dialog.current?.querySelector('[data-workspace-dirty="true"]')&&!window.confirm('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?'))return;
+    dialog.current?.close();setDetailId('');
+  }
   const [title, setTitle] = useState('');
   const initialProject = intent.startsWith('project:') ? intent.slice(8) : '';
   const [projectId, setProjectId] = useState(initialProject);
   const [dueDate, setDueDate] = useState(initialDate);
   const [priority, setPriority] = useState<TaskPriority>(0);
   const [projects, setProjects] = useState<Entry[]>([]);
+  const catalog = useRef<Promise<Entry[]> | null>(null);
+  async function projectOptions(){
+    const entries:Entry[]=[];
+    while(true){
+      const page=await listEntries(owner,'project','',entries.length);
+      entries.push(...page.items);
+      if(!page.hasMore||!page.items.length)return entries;
+    }
+  }
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'open' | 'done' | 'all'>('open');
-  const [projectFilter, setProjectFilter] = useState(initialProject || 'all');
-  const [dateFilter, setDateFilter] = useState<'all' | 'overdue' | 'today' | 'week' | 'none'>(intent === 'overdue' || intent === 'today' || intent === 'week' ? intent : 'all');
-  const [priorityFilter, setPriorityFilter] = useState<'all' | 'high' | 'critical'>('all');
-  const [sort, setSort] = useState<'due' | 'priority' | 'newest'>('due');
+  const [filters,setFilters]=useState<Filters>({
+    ...clearFilters,status:'open',project:initialProject||'all',
+    date:intent==='overdue'||intent==='today'||intent==='week'?intent:'all'
+  });
+  const sort=layout==='agenda'?'due':filters.sort;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [action, setAction] = useState<{ kind: 'edit' | 'delete'; task: Task; draft: string; projectId: string; dueDate: string; priority: TaskPriority } | null>(null);
@@ -64,11 +87,25 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   const dirtyAction=!!action&&action.kind==='edit'&&(action.draft!==action.task.title||action.projectId!==(action.task.projectId??'')||action.dueDate!==(action.task.dueDate??'')||action.priority!==action.task.priority);
   const dirtyNew=!!title||projectId!==initialProject||dueDate!==initialDate||priority!==0;
   function cancelAction(){if(!dirtyAction||window.confirm('Kaydedilmemiş görev değişiklikleri silinsin mi?'))closeAction()}
+  function clearDraft(){
+    setTitle('');setProjectId(initialProject);setDueDate(initialDate);setPriority(0);
+    draftId.current=null;setComposing(false);
+  }
+  function startTask(day?:string){
+    if(day!==undefined){
+      if(dirtyNew&&!window.confirm('Yeni görev taslağı değiştirilsin mi?'))return;
+      clearDraft();setDueDate(day);
+    }
+    setComposing(true);
+    requestAnimationFrame(()=>document.getElementById('task-title')?.focus());
+  }
   function copyTask(task:Task){
     if(busy||action)return;
+    if(targetMode&&document.querySelector('#task-detail [data-workspace-dirty="true"]')&&
+      !window.confirm('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?'))return;
     if(dirtyNew&&!window.confirm('Yeni görev taslağı değiştirilsin mi?'))return;
-    setTitle((task.title+' — Kopya').slice(0,200));setProjectId(task.projectId??'');setDueDate(task.dueDate??'');setPriority(task.priority);draftId.current=null;setTargetMode(false);
-    setNotice('Kopya taslağı hazır. Görev ekle ile kaydet.');requestAnimationFrame(()=>document.getElementById('task-title')?.focus());
+    setTitle((task.title+' — Kopya').slice(0,200));setProjectId(task.projectId??'');setDueDate(task.dueDate??'');setPriority(task.priority);draftId.current=null;setDetailId('');setTargetMode(false);setComposing(true);
+    setNotice('Kopya taslağı hazır.');requestAnimationFrame(()=>document.getElementById('task-title')?.focus());
   }
   function dateAfter(days:number){const d=new Date();d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
   function closeAction() {
@@ -91,42 +128,70 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
       setActionError('1–200 karakterlik bir görev başlığı yaz.'); return;
     }
     const attempt = ++request.current;
-    inFlight.current = true; setBusy(true); setActionError(''); setNotice('');
+    inFlight.current = true; setBusy(true); setWriting(true); setActionError(''); setNotice('');
     try {
       if (action.kind === 'edit') {
         const renamed = trimmed === action.task.title ? action.task : await renameTask(owner, action.task, trimmed);
-        const saved = await setTaskPlanning(owner, renamed.id, action.projectId || null, action.dueDate || null, action.priority);
+        await setTaskPlanning(owner, renamed.id, action.projectId || null, action.dueDate || null, action.priority);
         if (attempt !== request.current) return;
-        setItems(previous => previous.map(item => item.id === saved.id ? saved : item));
         setNotice('Görev planı kaydedildi.');
       } else {
         await lifecycle(owner,'task',action.task.id,'trashed');
         if (attempt !== request.current) return;
         setItems(previous => previous.filter(item => item.id !== action.task.id));
-        setNotice('Görev çöp kutusuna taşındı. Planlama ekranından geri getirebilirsin.');
+        setNotice('Görev çöp kutusuna taşındı.');
       }
       closeAction();
+      if(targetMode && action.kind==='delete') {setDetailId('');setTargetMode(false)}
+      else await reloadResults();
     } catch (failure) { if (attempt === request.current) setActionError(message(failure)); }
-    finally { if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
+    finally { setWriting(false); if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
   }
 
-  async function load(offset = 0, clearMessages = true) {
+  // Re-query the loaded window after edits. Filtering, order and pagination all come from SQLite.
+  function reloadResults() {return load(0,false,Math.max(1,Math.ceil(items.length/100)))}
+  async function load(offset = 0, clearMessages = true, pages = 1) {
     const attempt = ++request.current;
     inFlight.current = true; setBusy(true);
     if (clearMessages) { setError(''); setNotice(''); }
     try {
-      const [result, projectPage] = await Promise.all([targetMode ? getTask(owner,targetId).then(task=>({items:[task],hasMore:false})) : listTasks(owner, offset, projectFilter==='all'?null:projectFilter, {query,status:statusFilter,date:dateFilter,priority:priorityFilter,sort,today:todayKey,week:weekKey}), listEntries(owner, 'project')]);
-      const statuses = await cloudStatuses(owner, result.items.map(task => task.id));
+      const range = filters.date==='range';
+      const params = {query,status:filters.status,date:filters.date,priority:filters.priority,sort,
+        today:range?filters.from:dateAfter(0),week:range?filters.to:dateAfter(7)};
+      const pageAt = (start:number) => listTasks(owner,start,filters.project==='all'?null:filters.project,params);
+      catalog.current ??= projectOptions();
+      const [result, projectOptionsList] = await Promise.all([
+        targetMode ? getTask(owner,targetId).then(task=>({items:[task],hasMore:false})) : pageAt(offset),
+        catalog.current
+      ]);
+      const statuses:CloudStatus[]=[];
+      let page=result;
+      for(let index=0;index<pages;index++){
+        if(attempt!==request.current)return;
+        if(index>0){
+          page=await pageAt(offset+result.items.length);
+          result.items.push(...page.items);
+        }
+        statuses.push(...await cloudStatuses(owner,page.items.map(task=>task.id)));
+        if(!page.hasMore)break;
+      }
       if (attempt !== request.current) return;
       setItems(previous => offset ? [...previous, ...result.items.filter(task => !previous.some(old => old.id === task.id))] : result.items);
       setCloud(previous => offset ? { ...previous, ...Object.fromEntries(statuses.map(status => [status.taskId, status])) }
         : Object.fromEntries(statuses.map(status => [status.taskId, status])));
-      setHasMore(result.hasMore); setLoaded(true); setProjects(projectPage.items);
-      if(targetMode) setNotice('Seçili görev açıldı. Düzenleme düğmesiyle başlık, proje, tarih ve önceliği değiştirebilirsin.');
-    } catch (failure) { if (attempt === request.current) setError(message(failure)); }
-    finally { if (attempt === request.current) { setBusy(false); inFlight.current = false; } }
+      setHasMore(page.hasMore); setLoaded(true); setProjects(projectOptionsList);
+    } catch (failure) {
+      if (attempt === request.current) {
+        setError(message(failure));
+        catalog.current=null;
+        if(!offset&&clearMessages){setItems([]);setHasMore(false);setLoaded(false)}
+      }
+    } finally { if (attempt === request.current) { setBusy(false); inFlight.current = false; } }
   }
-  useEffect(() => { void load(); return () => { ++request.current;  }; }, [owner.projectRef, owner.userId, projectFilter, query, statusFilter, dateFilter, priorityFilter, sort, targetMode]);
+  useEffect(() => {
+    void load();
+    return () => { ++request.current; };
+  }, [owner.projectRef, owner.userId, filters, query, sort, targetMode]);
   useEffect(()=>{
     let alive=true;
     function refreshStatuses(){
@@ -149,92 +214,92 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     }
     draftId.current ??= crypto.randomUUID().replaceAll('-', '');
     const attempt = ++request.current;
-    inFlight.current = true; setBusy(true); setError(''); setNotice('');
+    inFlight.current = true; setBusy(true); setWriting(true); setError(''); setNotice('');
     try {
       const created = await createTask(owner, draftId.current, trimmed);
-      const task = await setTaskPlanning(owner, created.id, projectId || null, dueDate || null, priority);
+      await setTaskPlanning(owner, created.id, projectId || null, dueDate || null, priority);
       if (attempt !== request.current) return;
-      setItems(previous => [task, ...previous.filter(old => old.id !== task.id)]);
-      setCloud(previous => ({ ...previous, [task.id]: { taskId: task.id, phase: 'pendingCreate', revision: null } }));
-      setTitle(''); setProjectId(initialProject); setDueDate(initialDate); setPriority(0); draftId.current = null; setNotice('Görev ve planı bu cihaza kaydedildi.');
-
+      clearDraft(); setNotice('Görev eklendi.');
+      await reloadResults();
     } catch (failure) { if (attempt === request.current) setError(message(failure)); }
-    finally { if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
+    finally { setWriting(false); if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
   }
   async function toggle(task: Task) {
     if (inFlight.current) return;
     const attempt = ++request.current;
-    inFlight.current = true; setBusy(true); setError(''); setNotice('');
+    inFlight.current = true; setBusy(true); setWriting(true); setError(''); setNotice('');
     try {
       const saved = await completeTask(owner, task.id, !task.completed);
       if (attempt !== request.current) return;
-      setItems(previous => previous.map(item => item.id === saved.id ? saved : item));
       setNotice(saved.completed ? 'Görev tamamlandı.' : 'Görev yeniden açıldı.');
+      await reloadResults();
     } catch (failure) { if (attempt === request.current) setError(message(failure)); }
-    finally { if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
+    finally { setWriting(false); if (attempt === request.current) { inFlight.current = false; setBusy(false); } }
   }
-  const today = new Date();
-  const todayKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-  const nextWeek = new Date(today); nextWeek.setDate(today.getDate()+7);
-  const weekKey = `${nextWeek.getFullYear()}-${String(nextWeek.getMonth()+1).padStart(2,'0')}-${String(nextWeek.getDate()).padStart(2,'0')}`;
-  const visible = items.filter(task => targetMode || task.id === action?.task.id || (
-    (statusFilter === 'all' || task.completed === (statusFilter === 'done'))
-    && (projectFilter === 'all' || (projectFilter === 'none' ? !task.projectId : task.projectId === projectFilter))
-    && (priorityFilter === 'all' || task.priority >= (priorityFilter === 'critical' ? 3 : 2))
-    && (dateFilter === 'all' || (dateFilter === 'none' ? !task.dueDate : dateFilter === 'overdue' ? !!task.dueDate && task.dueDate < todayKey && !task.completed : dateFilter === 'today' ? task.dueDate === todayKey : !!task.dueDate && task.dueDate >= todayKey && task.dueDate <= weekKey))
-    && task.title.toLocaleLowerCase('tr-TR').includes(query.trim().toLocaleLowerCase('tr-TR'))
-  )).sort((a, b) => sort === 'priority' ? b.priority - a.priority || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')
-    : sort === 'newest' ? b.createdAt.localeCompare(a.createdAt)
-    : (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.priority - a.priority);
-  return <section className="panel tasks-panel" aria-label="Yerel görevler" aria-busy={busy} data-workspace-dirty={dirtyAction||dirtyNew}>
-    <div className="section-heading"><h2>{targetMode?'Görev ayrıntıları':'Görev listesi'}</h2>
-      <button className="text-button" disabled={busy || !!action} onClick={() => void load()}><RefreshCw size={15} /> Listeyi yenile</button></div>
-    {targetMode&&<button className="secondary-button" disabled={busy} onClick={onList}>Tüm görevlere dön</button>}
-    {!targetMode&&<form className="task-form"  onSubmit={save}>
-      <label htmlFor="task-title">Yeni görev</label>
-      <div className="task-compose"><input id="task-title" autoFocus={(intent==='new'||!!initialDate)} value={title} maxLength={200} disabled={busy || !loaded || !!action}
-        placeholder="Ne yapmak istiyorsun?" autoComplete="off"
-        onChange={event => { setTitle(event.target.value); draftId.current = null; }} />
-        <button className="primary-button" disabled={busy || !loaded || !title.trim() || !!action} type="submit"><Plus size={17} /> Görev ekle</button></div>
-      <details className="list-options" open={!!initialDate||!!initialProject||undefined}><summary>Proje, tarih ve öncelik{dueDate||projectId||priority?' · Seçildi':''}</summary>
-      <div className="task-planning-fields">
-        <label>Proje<select value={projectId} disabled={busy || !!action} onChange={event => setProjectId(event.target.value)}><option value="">Projesiz</option>{projectId&&!projects.some(p=>p.id===projectId&&p.state!=='done')&&<option value={projectId}>Bağlı proje</option>}{projects.filter(item => item.state !== 'done').map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
-        <label>Son tarih<input type="date" value={dueDate} disabled={busy || !!action} onChange={event => setDueDate(event.target.value)} /></label>
-        <label>Öncelik<select value={priority} disabled={busy || !!action} onChange={event => setPriority(Number(event.target.value) as TaskPriority)}><option value={0}>Normal</option><option value={1}>Düşük</option><option value={2}>Yüksek</option><option value={3}>Kritik</option></select></label>
-      </div>
-    <div className="workspace-quick-links">{[[0,'Bugün'],[1,'Yarın'],[7,'Bir hafta sonra']].map(([days,label])=><button key={label} type="button" className="text-button" disabled={busy||!!action} onClick={()=>setDueDate(dateAfter(Number(days)))}>{label}</button>)}<button type="button" className="text-button" disabled={busy||!!action} onClick={()=>setDueDate('')}>Tarihi kaldır</button></div></details></form>}
-    {error && <p className="task-message" role="alert">{error}</p>}
-    {!targetMode&&<><div className="workspace-quick-links" aria-label="Hızlı görev görünümleri"><button className="secondary-button" disabled={busy||!!action} onClick={()=>{setStatusFilter('open');setDateFilter('today')}}>Bugün</button><button className="secondary-button" disabled={busy||!!action} onClick={()=>{setStatusFilter('open');setDateFilter('overdue')}}>Geciken</button><button className="secondary-button" disabled={busy||!!action} onClick={()=>{setStatusFilter('open');setDateFilter('week')}}>Bu hafta</button><button className="text-button" disabled={busy||!!action} onClick={()=>{setQuery('');setStatusFilter('all');setDateFilter('all');setProjectFilter('all');setPriorityFilter('all');setSort('due')}}>Filtreleri temizle</button></div>
-    <div className="task-filters" aria-label="Görev filtreleri"><label>Görev ara<input disabled={busy||!!action} type="search" maxLength={200} value={query} onChange={event=>setQuery(event.target.value)} placeholder="Başlıkta ara" /></label><label>Durum<select disabled={busy||!!action} value={statusFilter} onChange={event=>setStatusFilter(event.target.value as typeof statusFilter)}><option value="open">Açık</option><option value="done">Tamamlanan</option><option value="all">Tümü</option></select></label><label>Tarih<select disabled={busy||!!action} value={dateFilter} onChange={event=>setDateFilter(event.target.value as typeof dateFilter)}><option value="all">Tüm tarihler</option><option value="overdue">Geciken</option><option value="today">Bugün</option><option value="week">7 gün içinde</option><option value="none">Tarihsiz</option></select></label><label>Proje<select disabled={busy || !!action} value={projectFilter} onChange={event=>setProjectFilter(event.target.value)}><option value="all">Tüm projeler</option><option value="none">Projesiz</option>{projects.map(project=><option value={project.id} key={project.id}>{project.title}</option>)}</select></label><label>Öncelik<select disabled={busy||!!action} value={priorityFilter} onChange={event=>setPriorityFilter(event.target.value as typeof priorityFilter)}><option value="all">Tüm öncelikler</option><option value="high">Yüksek ve kritik</option><option value="critical">Yalnızca kritik</option></select></label><label>Sırala<select disabled={busy||!!action} value={sort} onChange={event=>setSort(event.target.value as typeof sort)}><option value="due">Son tarih</option><option value="priority">Öncelik</option><option value="newest">En yeni</option></select></label></div>
-    </>}<p className="task-feedback" role="status">{busy ? 'İşleniyor…' : notice || (loaded ? `${visible.length} görev gösteriliyor${hasMore ? ' · Diğer kayıtlar için “Daha fazla göster”' : ''}` : 'Görevler yüklenemedi. Listeyi yenileyebilirsin.')}</p>
-    {loaded && items.length === 0 && !hasMore && <div className="tasks-empty"><CheckCheck size={28} /><h3>Bu listede görev yok.</h3><p>Yeni bir görev ekleyebilir veya filtreleri değiştirebilirsin.</p></div>}
-    {loaded && items.length > 0 && visible.length === 0 && <p className="section-description">Bu filtrelerde görev bulunamadı.{hasMore ? ' Daha fazla görev yükleyebilirsin.' : ''}</p>}
-    <ul className="task-list">{visible.map(task => <li key={task.id} className={task.completed ? 'is-complete' : ''}>
-      <label><input type="checkbox" checked={task.completed} disabled={busy || !!action || ['pendingRename', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} onChange={() => void toggle(task)}
-        aria-label={`${task.title}: ${task.completed ? 'yeniden aç' : 'tamamla'}`} /><span className="task-title-block"><span>{task.title}</span><span className="task-meta">{[task.projectId && projects.find(project => project.id === task.projectId)?.title, task.dueDate && new Date(`${task.dueDate}T12:00:00`).toLocaleDateString('tr-TR'), task.priority > 1 && (task.priority === 3 ? 'Kritik' : 'Yüksek')].filter(Boolean).join(' · ') || 'Plansız'}</span></span></label>
-      <span className="small-tag">{task.completed ? 'Tamamlandı' : 'Açık'}</span>
-      {cloud[task.id]?.phase==='conflict'&&<span className="small-tag">Çakışma</span>}
-      <div className="task-row-actions"><button className="text-button" disabled={busy||!!action} onClick={()=>{if(!document.querySelector('.work-editor[data-workspace-dirty="true"]')||window.confirm('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?'))setDetailId(task.id)}}>Ayrıntılar</button><button className="icon-button" disabled={busy||!!action} aria-label={`${task.title}: kopyala`} title="Yeni taslak olarak kopyala" onClick={()=>copyTask(task)}><Copy size={16}/></button>
+  const locked=writing||!!action;
+  const detail=detailId&&<WorkEditor key={detailId} owner={owner} kind="task" id={detailId} onSaved={()=>void reloadResults()}/>;
+  function actions(task:Task) {
+    return <div className="task-row-actions">
+        <button className="icon-button" disabled={busy||!!action} aria-label={`${task.title}: kopyala`} title="Yeni taslak olarak kopyala" onClick={()=>copyTask(task)}><Copy size={16}/></button>
         <button className="icon-button" disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} aria-label={`${task.title}: düzenle`} title="Başlığı düzenle" onClick={event => beginAction('edit', task, event.currentTarget)}><Pencil size={16} /></button>
         <button className="icon-button" disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} aria-label={`${task.title}: sil`} title="Görevi sil" onClick={event => beginAction('delete', task, event.currentTarget)}><Trash2 size={16} /></button>
-      </div>
-      {action?.task.id === task.id && <form className="task-editor" onSubmit={applyAction}
+      </div>;
+  }
+  function editor(task:Task) {
+    return action?.task.id === task.id && <form className="task-editor" onSubmit={applyAction}
         aria-label={action.kind === 'edit' ? 'Görev başlığını düzenle' : 'Görevi silme onayı'}
         onKeyDown={event => { if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();if(!busy)event.currentTarget.requestSubmit();} if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!busy) cancelAction(); } }}>
         {action.kind === 'edit' ? <><label htmlFor="task-edit-title">Görev başlığı</label>
           <input id="task-edit-title" autoFocus value={action.draft} maxLength={200} disabled={busy}
             onChange={event => setAction({ ...action, draft: event.target.value })} />
           <div className="task-planning-fields"><label>Proje<select value={action.projectId} onChange={event => setAction({ ...action, projectId: event.target.value })}><option value="">Projesiz</option>{action.projectId&&!projects.some(p=>p.id===action.projectId)&&<option value={action.projectId}>Bağlı proje</option>}{projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label><label>Son tarih<input type="date" value={action.dueDate} onChange={event => setAction({ ...action, dueDate: event.target.value })} /></label><label>Öncelik<select value={action.priority} onChange={event => setAction({ ...action, priority: Number(event.target.value) as TaskPriority })}><option value={0}>Normal</option><option value={1}>Düşük</option><option value={2}>Yüksek</option><option value={3}>Kritik</option></select></label></div></>
-          : <><h3>Bu görev silinsin mi?</h3><p className="task-delete-title">{action.task.title}</p><p>Kayıt çöp kutusuna taşınacak. Planlama ekranından geri getirebilirsin.</p></>}
+          : <><h3>Bu görev silinsin mi?</h3><p className="task-delete-title">{action.task.title}</p><p>Kayıt çöp kutusuna taşınacak. Pano → Filtre → Çöp kutusu bölümünden geri getirebilirsin.</p></>}
         {actionError && <p className="task-message" role="alert">{actionError}</p>}
         <div className="task-editor-actions">
           <button className="secondary-button" type="button" autoFocus={action.kind === 'delete'} disabled={busy} onClick={cancelAction}>İptal</button>
           <button className="primary-button" type="submit" disabled={busy || (action.kind === 'edit' && !action.draft.trim())}>{action.kind === 'edit' ? 'Değişikliği kaydet' : 'Çöp kutusuna taşı'}</button>
         </div>
-      </form>}
-    </li>)}</ul>
+      </form>;
+  }
+  return <section className="panel tasks-panel" aria-label="Görevlerim" aria-busy={busy} data-workspace-dirty={dirtyAction||dirtyNew}>
+    {targetMode?<button className="text-button" disabled={busy||!!action} onClick={onList}>← Tüm görevlere dön</button>:
+      <TaskTools layout={layout} setLayout={setLayout} query={query} setQuery={setQuery} projects={projects}
+        filters={filters} setFilters={setFilters} count={items.length} more={hasMore} busy={busy}
+        composing={composing} locked={locked} onNew={()=>startTask()} refresh={()=>{catalog.current=null;void load()}}/>}
+    {!targetMode&&composing&&<form className="task-form"  onSubmit={save}>
+      <div className="task-new-heading"><label htmlFor="task-title">Yeni görev</label>
+        <button type="button" className="icon-button" aria-label="Taslağı kapat" disabled={busy}
+          onClick={()=>{if(!dirtyNew||window.confirm('Yeni görev taslağı silinsin mi?'))clearDraft()}}><X size={16}/></button></div>
+      <div className="task-compose"><input id="task-title" autoFocus value={title} maxLength={200} disabled={writing || !!action}
+        placeholder="Ne yapmak istiyorsun?" autoComplete="off"
+        onChange={event => { setTitle(event.target.value); draftId.current = null; }} />
+        <button className="primary-button" disabled={busy || !loaded || !title.trim() || !!action} type="submit"><Plus size={17} /> Görev ekle</button></div>
+      <details className="list-options" open={!!dueDate||!!projectId||!!priority||undefined}><summary>Proje, tarih ve öncelik{dueDate||projectId||priority?' · Seçildi':''}</summary>
+      <div className="task-planning-fields">
+        <label>Proje<select value={projectId} disabled={busy || !!action} onChange={event => setProjectId(event.target.value)}><option value="">Projesiz</option>{projectId&&!projects.some(p=>p.id===projectId&&p.state!=='done')&&<option value={projectId}>Bağlı proje</option>}{projects.filter(item => item.state !== 'done').map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+        <label>Son tarih<input type="date" value={dueDate} disabled={busy || !!action} onChange={event => setDueDate(event.target.value)} /></label>
+        <label>Öncelik<select value={priority} disabled={busy || !!action} onChange={event => setPriority(Number(event.target.value) as TaskPriority)}><option value={0}>Normal</option><option value={1}>Düşük</option><option value={2}>Yüksek</option><option value={3}>Kritik</option></select></label>
+      </div>
+    <div className="workspace-quick-links">{[[0,'Bugün'],[1,'Yarın'],[7,'Bir hafta sonra']].map(([days,label])=><button key={label} type="button" className="text-button" disabled={busy||!!action} onClick={()=>setDueDate(dateAfter(Number(days)))}>{label}</button>)}<button type="button" className="text-button" disabled={busy||!!action} onClick={()=>setDueDate('')}>Tarihi kaldır</button></div></details></form>}
+    {error && <p className="task-message" role="alert">{error}
+      {targetMode&&<button className="text-button" disabled={busy} onClick={()=>void load()}>Tekrar dene</button>}</p>}
+    {notice&&<p className="task-feedback" role="status">{notice}</p>}
+    {loaded&&!items.length&&!busy&&!error&&!composing&&<div className="tasks-empty">
+      <CheckCheck size={26}/><h3>{query.trim()?'Eşleşen görev yok':'Bu görünümde görev yok'}</h3>
+      <button className="text-button" onClick={()=>startTask()}><Plus size={16}/>Yeni görev ekle</button>
+    </div>}
+    {!!items.length&&<TaskResults layout={targetMode?'list':layout} tasks={items} projects={projects} cloud={cloud}
+      today={dateAfter(0)} tomorrow={dateAfter(1)} locked={busy||!!action} sort={sort}
+      onSort={sort=>setFilters({...filters,sort})} onToggle={task=>void toggle(task)} onNew={startTask}
+      onOpen={task=>targetMode?document.getElementById('task-detail')?.scrollIntoView():setDetailId(task.id)}
+      actions={actions} editor={editor}/>}
     {hasMore && <button className="text-button" disabled={busy || !!action} onClick={() => void load(items.length)}>Daha fazla göster</button>}
-    {detailId&&<WorkEditor key={detailId} owner={owner} kind="task" id={detailId} onSaved={()=>void load()}/>}
+    {targetMode?<div id="task-detail">{detail}</div>:detailId&&
+      <dialog ref={dialog} className="task-dialog" aria-label="Görev ayrıntıları" onCancel={e=>{e.preventDefault();closeDetail()}}>
+        <div className="task-new-heading"><h2>{items.find(t=>t.id===detailId)?.title||'Görev ayrıntıları'}</h2>
+          <button className="icon-button" aria-label="Ayrıntıları kapat" onClick={closeDetail}><X size={19}/></button></div>
+        {detail}
+      </dialog>}
   </section>;
 }
 function message(failure: unknown) { return failure instanceof Error ? failure.message : 'İşlem tamamlanamadı. Tekrar dene.'; }

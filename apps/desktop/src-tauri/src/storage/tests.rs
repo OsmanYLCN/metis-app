@@ -592,6 +592,19 @@ fn task_filters_search_turkish_titles_and_filter_dates() {
  assert!(tasks::list_filtered(&temp.db(),&owner,1,None,Some(&f)).unwrap().items.is_empty());
  f.date="overdue".into();assert!(tasks::list_filtered(&temp.db(),&owner,0,None,Some(&f)).unwrap().items.is_empty());
  f.date="all".into();f.status="done".into();assert!(tasks::list_filtered(&temp.db(),&owner,0,None,Some(&f)).unwrap().items.is_empty());
+ tasks::create_planned(&temp.db(),&owner,&"a".repeat(32),"Low",Some("2026-11-24"),1).unwrap();
+ tasks::create_planned(&temp.db(),&owner,&"b".repeat(32),"High",Some("2026-11-25"),2).unwrap();
+ tasks::create(&temp.db(),&owner,&"c".repeat(32),"Normal").unwrap();
+ f.query.clear();f.status="all".into();f.date="range".into();f.priority="all".into();f.sort="latestDue".into();
+ let filtered=|filters:&tasks::TaskFilters| tasks::list_filtered(&temp.db(),&owner,0,None,Some(filters)).unwrap()
+     .items.into_iter().map(|t|t.priority).collect::<Vec<_>>();
+ assert_eq!(filtered(&f),vec![1,3]);
+ f.week="2026-11-16".into();assert!(tasks::list_filtered(&temp.db(),&owner,0,None,Some(&f)).is_err());
+ f.date="all".into();f.sort="priority".into();assert_eq!(filtered(&f),vec![3,2,0,1]);
+ for (key,priority) in [("normal",0),("low",1),("highOnly",2),("critical",3)] {
+     f.priority=key.into();assert_eq!(filtered(&f),vec![priority]);
+ }
+
 }
 
 #[test]

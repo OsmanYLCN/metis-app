@@ -1,12 +1,16 @@
 # Metis
 
-Windows masaüstü v0.61.0 · SQLite şema 25 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
+Windows masaüstü v0.62.0 · SQLite şema 25 · **Paket 8 hazır. Genel bakış bölümlerini düzenleyebilir, üst çubukta arayabilir, Ctrl+K ile ayrıntılı aramayı açabilir ve Ctrl+Shift+A ile hızlı kayıt oluşturabilirsin.**
 
 Paket 1’in iki fiziksel cihaz kabulü, kullanıcı kararıyla son kurulum sürümüne ertelendi. Paket 2 kullanım ve sınırları: [Görev/proje rehberi](docs/package-2.md).
 
 Tauri 2 + React + TypeScript + Vite masaüstü; ASP.NET Core 10 API; yerel SQLite ve merkezi PostgreSQL/Supabase. Android ve web henüz uygulanmadı.
 
 Sol menüde Genel bakış, Takvim, Görevler, Notlar, Takip, Finans, Dosyalar ve Ayarlar bulunur. Projeler ve pano Görevler altında, alışkanlıklar, hedefler ve rutinler Takip altında yer alır. İstatistikleri ilgili bölümden, finans raporlarını **Finans → Raporlar** sekmesinden açabilirsin.
+
+**Görevler → Görevlerim** altında Liste, Ajanda ve Tablo arasında geçebilirsin. Son görünüm cihazda hatırlanır. Arama ve filtreler görünüm değiştirirken korunur. **Filtre** ile durumu, projeyi, tarihi ve önceliği birlikte seçebilirsin. Ajanda günleri sırayla gösterir. Günün yanındaki **+** o tarihe görev ekler. Tabloda son tarih, öncelik veya eklenme başlığına tıklayarak sıralayabilirsin. Görev başlığı ayrıntıları açar. Arşiv ve çöp kutusu **Pano → Filtre → Alan** altında.
+
+Yeni sürüm için proje kökünde `npm run release:version -- X.Y.Z` çalıştır. Sağ alttaki `Pre` etiketi Tauri sürümünü kullanır. Masaüstü derlemesi başlamadan önce npm, Tauri ve Cargo sürümleri karşılaştırılır.
 
 Kayıtta verdiğin adı ve soyadı **Ayarlar → Hesap** bölümünden değiştirebilirsin. Daha önce kayıt olduysan adını buradan ekleyebilirsin.
 

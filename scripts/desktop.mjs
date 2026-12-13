@@ -3,6 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
+import { checkVersion } from './desktop-version.mjs';
+
+checkVersion();
 
 // Add only the selected public project origin to Tauri CSP; no wildcard hosts or remote IPC.
 const desktop = fileURLToPath(new URL('../apps/desktop/', import.meta.url));

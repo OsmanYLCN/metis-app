@@ -18,8 +18,25 @@ test('personal layout, account-scoped search, quick capture, history and analyti
      case 'outbox_count':return 0;
      case 'backup_list':return {items:[],directory:'fixture',unreadable:0};
      case 'notes_list':return {items:[],total:0,hasMore:false,collections:[],tags:[]};
+     case 'work_catalog':return {items:[],hasMore:false};
+     case 'outbox_statuses':return args.taskIds.map((taskId:string)=>({taskId,phase:'localOnly',revision:null}));
      case 'tasks_list':{
        const f=args.filters;
+       if(f?.date==='all'||f?.date==='range'){
+         const today=new Date();
+         const day=(offset:number)=>new Date(today.getTime()-today.getTimezoneOffset()*60000+offset*86400000).toISOString().slice(0,10);
+         const rows=[
+           ['Randevuyu teyit et',-1,3],['Haftalık alışveriş listesini hazırla',0,2],
+           ['Kitap kulübü için notları düzenle',0,0],['Kütüphaneye kitapları bırak',1,1],
+           ['Aylık bütçeyi gözden geçir',4,0],['Fotoğrafları yedekle',null,0]
+         ].map(([title,d,priority],i)=>({id:(i+1).toString().repeat(32),title:String(title),dueDate:d===null?null:day(Number(d)),
+           priority,completed:false,projectId:null,createdAt:day(-5),updatedAt:day(-2)}));
+         const items=rows.filter(t=>t.title.toLowerCase().includes(f.query.toLowerCase())&&
+           (f.date==='all'||t.dueDate&&t.dueDate>=f.today&&t.dueDate<=f.week)&&
+           (f.priority==='all'||f.priority==='critical'&&t.priority===3));
+         if(f.sort==='latestDue')items.sort((a,b)=>(b.dueDate||'').localeCompare(a.dueDate||''));
+         return {items,hasMore:false};
+       }
        const items=created.filter(t=>!f||f.date==='today'&&t.dueDate===f.today||f.date==='overdue'&&t.dueDate<f.today||f.date==='week'&&t.dueDate>=f.today&&t.dueDate<=f.week);
        return {items,hasMore:false};
      }
@@ -231,9 +248,53 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await expect(page.locator('.chat-question')).toContainText('Seyahat fikri');
  await page.keyboard.press('Escape');await expect(page.locator('.widget-today')).toBeVisible();
  await menu.getByText('Görevler').click();
+ const tasks=page.locator('.tasks-panel');
+ await expect(tasks.locator('.task-open')).toHaveCount(6);
+ await expect(tasks.locator('#task-filters')).toHaveCount(0);
+ await page.screenshot({path:'test-results/tasks-list.png',animations:'disabled'});
+ await tasks.getByRole('button',{name:/^Filtre/}).click();
+ await tasks.getByRole('combobox',{name:'Öncelik',exact:true}).selectOption('critical');
+ await page.screenshot({path:'test-results/tasks-filter.png',animations:'disabled'});
+ await tasks.getByRole('button',{name:'Uygula'}).click();
+ await expect(tasks.locator('.task-open')).toHaveCount(1);
+ await tasks.getByLabel('Görevlerde ara').fill('Randevu');
+ await tasks.getByRole('button',{name:'Ajanda'}).click();
+ await expect(tasks.locator('summary')).toHaveCount(1);
+ await expect(tasks.getByLabel('Görevlerde ara')).toHaveValue('Randevu');
+ await tasks.getByRole('button',{name:'Tümünü temizle'}).click();
+ await expect(tasks.locator('summary')).toHaveCount(5);
+ await page.screenshot({path:'test-results/tasks-agenda.png',animations:'disabled'});
+ await tasks.locator('.task-agenda button[title="Görev ekle"]').first().click();
+ await expect(tasks.getByLabel('Son tarih')).toHaveValue(/^[0-9]{4}-/);
+ page.once('dialog',d=>d.accept());
+ await tasks.getByRole('button',{name:'Taslağı kapat'}).click();
+ await tasks.getByRole('button',{name:'Tablo'}).click();
+ await expect(tasks.getByRole('table')).toBeVisible();
+ await tasks.getByRole('button',{name:'Son tarih',exact:true}).click();
+ await expect(tasks.locator('th').nth(2)).toHaveAttribute('aria-sort','descending');
+ await expect(tasks.locator('.task-open').first()).toHaveText('Aylık bütçeyi gözden geçir');
+ await page.screenshot({path:'test-results/tasks-table.png',animations:'disabled'});
+ await tasks.getByRole('button',{name:/^Filtre/}).click();
+ await tasks.locator('#task-filters').getByRole('combobox',{name:'Tarih',exact:true}).selectOption('range');
+ await tasks.getByLabel('Başlangıç',{exact:true}).fill('2026-12-15');
+ await tasks.getByLabel('Bitiş',{exact:true}).fill('2026-12-14');
+ await expect(tasks.getByRole('button',{name:'Uygula'})).toBeDisabled();
+ await page.setViewportSize({width:760,height:620});
+ expect(await tasks.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(2);
+ await page.setViewportSize({width:1140,height:740});
+ await tasks.getByRole('button',{name:'Vazgeç'}).click();
+ await tasks.getByRole('button',{name:'Randevuyu teyit et: düzenle'}).click();
+ await expect(tasks.locator('#task-edit-title')).toHaveValue('Randevuyu teyit et');
+ await tasks.getByRole('button',{name:'İptal'}).click();
+ await sections.getByText('Pano',{exact:true}).click();
+ await expect(page.locator('#board-filters')).toHaveCount(0);
+ await page.locator('.task-board').getByRole('button',{name:'Filtre'}).click();
+ await expect(page.locator('#board-filters').getByRole('combobox',{name:'Alan'})).toBeVisible();
+ await sections.getByText('Görevlerim',{exact:true}).click();
  await sections.getByText('İstatistikler').click();
  await expect(page.getByText('Görev ve proje ilerlemesi')).toBeVisible();
  await page.keyboard.press('Alt+ArrowLeft');await expect(page.locator('.section-tabs [aria-current]')).toHaveText('Görevlerim');
+ await expect(tasks.getByRole('button',{name:'Tablo'})).toHaveAttribute('aria-pressed','true');
  await page.keyboard.press('Alt+ArrowRight');await expect(page.locator('.section-tabs [aria-current]')).toHaveText('İstatistikler');
  await page.keyboard.press('Control+k');await palette.getByLabel('Arama metni').fill('> ayarlar');await page.keyboard.press('Enter');
  await page.getByLabel('Varsayılan analiz dönemi').selectOption('3');
