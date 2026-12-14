@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.66.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.66.1** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -17,6 +17,8 @@ Görseller Windows arayüzünden örnek kayıtlarla alındı. Tam boyutta incele
 [Başlarken](#başlarken) · [Özellikler](#özellikler) · [Veriler ve yedekler](#veriler-ve-yedekler) · [Geliştirici kurulumu](#geliştirici-kurulumu) · [Mimari](#mimari)
 
 ## Başlarken
+
+**Paylaşılabilir Windows ön izlemesi** için ZIP’i ayıkla ve `Metis.exe` dosyasını aç. Bu sürüm Windows x64 ve WebView2 ile çalışır. Hesap işlemleri Supabase üzerinden yapılır. Çalışma kayıtları ayrı bir yerel klasörde kalır. Bulut eşitlemesi, dosya aktarımı ve çevrimiçi asistan kapalıdır. [Ön izleme rehberi](docs/preview.txt)
 
 Elinde yapılandırılmış bir `Metis.exe` varsa Windows’ta **WebView2** ve **ASP.NET Core Runtime 10** kurulu olmalı. Kaynak koddan başlıyorsan [geliştirici kurulumuna](#geliştirici-kurulumu) geç.
 
@@ -71,6 +73,10 @@ Uygulama açıkken bağlantı geri geldiğinde, yapılandırılmış bulut hizme
 [Eşitleme ve çevrimdışı kullanım](docs/automatic-sync-recovery.md) · [Çakışma çözümü](docs/incoming-merge.md) · [Dosya aktarımı](docs/file-storage.md)
 
 ## Geliştirici kurulumu
+
+Ön izleme paketini üretmek için PowerShell 7 (`pwsh`), aşağıdaki araçlar ve herkese açık iki Supabase değeri gerekir. Proje kökünde `npm.cmd run build:preview` çalıştır. `outputs/Metis-Preview-<sürüm>.zip` yalnızca uygulamayı ve Türkçe rehberi içerir. Bu derlemede yerel API paketlenmez. Oturum, uygulamanın bağlı olduğu Supabase projesinin Auth hizmetinde doğrulanır. Uygulama verileri varsayılan olarak `%LOCALAPPDATA%\com.personalos.preview` altında tutulur.
+
+Yerel kontrol için yeni ürettiğin ZIP’i boş bir test klasörüne ayıkla. `node scripts/preview-smoke.mjs <klasör>` uygulamayı iki defa açar. Geçici profilde örnek hesap yanıtlarıyla giriş yapar ve kaydedilen görevin ikinci açılışta korunduğunu denetler.
 
 ### 1. Araçları hazırla
 

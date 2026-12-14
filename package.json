@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.66.0",
+  "version": "0.66.1",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -13,6 +13,7 @@
     "desktop": "node scripts/desktop.mjs dev",
     "build": "npm run build --workspace @personal-os/desktop",
     "build:desktop": "node scripts/desktop.mjs build",
+    "build:preview": "pwsh -NoProfile -File scripts/build-preview.ps1",
     "release:version": "node scripts/desktop-version.mjs",
     "build:api": "dotnet build services/api/PersonalOS.Api.csproj --configuration Release",
     "dev:api": "node scripts/dev-api.mjs",

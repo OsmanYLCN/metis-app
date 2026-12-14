@@ -11,9 +11,10 @@ checkDesktopCommands();
 
 // Add only the selected public project origin to Tauri CSP; no wildcard hosts or remote IPC.
 const desktop = fileURLToPath(new URL('../apps/desktop/', import.meta.url));
-const command = process.argv[2];
+const preview = process.argv[2] === 'preview';
+const command = preview ? 'build' : process.argv[2];
 if (!['dev', 'build'].includes(command)) throw new Error('Expected dev or build.');
-const env = loadEnv(command === 'dev' ? 'development' : 'production', desktop, 'VITE_');
+const env = loadEnv(preview ? 'metis-preview' : command === 'dev' ? 'development' : 'production', desktop, 'VITE_');
 let origin = '';
 if (env.VITE_SUPABASE_URL || env.VITE_SUPABASE_PUBLISHABLE_KEY) {
   try {
@@ -30,12 +31,31 @@ for (const key of ['csp', 'devCsp']) {
   security[key] = origin ? base.app.security[key].replace("connect-src 'self'", `connect-src 'self' ${origin}`) : base.app.security[key];
 }
 const cli = fileURLToPath(new URL('../node_modules/@tauri-apps/cli/tauri.js', import.meta.url));
-const args = [cli, command, '--config', JSON.stringify({ app: { security } })];
+const config = { app: { security } };
+if (preview) {
+  if (process.platform !== 'win32' || process.arch !== 'x64' || !origin)
+    throw new Error('Preview requires Windows x64 and public Supabase Auth settings.');
+  // The preview has its own app data, session vault, WebView profile and frontend.
+  config.identifier = 'com.personalos.preview';
+  config.productName = 'Metis Preview';
+  config.build = {
+    beforeBuildCommand: 'npm run build -- --mode metis-preview --outDir src-tauri/target/preview-web',
+    frontendDist: 'target/preview-web',
+  };
+  security.csp = security.csp.replace(' http://127.0.0.1:5080', '').replace(origin, origin + '/auth/v1/');
+  security.devCsp = security.csp;
+}
+const args = [cli, command, '--config', JSON.stringify(config)];
 if (command === 'build') args.push('--no-bundle');
 // Only the published executable and the public issuer are embedded. Never copy
 // an API project directory, local settings or the developer's user secrets.
 const runtime = { ...process.env };
-if (process.platform === 'win32') {
+if (preview) {
+  delete runtime.METIS_API_BINARY;
+  delete runtime.METIS_API_ISSUER;
+  runtime.CARGO_TARGET_DIR = fileURLToPath(new URL('../work/preview-target', import.meta.url));
+  runtime.CARGO_ENCODED_RUSTFLAGS = '--remap-path-prefix=' + process.env.USERPROFILE + '=/build';
+} else if (process.platform === 'win32') {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const rid = process.arch === 'arm64' ? 'win-arm64' : 'win-x64';
   const artifacts = join(desktop, 'src-tauri', 'target', 'api-artifacts');

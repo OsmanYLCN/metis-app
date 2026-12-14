@@ -4,6 +4,7 @@ import {bindDesktopSession} from '../desktop/session';
 import { API_URL } from '../api/health';
 import { type LoginConfig, loginSettings } from './config';
 import { readIdentityStatus } from './session';
+import { isPreview } from '../distribution';
 import { nativeVault, SessionVaultBusyError, type LocalLease, type SessionVault } from './vault';
 
 export type LoginView =
@@ -421,19 +422,21 @@ export class LoginStore {
         if (grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
         throw new LoginError('Çevrimdışısın. Bu cihazda oturum açmak için internete bağlan.');
       }
-      let status;
-      try {
-        status = await readIdentityStatus(controller.signal);
-      } catch (error) {
-        if (controller.signal.aborted || attempt !== this.generation) return;
-        // No refresh has been sent. A network outage cannot rotate the saved token.
-        const token = (saved&&'refresh_token' in saved?saved.refresh_token:this.refreshToken);
-        const unreachable = offline() || error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError');
-        if (unreachable && grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
-        throw new LoginError('Metis hesap servisine ulaşılamadı. Yerel API bağlantısını kontrol edip tekrar dene.');
+      if (!isPreview) {
+        let status;
+        try {
+          status = await readIdentityStatus(controller.signal);
+        } catch (error) {
+          if (controller.signal.aborted || attempt !== this.generation) return;
+          // No refresh has been sent. A network outage cannot rotate the saved token.
+          const token = (saved&&'refresh_token' in saved?saved.refresh_token:this.refreshToken);
+          const unreachable = offline() || error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError');
+          if (unreachable && grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
+          throw new LoginError('Metis hesap servisine ulaşılamadı. Yerel API bağlantısını kontrol edip tekrar dene.');
+        }
+        if (status.status !== 'verificationConfigured' || status.issuer !== this.config.issuer)
+          throw new LoginError('Uygulama ve hesap servisi aynı projeye bağlı değil. Bağlantı ayarlarını kontrol et.');
       }
-      if (status.status !== 'verificationConfigured' || status.issuer !== this.config.issuer)
-        throw new LoginError('Uygulama ve hesap servisi aynı projeye bağlı değil. Bağlantı ayarlarını kontrol et.');
       if (controller.signal.aborted) return;
       const payload = saved ?? await body();
       if (controller.signal.aborted || attempt !== this.generation) return;
@@ -473,20 +476,24 @@ export class LoginStore {
         throw new LoginError('Kalıcı oturum bilgisi doğrulanamadı.');
       const expiresAt = startedAt + value.expires_in * 1000;
       if (controller.signal.aborted) return;
-      const verified = await requestOnline(`${API_URL}/api/v1/auth/session`, {
-        headers: { Authorization: `Bearer ${issuedToken}` }, credentials: 'omit', cache: 'no-store', redirect: 'error',
+      // Preview validates the token at its issuer and never forwards it to a local port.
+      const verified = await requestOnline(isPreview ? this.config.issuer + '/user' : `${API_URL}/api/v1/auth/session`, {
+        headers: { Authorization: `Bearer ${issuedToken}`, ...(isPreview ? {apikey: this.config.publishableKey} : {}) }, credentials: 'omit', cache: 'no-store', redirect: 'error',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
-      if (!verified.ok) throw new LoginError('Metis oturumu doğrulayamadı. API bağlantısını ve hesap ayarlarını kontrol et.');
-      const session: unknown = await verified.json();
-      if (!isObject(session) || session.authenticated !== true || session.state !== 'signedIn'
-        || !isObject(session.user) || typeof session.user.id !== 'string' || !uuid.test(session.user.id)
-        || (previousUser !== null && session.user.id !== previousUser)
-        || (lease && session.user.id !== lease.userId)) throw new LoginError('Metis oturumu doğrulanamadı.');
+      if (!verified.ok) throw new LoginError('Metis oturumu doğrulayamadı. Bağlantını ve hesap ayarlarını kontrol et.');
+      const result: unknown = await verified.json();
+      if (!isObject(result) || (!isPreview && (result.authenticated !== true || result.state !== 'signedIn')))
+        throw new LoginError('Metis oturumu doğrulanamadı.');
+      const user = isPreview ? result : result.user;
+      if (!isObject(user) || typeof user.id !== 'string' || !uuid.test(user.id)
+        || (isPreview && (!isObject(value.user) || user.id !== value.user.id || user.is_anonymous === true))
+        || (previousUser !== null && user.id !== previousUser)
+        || (lease && user.id !== lease.userId)) throw new LoginError('Metis oturumu doğrulanamadı.');
       if (attempt !== this.generation || controller.signal.aborted) return;
       if (expiresAt <= Date.now()) throw new LoginError('Oturumun süresi doldu. Tekrar giriş yap.');
-      const profile=readProfile(value.user,session.user.id);
-      const nextLease = remember ? {userId:session.user.id, until:startedAt + 7 * 86400000, profile} : undefined;
+      const profile=readProfile(isPreview ? user : value.user,user.id);
+      const nextLease = remember ? {userId:user.id, until:startedAt + 7 * 86400000, profile} : undefined;
       if (remember) await this.disk(async () => {
         if (attempt === this.generation && !controller.signal.aborted) await this.vault!.write(refresh as string, nextLease);
       });
@@ -498,7 +505,7 @@ export class LoginStore {
       issuedToken = null;
       this.refreshToken = remember ? refresh as string : null;
       this.renewAt = remember ? expiresAt - Math.min(60000, value.expires_in * 500) : expiresAt;
-      this.publish({ phase: 'signedIn', userId: session.user.id, expiresAt, remembered: remember, profile });
+      this.publish({ phase: 'signedIn', userId: user.id, expiresAt, remembered: remember, profile });
       this.timer = setTimeout(this.checkExpiry, Math.max(0, this.renewAt - Date.now()));
     } catch (error) {
       if (attempt === this.generation) {

@@ -1,3 +1,4 @@
+import {isPreview} from '../distribution';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Star,FolderPlus,Plus,Download,Cloud,Search,SlidersHorizontal,List,LayoutGrid,Ellipsis,
   ChevronRight,ChevronLeft,RefreshCw,Paperclip,ArrowUpDown,X,FolderOpen} from 'lucide-react';
@@ -206,7 +207,7 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
        <option value={orderedIds?'name':'default'}>Ad A–Z</option><option value="reverse">Ad Z–A</option>
        <option value="largest">Büyükten küçüğe</option><option value="smallest">Küçükten büyüğe</option>
      </select></label>
-     {!noteId&&<button className="icon-button" aria-label="Bulut aktarımı" title="Bulut aktarımı" aria-expanded={showCloud} onClick={()=>setShowCloud(!showCloud)}><Cloud size={17}/></button>}
+     {!isPreview&&!noteId&&<button className="icon-button" aria-label="Bulut aktarımı" title="Bulut aktarımı" aria-expanded={showCloud} onClick={()=>setShowCloud(!showCloud)}><Cloud size={17}/></button>}
      <button className="icon-button" title="Yenile" aria-label="Dosyaları yenile" disabled={loading||busy} onClick={()=>{setMessage('');setError('');setRefresh(n=>n+1)}}><RefreshCw size={15}/></button>
    </div>
    {showCloud&&<div className="library-cloud">
@@ -236,7 +237,7 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
            {file&&!trashed&&!noteId&&<button className="icon-button" aria-pressed={starred}
              aria-label={p.title+' · Favori'} title={starred?'Favorilerden çıkar':'Favorilere ekle'}
              disabled={loading||busy} onClick={()=>mark(r.id,true)}><Star size={16} fill={starred?'currentColor':'none'}/></button>}
-           {file&&<button className="icon-button" aria-label={p.title+(local?' · Dışa aktar':' · Cihaza indir')}
+           {file&&(!isPreview||local)&&<button className="icon-button" aria-label={p.title+(local?' · Dışa aktar':' · Cihaza indir')}
              title={local?'Dışa aktar':'Bu cihazda yok · İndir'} disabled={busy||loading} onClick={()=>local?exportCopy(r):upload(r,'down')}>
              {local?<Download size={16}/>:<Cloud size={17}/>}</button>}
            <button className="icon-button" aria-label={p.title+' · İşlemler'} title="Ayrıntılar ve işlemler"

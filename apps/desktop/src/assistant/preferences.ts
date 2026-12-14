@@ -1,3 +1,4 @@
+import {isPreview} from '../distribution';
 import {call,type Page,type Thread} from './client';
 import type {TaskOwner} from '../tasks/client';
 
@@ -6,7 +7,7 @@ export const preferencesKey=(owner:TaskOwner)=>'metis-assistant-v1:'+owner.proje
 export function preferences(owner:TaskOwner):Preferences{
   try{
     const value=JSON.parse(localStorage.getItem(preferencesKey(owner))||'{}');
-    return {provider:value.provider==='openai'?'openai':'demo',withHistory:value.withHistory===true,includeArchived:value.includeArchived===true};
+    return {provider:!isPreview&&value.provider==='openai'?'openai':'demo',withHistory:value.withHistory===true,includeArchived:value.includeArchived===true};
   }catch{return {provider:'demo',withHistory:false,includeArchived:false}}
 }
 

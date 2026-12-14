@@ -1,3 +1,4 @@
+import {isPreview} from './distribution';
 import {InboxButton,UtilityPanel} from './desktop/UtilityPanel';
 import {sections,sectionFor} from './navigation';
 import {useLayout} from './dashboard/preferences';
@@ -11,7 +12,7 @@ import { SyncRuntime } from './storage/SyncRuntime';
 import { GlobalSearch } from './search/GlobalSearch';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Activity, Bell, CalendarDays, ChartNoAxesCombined,
+  Activity, HardDrive, Bell, CalendarDays, ChartNoAxesCombined,
   CheckCheck, Files, FolderKanban,
   House, Sparkles, StickyNote,
   Sun, Target, Wallet, Workflow,
@@ -170,6 +171,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   }
 
   useEffect(() => {
+    if(isPreview)return;
     const update=()=>void refresh();
     update();
     window.addEventListener('online',update);
@@ -237,7 +239,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   return (
     <div className="app-shell" data-scale={layout.scale} data-reduced-motion={layout.reduceMotion} data-collapsed={collapsed} data-density={layout.compact?"compact":"regular"}>
       <WindowBar collapsed={collapsed} toggle={toggleSidebar}/>
-      <SyncRuntime/><DesktopRuntime navigate={navigate}/>
+      {!isPreview&&<SyncRuntime/>}<DesktopRuntime navigate={navigate}/>
       {quick&&<QuickAdd key={scope} owner={owner} initial={quick} onClose={()=>setQuick(null)} navigate={navigate} saved={saved}/>}
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <aside className="sidebar" id="primary-sidebar" aria-label="Ana gezinme">
@@ -247,7 +249,9 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           {pinned.map(menuButton)}
         </nav>
         {menuButton(modules[modules.length-1])}
-        {owner&&<SyncIndicator owner={owner} open={()=>navigate('Settings:data')}/>}
+        {owner&&(isPreview ? <button className="sync-indicator" onClick={()=>navigate('Settings:data')} title="Ön izleme · Veri ve yedekler" aria-label="Yalnızca bu cihaz · Veri ve yedekler">
+          <HardDrive size={16}/><span>Yalnızca bu cihaz</span>
+        </button> : <SyncIndicator owner={owner} open={()=>navigate('Settings:data')}/>)}
       </aside>
 
       <div className="main-layout">

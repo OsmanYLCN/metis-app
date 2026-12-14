@@ -1,0 +1,43 @@
+METIS   /   Windows x64   /   Ön izleme {version}
+
+BAŞLARKEN
+
+1. İndirdiğin ZIP dosyasına sağ tıkla ve “Tümünü ayıkla” seçeneğini seç.
+2. Çıkan klasörde Metis.exe dosyasını aç. Terminal veya .NET kurulumu gerekmez.
+3. İlk girişte internete bağlan. Kendi Metis hesabınla giriş yap veya
+   “Hesap oluştur” seçeneğiyle kaydol. Doğrulama istenirse e-postandaki
+   bağlantıyı aç, ardından Metis’e dönüp giriş yap.
+4. Kendi bilgisayarındaysan “Beni hatırla” seçeneğini kullanabilirsin.
+   Son doğrulamadan sonra en fazla 7 gün çevrimdışı giriş yapabilirsin.
+
+İLK BEŞ DAKİKA
+
+• Hızlı ekle ile bugüne bir görev ekle. Takvimde görevini bul.
+• Notlar’da bir sayfa aç. Satır başında / tuşuyla seçenekleri keşfet.
+• Takip’te bir alışkanlık ekle ve bugünkü ilerlemeni işaretle.
+• Ayarlar → Sol menü bölümünden sık kullandığın sayfaları seç.
+
+VERİLERİN NEREDE?
+
+Kayıt ve giriş gerçek Metis hesap hizmetini (Supabase) kullanır. Profilinde
+yaptığın ad değişikliği aynı hesabı kullandığın diğer sürümlere de yansır.
+Görevler, notlar, dosyalar ve diğer çalışma kayıtları yalnızca bu bilgisayarda,
+normal Metis uygulamasından ayrı tutulur. Bulut eşitlemesi ve dosya yükleme
+kapalıdır. Asistan yerel örnek yanıtlar verir.
+
+Bu bir deneme sürümüdür. Örnek veriler kullan. Hassas bilgi veya önemli
+belgelerini ekleme. Cihazdaki çalışma veritabanı şifreli değildir.
+Yedek seçeneklerini Ayarlar → Veri ve yedekler bölümünde bulabilirsin.
+EXE'yi silmek yerel kayıtlarını veya hesabını silmez.
+
+AÇILMAZSA
+
+Windows 10/11 x64 ve Microsoft Edge WebView2 Runtime gerekir. WebView2 eksikse
+Microsoft'un sayfasındaki Evergreen Bootstrapper'ı kurup tekrar dene.
+https://developer.microsoft.com/microsoft-edge/webview2/
+
+Bu ön izleme dijital olarak imzalanmadı. Windows uyarı gösterirse dosyanın
+kaynağını gönderen kişiyle doğrula. Güvenlik ayarlarını kapatma.
+
+Bir sorun bildirirken hangi ekranda hangi işlemi yaptığını ve sürüm numarasını
+yazman yeterli. Parolanı veya kişisel kayıtlarını paylaşma.

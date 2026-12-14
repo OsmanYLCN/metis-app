@@ -1,3 +1,4 @@
+import {isPreview} from '../distribution';
 import {useEffect,useRef,type ReactNode} from 'react';
 import {CloudUpload,Download,RotateCcw,Trash2,X} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -36,7 +37,7 @@ export function FileInspector({owner,record,draft,update,busy,dirty,close,save,l
     {file&&<>
       <div className="library-info"><span>{size(file.bytes)} · {local?'Bu cihazda':'İndirilmedi'}{trash?' · Çöp kutusu':''}</span>
         {linked&&openNote&&<button className="text-button" disabled={busy||dirty} onClick={()=>openNote(linked)}>Notu aç</button>}
-        <button className="secondary-button" disabled={busy||dirty} onClick={()=>local?exportCopy():transfer('down')}>
+        <button className="secondary-button" disabled={busy||dirty||(isPreview&&!local)} onClick={()=>local?exportCopy():transfer('down')}>
           <Download size={15}/>{local?'Dışa aktar':'Cihaza indir'}</button>
       </div>
       {local&&<FilePreview owner={owner} id={record.id} file={file}/>}
@@ -58,7 +59,7 @@ export function FileInspector({owner,record,draft,update,busy,dirty,close,save,l
         <button className="primary-button" disabled={busy||!dirty||!draft.title.trim()}>Kaydet</button>
       </footer>
     </form>
-    {file&&!trash&&<details className="library-transfer">
+    {!isPreview&&file&&!trash&&<details className="library-transfer">
       <summary>Bulut aktarımı</summary>
       <p>Dosya içeriğini yüklemek için aktarımı başlat. Yarım kalan aktarımlar kaldığı yerden sürer.</p>
       <div className="library-info">

@@ -1,3 +1,4 @@
+import {isPreview} from '../distribution';
 import { PortableBackup } from './PortableBackup';
 import { ConflictPanel } from './ConflictPanel';
 import { SyncPanel } from './SyncPanel';
@@ -65,22 +66,24 @@ function Board({ owner }: { owner: TaskOwner }) {
     if (!preview || confirmation !== 'GERİ YÜKLE') return;
     await call('backup_restore', { owner, id: preview.backup.id, currentDigest: preview.currentDigest, backupDigest: preview.backupDigest });
     window.dispatchEvent(new Event('metis-sync-settings'));
-    if (mounted.current) { setPreview(null); setConfirmation(''); setNotice('Yerel kayıtlar geri yüklendi. Önceki durumun güvenlik yedeği alındı. Buluta gönderim duraklatıldı.'); }
+    if (mounted.current) { setPreview(null); setConfirmation(''); setNotice(isPreview?'Yerel kayıtlar geri yüklendi. Önceki durumun güvenlik yedeği alındı.':'Yerel kayıtlar geri yüklendi. Önceki durumun güvenlik yedeği alındı. Buluta gönderim duraklatıldı.'); }
     await refresh();
   }
   return <section className="data-safety" aria-busy={busy} data-workspace-dirty={busy && lock.current}>
+    {isPreview ? <p>Ön izleme sürümünde yalnızca hesap işlemleri internet kullanır. Çalışma alanın bu bilgisayarda saklanır. Bulut eşitlemesi kapalıdır.</p> : <>
     <SyncPanel owner={owner} onChange={refresh}/>
     {delivery&&!!(delivery.pending||delivery.conflicts||delivery.uncertain)&&<p role="status">Görevler · {delivery.pending} bekleyen · {delivery.conflicts} çakışan · {delivery.uncertain} yanıt bekleyen işlem</p>}
     <ConflictPanel owner={owner}/>
+    </>}
     <PortableBackup />
     <div className="workspace-toolbar"><h2>Bu cihazdaki yedekler</h2><button className="secondary-button" disabled={busy} onClick={() => void run(refresh)}><RefreshCw size={16}/> Yenile</button></div>
     <article className="panel"><h3>Şifreli yerel yedekler</h3><p>Yedek yalnızca bu Metis hesabının kayıtlarını ve gönderim geçmişini içerir; parola ve oturum anahtarlarını içermez. Windows profilinle şifrelenir. Aynı Windows profili ve desteklenen şema sürümüyle geri yüklenebilir; başka cihaza taşınabilir bir yedek değildir.</p><p>Dosyalar bu diskte tutulur. Disk arızasına karşı ayrıca güvenli bir konuma kopyalanmalıdır; Windows profilinin kaybında çözülemeyebilir.</p><button className="primary-button" disabled={busy} onClick={() => void run(create)}><Download size={16} /> Şimdi yerel yedek al</button>{data && <p className="section-description">Yedek klasörü: <code style={{ overflowWrap: 'anywhere' }}>{data.directory}</code></p>}</article>
     {error && <p className="workspace-error" role="alert">{error}</p>}{notice && <p className="workspace-notice" role="status">{notice}</p>}
     {data?.unreadable ? <p role="alert">{data.unreadable} yedek okunamadı. Dosyalar korunuyor.</p> : null}
     <article className="panel"><h3>Son 30 yedek</h3>{!data?.items.length ? <p>Henüz okunabilir yedek yok.</p> : <ul className="overview-list">{data.items.map(b => <li key={b.id}><div><strong>{when(b.createdAt)}</strong><small> · {Math.ceil(b.bytes / 1024)} KB</small></div><button className="text-button" disabled={busy} onClick={() => void run(() => inspect(b.id))}>Geri yüklemeyi incele</button></li>)}</ul>}</article>
-    {preview && <article className="panel"><h3>Geri yükleme önizlemesi</h3><p>{when(preview.backup.createdAt)} tarihli yedek, bu hesabın mevcut yerel kayıtlarının yerini alacak. Diğer hesaplar ve bulut verisi değişmez. İşlemden önce mevcut durumun güvenlik yedeği alınır.</p><table><thead><tr><th>Veri</th><th>Şimdi</th><th>Yedekte</th></tr></thead><tbody>{preview.backup.counts.map(c => <tr key={c.name}><td>{names[c.name] ?? c.name}</td><td>{preview.currentCounts.find(v => v.name === c.name)?.count ?? 0}</td><td>{c.count}</td></tr>)}</tbody></table><p>Eşitleme duraklatılır. Bulutla karşılaştırmayı tamamladığında yeniden başlar.</p><label>Onay için GERİ YÜKLE yaz<input disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="off" /></label><div className="workspace-quick-links"><button className="secondary-button" disabled={busy} onClick={() => setPreview(null)}>Vazgeç</button><button className="primary-button" disabled={busy || confirmation !== 'GERİ YÜKLE'} onClick={() => void run(restore)}>Yerel veriyi geri yükle</button></div></article>}
-    <details className="panel data-advanced" onToggle={e=>setAdvanced(e.currentTarget.open)}><summary>Gelişmiş · Reddedilen işlemler ve bulut karşılaştırması</summary>
+    {preview && <article className="panel"><h3>Geri yükleme önizlemesi</h3><p>{when(preview.backup.createdAt)} tarihli yedek, bu hesabın mevcut yerel kayıtlarının yerini alacak. Diğer hesaplar ve bulut verisi değişmez. İşlemden önce mevcut durumun güvenlik yedeği alınır.</p><table><thead><tr><th>Veri</th><th>Şimdi</th><th>Yedekte</th></tr></thead><tbody>{preview.backup.counts.map(c => <tr key={c.name}><td>{names[c.name] ?? c.name}</td><td>{preview.currentCounts.find(v => v.name === c.name)?.count ?? 0}</td><td>{c.count}</td></tr>)}</tbody></table>{!isPreview&&<p>Eşitleme duraklatılır. Bulutla karşılaştırmayı tamamladığında yeniden başlar.</p>}<label>Onay için GERİ YÜKLE yaz<input disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="off" /></label><div className="workspace-quick-links"><button className="secondary-button" disabled={busy} onClick={() => setPreview(null)}>Vazgeç</button><button className="primary-button" disabled={busy || confirmation !== 'GERİ YÜKLE'} onClick={() => void run(restore)}>Yerel veriyi geri yükle</button></div></article>}
+    {!isPreview&&<details className="panel data-advanced" onToggle={e=>setAdvanced(e.currentTarget.open)}><summary>Gelişmiş · Reddedilen işlemler ve bulut karşılaştırması</summary>
       {advanced&&<><CloudUpload owner={owner}/><CloudInbox owner={owner}/></>}
-    </details>
+    </details>}
   </section>;
 }

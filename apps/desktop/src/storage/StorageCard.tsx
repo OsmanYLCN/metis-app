@@ -23,7 +23,7 @@ export function StorageCard() {
     failed: 'Yerel alan kullanılamıyor',
   }[state.kind];
   const description = state.kind === 'ready'
-    ? 'Kayıtlar bu cihazda saklanıyor. Yedekleri ve bulut kapsamını Ayarlar → Veri ve yedekler bölümünde görebilirsin.'
+    ? 'Kayıtlar bu cihazda saklanıyor. Yedekleri Ayarlar → Veri ve yedekler bölümünde görebilirsin.'
     : state.kind === 'preview'
       ? 'Tarayıcı önizlemesinde SQLite çalışmaz. Yerel alan için Windows uygulamasını aç.'
       : state.kind === 'failed' ? storageMessage(state.code) : 'Bu cihazdaki veri alanı doğrulanıyor.';

@@ -1,3 +1,4 @@
+import {isPreview} from '../distribution';
 import {useState,type ReactNode} from 'react';
 import {DesktopPreferences} from '../desktop/DesktopPreferences';
 import type {TaskOwner} from '../tasks/client';
@@ -160,9 +161,9 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
      {active==='account'&&<>
        <h2>Hesap ve bağlantı</h2>
        <AccountCard/>
-       <Row icon={Monitor} title="Bağlantı" hint={connection}>
+       {!isPreview&&<Row icon={Monitor} title="Bağlantı" hint={connection}>
          <button className="text-button" onClick={refresh}>Yeniden kontrol et</button>
-       </Row>
+       </Row>}
        <StorageCard/>
      </>}
      {(active==='data'||active==='automations'||active==='assistant')&&children}

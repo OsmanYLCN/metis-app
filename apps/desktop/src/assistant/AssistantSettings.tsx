@@ -1,3 +1,4 @@
+import {isPreview} from '../distribution';
 import {useState,useEffect} from 'react';
 import {Cloud,History,MessageCircle,Settings2} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -46,8 +47,8 @@ export function AssistantSettings({owner,navigate}:{owner:TaskOwner;navigate:(s:
     <p>Bu tercihler bu cihazdaki hesabın için kaydedilir.</p>
     <div className="pref-row"><Settings2 size={18}/><div><strong>Yanıt kaynağı</strong>
       <p>{options.provider==='demo'?'Ücretsiz örnek yanıtlar verir. Bir yapay zekâ modeli kullanmaz.':'Yalnızca onayladığın metinler gönderilir. API kullanımı ücretli olabilir.'}</p></div>
-      <select aria-label="Yanıt kaynağı" value={options.provider} onChange={e=>update({provider:e.target.value==='openai'?'openai':'demo'})}>
-        <option value="demo">Yerel demo</option><option value="openai">OpenAI</option>
+      <select disabled={isPreview} aria-label="Yanıt kaynağı" value={options.provider} onChange={e=>update({provider:e.target.value==='openai'?'openai':'demo'})}>
+        <option value="demo">Yerel demo</option>{!isPreview&&<option value="openai">OpenAI</option>}
       </select>
     </div>
     {options.provider==='openai'&&<div className="pref-row"><MessageCircle size={18}/><div>
@@ -68,8 +69,8 @@ export function AssistantSettings({owner,navigate}:{owner:TaskOwner;navigate:(s:
     </div>
     <div className="pref-row"><Cloud size={18}/><div><strong>Sohbet geçmişi</strong>
       <p>Mesajların bu cihazda saklanır ve yerel yedeğe girer.</p>
-      {latest&&<p>{latest.shared?'Son kayıt eşitlemeye açık.':'Son kayıt yalnızca bu cihazda.'} İzin son {latest.payload.turns.length} mesajlaşmayı ve aynı kayda eklenecek mesajları kapsar. Yeni kayıtlar en geç 50 mesajlaşmada bir başlar ve ayrıca izin gerektirir.</p>}
-    </div>{latest&&!latest.shared?<button className="text-button" disabled={busy} onClick={()=>void share()}>Eşitlemeye aç</button>:
+      {!isPreview&&latest&&<p>{latest.shared?'Son kayıt eşitlemeye açık.':'Son kayıt yalnızca bu cihazda.'} İzin son {latest.payload.turns.length} mesajlaşmayı ve aynı kayda eklenecek mesajları kapsar. Yeni kayıtlar en geç 50 mesajlaşmada bir başlar ve ayrıca izin gerektirir.</p>}
+    </div>{!isPreview&&latest&&!latest.shared?<button className="text-button" disabled={busy} onClick={()=>void share()}>Eşitlemeye aç</button>:
       <button className="text-button" onClick={()=>navigate('Settings:data')}>Veri ve yedekler</button>}</div>
     {error&&<p role="alert">{error}</p>}
     <button className="text-button assistant-open" onClick={()=>navigate('Assistant')}>Asistanı aç →</button>

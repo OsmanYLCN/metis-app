@@ -1,3 +1,4 @@
+import {isPreview} from '../distribution';
 import {cleanName} from './profile';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
@@ -92,6 +93,7 @@ export function LoginScreen({session}:{session:LoginView}) {
         <Emblem/>
         <h1 id="auth-title">Metis</h1>
         <p>{restoring ? 'Oturumun doğrulanıyor…' : leaving ? 'Çıkış yapılıyor…' :
+          isPreview ? 'Ön izleme · Kayıtların yalnızca bu cihazda saklanır.' :
           signup ? 'Kişisel çalışma alanını oluştur.' : 'Kişisel çalışma alanına giriş yap.'}</p>
       </header>
       {restoring || leaving ? <div className="auth-wait" role="status">
