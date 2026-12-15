@@ -1,3 +1,4 @@
+import {confirmAction} from '../ui/Interactions';
 import {historyIndex,preferences,readSegment} from './preferences';
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Sparkles,Plus,ArrowUp,Square,Copy,X} from 'lucide-react';
@@ -131,8 +132,8 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
      }
    });
  }
- function draftFrom(segment:string,t:Turn,kind:'task'|'note'){
-   if(actionDraft&&!window.confirm('Açık işlem taslağından vazgeçilsin mi?'))return;
+ async function draftFrom(segment:string,t:Turn,kind:'task'|'note'){
+   if(actionDraft&&!await confirmAction('Açık işlem taslağından vazgeçilsin mi?','Taslağı sil'))return;
    setAttaching(false);setReview(false);
    setActionDraft({segment,turnId:t.id,kind,title:Array.from(t.prompt.replace(/[\u0000-\u001f\u007f]/g,' ')).slice(0,200).join('').trim(),body:t.reply,consent:false});
  }

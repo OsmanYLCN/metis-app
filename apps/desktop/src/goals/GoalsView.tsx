@@ -1,3 +1,5 @@
+import {TemporalField} from '../ui/TemporalField';
+import {confirmAction} from '../ui/Interactions';
 import {Meter,Pages,TrackingDialog} from '../cadence/TrackingUI';
 import {localDay} from '../cadence/client';
 import {label} from '../calendar/calendarModel';
@@ -22,14 +24,14 @@ export function GoalBoard({owner,initialId}:{owner:TaskOwner;initialId:string}){
   useEffect(()=>{if(!initialId)return;if(initialId==="new"){newId.current=crypto.randomUUID().replaceAll("-","");setEditing("new");setTargetLoading(false);return}let active=true;getGoal(owner,initialId).then(goal=>{if(active){setEditing(goal);setDraft(from(goal));}}).catch(failure=>{if(active)setTargetError(msg(failure));}).finally(()=>{if(active)setTargetLoading(false)});return()=>{active=false}},[owner.projectRef,owner.userId,initialId]);
   const baseDirty=!!editing&&JSON.stringify(draft)!==JSON.stringify(editing==='new'?blank():from(editing));
   const dirty=baseDirty||sourceDirty;
-  function open(goal:Goal|'new'){if(busy||targetLoading)return;if(dirty&&!window.confirm('Kaydedilmemiş hedef değişiklikleri silinsin mi?'))return;setSourceDirty(false);setEditing(goal);setDraft(goal==='new'?blank():from(goal));setConfirm(false);setError('');setNotice('');if(goal==='new')newId.current=crypto.randomUUID().replaceAll('-','')}
+  async function open(goal:Goal|'new'){if(busy||targetLoading)return;if(dirty&&!await confirmAction('Kaydedilmemiş hedef değişiklikleri silinsin mi?','Kaydetmeden devam et'))return;setSourceDirty(false);setEditing(goal);setDraft(goal==='new'?blank():from(goal));setConfirm(false);setError('');setNotice('');if(goal==='new')newId.current=crypto.randomUUID().replaceAll('-','')}
   function duplicate(){if(busy||!editing||editing==='new')return;if(dirty){setError('Önce değişikliklerini kaydet.');return;}const copy={...from(editing),title:(editing.title+' — Kopya').slice(0,200),state:'active' as const,progress:0,targetDate:null};newId.current=crypto.randomUUID().replaceAll('-','');setEditing('new');setDraft(copy);setConfirm(false);setNotice('Hedef kopyası hazır. Tarih ve ilerleme sıfırlandı; Kaydet ile oluştur.');}
   async function save(event:FormEvent){event.preventDefault();if(!editing||busy||sourceDirty||confirm)return;const title=draft.title.trim();if(!title){setError('Hedefine bir ad ver.');return}setBusy(true);setError('');try{const saved=editing==='new'?await createGoal(owner,newId.current,{...draft,title}):await saveGoal(owner,editing,{...draft,title});setItems(old=>[saved,...old.filter(item=>item.id!==saved.id)]);setEditing(null);setDraft(from(saved));setNotice('Hedef kaydedildi.');setOffset(0);setRefresh(n=>n+1)}catch(failure){setError(msg(failure))}finally{setBusy(false)}}
   async function remove(){if(!editing||editing==='new'||!confirm||busy)return;setBusy(true);try{await deleteGoal(owner,editing);setItems(old=>old.filter(item=>item.id!==editing.id));setEditing(null);setNotice('Hedef silindi.');setOffset(0);setRefresh(n=>n+1)}catch(failure){setError(msg(failure))}finally{setBusy(false)}}
   const today=localDay();
   const automatic=editing&&editing!=='new'&&editing.source&&editing.source.mode!=='manual';
-  const close=()=>{
-    if(busy||(dirty&&!window.confirm('Kaydedilmemiş hedef değişiklikleri silinsin mi?')))return;
+  const close=async ()=>{
+    if(busy||(dirty&&!await confirmAction('Kaydedilmemiş hedef değişiklikleri silinsin mi?','Kaydetmeden devam et')))return;
     setEditing(null);setConfirm(false);setSourceDirty(false);setError('');setNotice('')
   };
   const statuses={all:'Tümü',active:'Aktif',paused:'Beklemede',done:'Tamamlanan'};
@@ -77,7 +79,7 @@ export function GoalBoard({owner,initialId}:{owner:TaskOwner;initialId:string}){
         <fieldset disabled={busy||sourceDirty||confirm} className="tr-fields">
           <label>Hedef adı<input data-title required value={draft.title} maxLength={200} onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
           <div className="tr-two">
-            <label>Hedef tarihi<input type="date" value={draft.targetDate??''} onChange={event=>setDraft({...draft,targetDate:event.target.value||null})}/></label>
+            <label>Hedef tarihi<TemporalField type="date" value={draft.targetDate??''} onChange={event=>setDraft({...draft,targetDate:event.target.value||null})}/></label>
             <label>Durum<select value={draft.state} onChange={event=>setDraft({...draft,state:event.target.value as GoalDraft['state']})}>
               <option value="active">Aktif</option><option value="paused">Beklemede</option><option value="done">Tamamlandı</option>
             </select></label>

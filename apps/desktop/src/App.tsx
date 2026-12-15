@@ -1,3 +1,4 @@
+import {InteractionHost,notifyError,notify,openMenu,confirmAction} from './ui/Interactions';
 import {isPreview} from './distribution';
 import {InboxButton,UtilityPanel} from './desktop/UtilityPanel';
 import {sections,sectionFor} from './navigation';
@@ -5,10 +6,10 @@ import {useLayout} from './dashboard/preferences';
 import {Welcome} from './dashboard/Welcome';
 import {greeting,messages} from './dashboard/personalization';
 import {SettingsView} from './dashboard/Settings';
-import {QuickAdd,type QuickKind} from './search/QuickAdd';
+import {QuickAdd,quickTypes,type QuickKind} from './search/QuickAdd';
 import {loginSettings} from './identity/config';
 import {useLayoutEffect,useSyncExternalStore,lazy,Suspense} from 'react';
-import {ArrowLeft,ArrowRight,Settings,Plus,Moon,Monitor} from 'lucide-react';
+import {ArrowUp,ArrowDown,ChevronDown,EyeOff,PanelLeft,ArrowLeft,ArrowRight,Settings,Plus,Moon,Monitor} from 'lucide-react';
 import {DesktopRuntime} from './desktop/DesktopRuntime';
 import { SyncRuntime } from './storage/SyncRuntime';
 import { GlobalSearch } from './search/GlobalSearch';
@@ -92,7 +93,7 @@ export function App() {
   }, []);
 
   if (session.phase !== 'signedIn' || session.expiresAt <= Date.now() || loginSettings.kind !== 'ready') {
-    return <><WindowBar/><DesktopRuntime navigate={() => {}}/><LoginScreen session={session}/></>;
+    return <><InteractionHost route="login"/><WindowBar/><DesktopRuntime navigate={() => {}}/><LoginScreen session={session}/></>;
   }
   return <Workspace key={session.userId} theme={theme} setTheme={setTheme} themeError={themeError}/>;
 }
@@ -148,6 +149,12 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
       const key=e.key.toLowerCase();
       if((e.ctrlKey||e.metaKey)&&key==='k'){e.preventDefault();setSearchOpen(v=>!v);return}
       if(searchOpen)return;
+      const typing=e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]');
+      if(!typing&&!e.shiftKey&&!e.altKey&&(e.ctrlKey||e.metaKey)){
+        const target=key===','?'Settings':key==='/'?'Settings:shortcuts':
+          /^[1-9]$/.test(key)?[sidebar[0],...pinned][Number(key)-1]?.name:null;
+        if(target){e.preventDefault();void navigate(target);return}
+      }
       if((e.ctrlKey||e.metaKey)&&e.shiftKey&&key==='a'){e.preventDefault();setQuick(layout.quick)}
       if((e.ctrlKey||e.metaKey)&&key==='b'&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable]'))){e.preventDefault();toggleSidebar()}
       if(e.altKey&&(key==='arrowleft'||key==='arrowright')){e.preventDefault();step(key==='arrowleft'?-1:1)}
@@ -194,11 +201,11 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     };
   }, []);
   useEffect(() => { document.title = `${current.label} · Metis`; }, [current.label]);
-  function allowPanelClose(){
+  async function allowPanelClose(){
     return !document.querySelector('.utility-panel [data-workspace-dirty="true"]')||
-      window.confirm('Kaydedilmemiş bir taslak veya bekleyen yanıt var. Vazgeçilsin mi?');
+      await confirmAction('Kaydedilmemiş bir taslak veya bekleyen yanıt var. Vazgeçilsin mi?','Kaydetmeden devam et');
   }
-  function navigate(destination:string,backTo?:number) {
+  async function navigate(destination:string,backTo?:number) {
     if(setup)return;
     if(destination==='Analytics')destination='Finance:reports';
     if(destination==='Settings:automations')destination='Automations';
@@ -207,9 +214,9 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     if(document.querySelector('.quick-add form[aria-busy="true"]'))return;
     const dirtyQuick=document.querySelector('.quick-add [data-workspace-dirty="true"]');
     const overlay=['Assistant','Notifications'].includes(destination.split(':')[0]);
-    if(panel===destination||!allowPanelClose())return;
+    if(panel===destination||!await allowPanelClose())return;
     const leavingEditor=!overlay&&destination!==route&&document.querySelector('main [data-workspace-dirty="true"]');
-    if((dirtyQuick||leavingEditor)&&!window.confirm('Kaydedilmemiş değişiklikler var. Değişiklikler silinsin mi?'))return;
+    if((dirtyQuick||leavingEditor)&&!await confirmAction('Kaydedilmemiş değişiklikler var. Değişiklikler silinsin mi?','Kaydetmeden devam et'))return;
     setSearchOpen(false);setQuick(null);
     setPanel(overlay?destination:'');
     if(overlay)return;
@@ -242,14 +249,49 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const themeLabel=({system:'Sistem',light:'Açık',dark:'Koyu'})[theme]+' · '+(dark?'Açık temaya geç':'Koyu temaya geç');
   const status = { checking: 'Kontrol ediliyor', online: 'Bu cihazdaki Metis hizmeti çalışıyor.', offline: 'Bağlantı kurulamadı. Kayıtların bu cihazda korunuyor.' }[connection];
 
+  function showQuickMenu(event:React.MouseEvent){
+    const icons={task:CheckCheck,note:StickyNote,project:FolderKanban,goal:Target,event:CalendarDays};
+    openMenu(event,'Kayıt türü',(Object.keys(quickTypes) as QuickKind[]).map(kind=>({
+      label:quickTypes[kind],icon:icons[kind],run:()=>setQuick(kind)
+    })));
+  }
+  const currentLayout=useRef(layout);
+  currentLayout.current=layout;
   function menuButton({name,label,icon:Icon}:typeof modules[number]){
     const active=root===name;
-    return <button key={name} aria-label={label} title={collapsed?label:undefined}
+    const i=layout.pinned.indexOf(name);
+    function updateMenu(next:typeof layout,message:string){
+      change(next);
+      notify(message,()=>{
+        if(currentLayout.current!==next){notifyError('Menü yeniden değişti. Ayarlar’dan düzenleyebilirsin.');return}
+        change(layout);
+        notify('Önceki düzen geri getirildi.');
+      });
+    }
+    function move(by:number){
+      const next=[...layout.pinned];
+      next.splice(i+by,0,...next.splice(i,1));
+      updateMenu({...layout,pinned:next},label+' taşındı.');
+    }
+    const menu=(e:React.MouseEvent|React.KeyboardEvent)=>openMenu(e,label,[
+      {label:'Aç',icon:Icon,run:()=>navigate(name)},
+      {label:'Açılış sayfası yap',icon:House,disabled:layout.start===name,
+        run:()=>updateMenu({...layout,start:name},'Açılış sayfan '+label+' oldu.')},
+      ...(i<0?[]:[
+        {label:'Yukarı taşı',icon:ArrowUp,disabled:i===0,run:()=>move(-1)},
+        {label:'Aşağı taşı',icon:ArrowDown,disabled:i===pinned.length-1,run:()=>move(1)},
+        {label:'Menüden gizle',icon:EyeOff,run:()=>updateMenu({...layout,pinned:layout.pinned.filter(n=>n!==name)},label+' menüden gizlendi.')}
+      ]),
+      {label:collapsed?'Menüyü genişlet':'Menüyü daralt',icon:PanelLeft,run:toggleSidebar},
+      {label:'Menüyü düzenle',icon:Settings,run:()=>navigate('Settings:menu')}
+    ]);
+    return <button key={name} onContextMenu={menu} onKeyDown={menu} aria-label={label} title={collapsed?label:undefined}
       className={'nav-item'+(active?' active':'')} aria-current={active?'page':undefined}
       onClick={()=>navigate(name)}><Icon size={18}/><span>{label}</span></button>;
   }
   return (
     <div className="app-shell" data-scale={layout.scale} data-reduced-motion={layout.reduceMotion} data-collapsed={collapsed} data-density={layout.compact?"compact":"regular"}>
+      <InteractionHost route={route+viewVersion}/>
       <WindowBar collapsed={collapsed} toggle={toggleSidebar}/>
       {setup&&<Welcome first={setup==='first'} modules={sidebar} layout={layout} theme={theme}
         close={()=>{if(setup==='first')change({...layout,initialized:true});setSetup(null)}}
@@ -280,9 +322,12 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
             <GlobalSearch key={scope+route} expanded={searchOpen} expand={()=>setSearchOpen(true)}
               owner={owner} modules={searchable} onClose={()=>setSearchOpen(false)} navigate={navigate}
               quick={kind=>{setSearchOpen(false);setQuick(kind)}}/>
-            <button className="primary-button" aria-label="Hızlı ekle" onClick={()=>setQuick(layout.quick)}>
-              <Plus size={16}/><span>Hızlı ekle</span>
-            </button>
+            <div className="quick-split">
+              <button className="primary-button" aria-label="Hızlı ekle" title={quickTypes[layout.quick]+' ekle · Ctrl + Shift + A'} onClick={()=>setQuick(layout.quick)}>
+                <Plus size={16}/><span>Hızlı ekle</span>
+              </button>
+              <button aria-haspopup="menu" aria-label="Kayıt türü seç" title="Kayıt türü seç" onClick={showQuickMenu}><ChevronDown size={15}/></button>
+            </div>
             <button className="icon-button assistant-trigger" aria-label="Asistan" title="Asistan"
               aria-haspopup="dialog" aria-expanded={panel.startsWith('Assistant')} onClick={()=>navigate('Assistant')}><Sparkles size={18}/></button>
             <InboxButton owner={owner} open={panel==='Notifications'} show={()=>navigate('Notifications')}/>
@@ -292,7 +337,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
         </header>
 
         {panel&&<UtilityPanel key={panel} assistant={panel.startsWith('Assistant')} settings={()=>navigate('Settings:assistant')}
-          close={()=>{if(allowPanelClose())setPanel('')}}>
+          close={async ()=>{if(await allowPanelClose())setPanel('')}}>
           <Suspense fallback={<p role="status">Açılıyor…</p>}>
             {panel==='Notifications'?<NotificationsView navigate={navigate} onAccount={()=>navigate('Settings:account')}/>:
               <AssistantView initialId={/^Assistant:record:[a-f0-9]{32}$/.test(panel)?panel.split(':')[2]:''}
@@ -300,7 +345,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           </Suspense>
         </UtilityPanel>}
 
-        <main id="main" tabIndex={-1} key={viewVersion}>
+        <main id="main" tabIndex={-1} key={root+viewVersion}>
           {(volatile||themeError)&&<p role="alert">Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.</p>}
           {remoteUpdate&&<p role="status">Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>görünümü yenile</button>.</p>}
           {root==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:

@@ -1,3 +1,4 @@
+import {confirmAction} from '../ui/Interactions';
 import {isPreview} from '../distribution';
 import {useState,useEffect} from 'react';
 import {Cloud,History,MessageCircle,Settings2} from 'lucide-react';
@@ -36,7 +37,7 @@ export function AssistantSettings({owner,navigate}:{owner:TaskOwner;navigate:(s:
   }
   async function share(){
     if(!latest||busy||latest.shared)return;
-    if(!window.confirm('Son '+latest.payload.turns.length+' mesajlaşma, eklediğin metinler ve bu kayda eklenecek yanıtlar buluta aktarılacak. Onaylıyor musun?'))return;
+    if(!await confirmAction('Son '+latest.payload.turns.length+' mesajlaşma, eklediğin metinler ve bu kayda eklenecek yanıtlar buluta aktarılacak. Onaylıyor musun?','Eşitlemeyi aç'))return;
     setBusy(true);setError('');
     try{setLatest(await call<Thread>('assistant_share',owner,{id:latest.id,digest:latest.digest,consent:true}))}
     catch(e){setError(e instanceof Error?e.message:'Paylaşım açılamadı.')}

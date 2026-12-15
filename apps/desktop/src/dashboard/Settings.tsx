@@ -46,7 +46,7 @@ export function LayoutEditor({layout,change}:Controls) {
 }
 const sections = [
   ['','Genel'],['appearance','Görünüm'],['menu','Sol menü'],['overview','Genel bakış'],
-  ['notifications','Bildirimler'],['assistant','Asistan'],['automations','Otomasyonlar'],['account','Hesap'],['data','Veri ve yedekler'],
+  ['shortcuts','Klavye kısayolları'],['notifications','Bildirimler'],['assistant','Asistan'],['automations','Otomasyonlar'],['account','Hesap'],['data','Veri ve yedekler'],
 ] as const;
 type Module = {name:string;label:string;icon:LucideIcon};
 
@@ -133,9 +133,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
        <Row icon={Sparkles} title="Otomatik işler" hint="Tekrarlayan işler ve izinler için kurallarını düzenle.">
          <button className="text-button" onClick={()=>navigate('Automations')}>Kuralları aç →</button>
        </Row>
-       <details className="pref-keys"><summary><Keyboard size={18}/>Klavye kısayolları</summary>
-         {Object.entries({'Ctrl + B':'Sol menüyü daralt veya genişlet','Ctrl + K':'Ara','Ctrl + Shift + A':'Hızlı ekle','Alt + ← / →':'Geri veya ileri git'}).map(([key,label])=><p key={key}>{label}<kbd>{key}</kbd></p>)}
-       </details>
+       <button className="text-button" onClick={()=>navigate('Settings:shortcuts')}><Keyboard size={18}/> Klavye kısayollarını göster</button>
        <button className="text-button pref-reset" onClick={()=>update({start:defaults.start,quick:defaults.quick,months:defaults.months,showDate:true})}><RotateCcw size={14}/> Genel ayarları sıfırla</button>
      </>}
      {active==='appearance'&&<>
@@ -159,6 +157,20 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
          <Toggle label="Hareketi azalt" checked={layout.reduceMotion} change={reduceMotion=>update({reduceMotion})}/>
        </Row>
        <button className="text-button pref-reset" onClick={()=>{update({compact:false,scale:100,reduceMotion:false});setTheme('system')}}><RotateCcw size={14}/> Görünümü sıfırla</button>
+     </>}
+     {active==='shortcuts'&&<>
+       <h2>Klavye kısayolları</h2>
+       <p>Sayfa kısayolları sol menünün sırasına göre değişir.</p>
+       <dl className="metis-shortcuts">
+         {[
+           ['Ara','Ctrl + K'],['Desteklenen formlarda kaydet','Ctrl + S'],['Hızlı ekle','Ctrl + Shift + A'],['Sol menüyü aç veya kapat','Ctrl + B'],
+           ['Ayarlar','Ctrl + ,'],['Klavye kısayolları','Ctrl + /'],['Geri veya ileri git','Alt + ← / →'],
+           ['Son bildirilen işlemi geri al','Ctrl + Z'],['İşlem menüsünü aç','Shift + F10'],
+           ['Tarih veya saat seç','Alt + ↓'],['Menüyü veya pencereyi kapat','Esc'],
+           ...['Dashboard',...layout.pinned].map((name,i)=>[modules.find(m=>m.name===name)?.label,'Ctrl + '+(i+1)])
+         ].map(([label,key])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}
+       </dl>
+       <p>Yazı yazarken Ctrl + Z metni geri alır. Görevlerde, dosyalarda ve sol menüde sağ tıkla diğer işlemleri görebilirsin.</p>
      </>}
      {active==='menu'&&<MenuPreferences navigate={navigate} layout={layout} modules={modules} change={change}/>}
      {active==='overview'&&<>

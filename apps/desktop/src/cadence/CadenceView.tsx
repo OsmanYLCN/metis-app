@@ -1,3 +1,5 @@
+import {openTemporalPicker} from '../ui/TemporalField';
+import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Plus,Repeat2,ChevronLeft,ChevronRight,Search,CalendarDays,RefreshCw} from 'lucide-react';
 import {loginStore} from '../identity/login';import {loginSettings} from '../identity/config';
@@ -45,7 +47,7 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
  useEffect(()=>{const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-cadence-changed',wake);window.addEventListener('metis-workspace-updated',wake);window.addEventListener('focus',wake);return()=>{window.removeEventListener('metis-workspace-updated',wake);window.removeEventListener('metis-cadence-changed',wake);window.removeEventListener('focus',wake)}},[]);
  useEffect(()=>{if(!initialId)return;if(initialId==="new"){open("new");return}let alive=true;call<RecordItem>('cadence_get',owner,{id:initialId}).then(v=>{if(alive){setEditing(v);setMode(v.payload.mode);onMode?.(v.payload.mode);setDraft(v.payload)}}).catch(e=>{if(alive)setError(message(e))});return()=>{alive=false}},[owner.projectRef,owner.userId,initialId]);
  async function run(job:()=>Promise<void>){if(busy)return;setBusy(true);setError('');setNotice('');try{await job();setLoading(true);changed()}catch(e){setError(message(e))}finally{setBusy(false)}}
- function open(v:RecordItem|'new'){if(busy)return;if(dirty&&!window.confirm('Kaydedilmemiş plan değişiklikleri silinsin mi?'))return;setEditing(v);setDraft(v==='new'?blank():structuredClone(v.payload));if(v==='new')newId.current=freshId();setError('');setNotice('')}
+ async function open(v:RecordItem|'new'){if(busy)return;if(dirty&&!await confirmAction('Kaydedilmemiş plan değişiklikleri silinsin mi?','Kaydetmeden devam et'))return;setEditing(v);setDraft(v==='new'?blank():structuredClone(v.payload));if(v==='new')newId.current=freshId();setError('');setNotice('')}
  const update=(p:Partial<Practice>)=>setDraft(v=>({...v,...p}));
  async function save(){if(!editing)return;const p={...draft,title:draft.title.trim(),unit:draft.unit.trim()};await run(async()=>{await call<RecordItem>('cadence_save',owner,{id:editing==='new'?newId.current:editing.id,digest:editing==='new'?'':editing.digest,payload:p});if(editing==='new'){setOffset(0);setQuery('');setOnlyPlanned(false);setHistory(false);setDate(p.startDate)}setEditing(null);setNotice('Plan kaydedildi.');});}
  async function check(item:RecordItem,step:string,value:number){const log=item.logs.find(v=>v.payload.stepId===step);await run(async()=>{await call('cadence_check',owner,{id:item.id,day:date,step,value,expected:log?.digest??''})})}
@@ -61,7 +63,7 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
  const isTask=mode==='task';
  const week=datesFor(date,'week');
  const shift=(n:number)=>selectDate(moveDate(date,'day',n*(history?30:7)));
- const close=()=>{if(!busy&&(!dirty||window.confirm('Kaydedilmemiş değişiklikler silinsin mi?'))){setEditing(null);setError('')}};
+ const close=async ()=>{if(!busy&&(!dirty||await confirmAction('Kaydedilmemiş değişiklikler silinsin mi?','Kaydetmeden devam et'))){setEditing(null);setError('')}};
  const filtered=!!query||onlyPlanned;
  const reset=()=>{setOffset(0);setQuery('');setOnlyPlanned(false)};
  const dayLabel=(day:string)=>label(day,{day:'numeric',month:'long',year:'numeric'});
@@ -69,7 +71,7 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
  <div className="tr-line tr-tools">
    <div className="tr-line tr-date">
      <button className="tr-icon" aria-label={history?'Önceki 30 gün':'Önceki hafta'} onClick={()=>shift(-1)}><ChevronLeft size={17}/></button>
-     <button className="tr-date-button" onClick={()=>picker.current?.showPicker()}><CalendarDays size={16}/>{history?label(moveDate(date,'day',-29),{day:'numeric',month:'short'})+' – ':''}{dayLabel(date)}</button>
+     <button className="tr-date-button" onClick={e=>openTemporalPicker(picker.current,e.currentTarget)}><CalendarDays size={16}/>{history?label(moveDate(date,'day',-29),{day:'numeric',month:'short'})+' – ':''}{dayLabel(date)}</button>
      <input ref={picker} type="date" min="0002-01-01" max="9999-12-31" aria-label="Gün seç" value={date} onChange={e=>selectDate(e.target.value)}/>
      <button className="tr-icon" aria-label={history?'Sonraki 30 gün':'Sonraki hafta'} onClick={()=>shift(1)}><ChevronRight size={17}/></button>
      <button className="text-button" onClick={()=>selectDate(today)}>Bugün</button>

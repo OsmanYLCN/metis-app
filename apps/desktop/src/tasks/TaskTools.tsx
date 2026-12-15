@@ -1,3 +1,4 @@
+import {TemporalField} from '../ui/TemporalField';
 import {useState} from 'react';
 import {CalendarDays, List, Plus, RefreshCw, Search, SlidersHorizontal, Table2, X} from 'lucide-react';
 import type {Entry} from '../workspace/client';
@@ -81,8 +82,8 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
           {options(sorts)}
         </select></label>}
         {draft.date==='range'&&<>
-          <label>Başlangıç<input type="date" required max="9999-12-31" value={draft.from} onChange={e=>setDraft({...draft,from:e.target.value})}/></label>
-          <label>Bitiş<input type="date" required max="9999-12-31" value={draft.to} onChange={e=>setDraft({...draft,to:e.target.value})}/></label>
+          <label>Başlangıç<TemporalField type="date" required max="9999-12-31" value={draft.from} onChange={e=>setDraft({...draft,from:e.target.value})}/></label>
+          <label>Bitiş<TemporalField type="date" required max="9999-12-31" value={draft.to} onChange={e=>setDraft({...draft,to:e.target.value})}/></label>
         </>}
       </fieldset>
       <div className="task-filter-actions">

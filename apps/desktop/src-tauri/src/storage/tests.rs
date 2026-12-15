@@ -878,3 +878,15 @@ fn offline_completion_persists_and_can_be_undone_before_delivery() {
     outbox::acknowledge_action(&temp.db(), &owner, &action.operation_id, &id, 2).unwrap();
     assert!(outbox::pending_actions(&temp.db(), &owner).unwrap().is_empty());
 }
+
+#[test]
+fn task_undo_checks_saved_version_inside_transaction() {
+    let temp = TestDirectory::new();
+    let owner = task_owner("project-a", '1');
+    let id = "b".repeat(32);
+    tasks::create(&temp.db(), &owner, &id, "Test").unwrap();
+    let done = tasks::set_completed(&temp.db(), &owner, &id, true).unwrap();
+    assert!(matches!(tasks::set_completed_checked(&temp.db(), &owner, &id, false, Some("older")), Err(tasks::TaskError::Conflict)));
+    assert!(tasks::list(&temp.db(), &owner, 0).unwrap().items[0].completed);
+    assert!(!tasks::set_completed_checked(&temp.db(), &owner, &id, false, Some(&done.updated_at)).unwrap().completed);
+}

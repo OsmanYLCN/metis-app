@@ -1,3 +1,4 @@
+import {confirmAction,openMenu,notifyError,notify} from '../ui/Interactions';
 import {isPreview} from '../distribution';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Star,FolderPlus,Plus,Download,Cloud,Search,SlidersHorizontal,List,LayoutGrid,Ellipsis,
@@ -36,14 +37,21 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
  const listKey='metis-files-v1:'+owner.projectRef+':'+owner.userId;
  const [lists,setLists]=useState(()=>readLists(listKey));
  const orderedIds=view==='recent'||view==='favorites'?lists[view]:undefined;
- function mark(id:string,favorite=false){
+ function mark(id:string,favorite=false,undo=false){
    const current=readLists(listKey);
    const key=favorite?'favorites':'recent';
    const items=current[key], others=items.filter(v=>v!==id);
    if(favorite&&!items.includes(id)&&items.length>=10000){setError('Favori sınırına ulaştın.');return}
    current[key]=favorite&&items.includes(id)?others:[id,...others].slice(0,favorite?10000:100);
    try{localStorage.setItem(listKey,JSON.stringify(current));setLists(current)}
-   catch{setError('Dosya tercihleri bu cihaza kaydedilemedi.')}
+   catch{setError('Dosya tercihleri bu cihaza kaydedilemedi.');return}
+   if(!favorite)return;
+   const added=current.favorites.includes(id);
+   if(undo){notify('Favori değişikliği geri alındı.');return}
+   notify(added?'Favorilere eklendi.':'Favorilerden çıkarıldı.',()=>{
+     if(!mounted.current||readLists(listKey).favorites.includes(id)!==added){notifyError('Favoriler değişti. Listeyi kontrol et.');return}
+     mark(id,true,true);
+   });
  }
  const lock=useRef(false),abort=useRef<AbortController|null>(null),mounted=useRef(true);const dirty=!!draft&&!!editing&&(JSON.stringify(draft)!==JSON.stringify(editing.payload)||!editing.digest);
  useEffect(()=>{mounted.current=true;const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-workspace-updated',wake);return()=>{mounted.current=false;abort.current?.abort();window.removeEventListener('metis-workspace-updated',wake)}},[]);
@@ -59,13 +67,13 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
   }).catch(()=>{if(live)setError('Aradığın dosya veya klasör artık kullanılamıyor.')});
   return()=>{live=false};
  },[initialId,initialKind,owner.projectRef,owner.userId]);
- function abandon(){return !dirty||window.confirm('Kaydedilmemiş dosya/klasör düzenlemesinden vazgeçilsin mi?')}
+ async function abandon(){return !dirty||await confirmAction('Kaydedilmemiş dosya/klasör düzenlemesinden vazgeçilsin mi?','Kaydetmeden devam et')}
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');try{await fn()}catch(e){if(mounted.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{lock.current=false;if(mounted.current){setBusy(false);setProgress(null);setRefresh(n=>n+1)}}}
  function change(){window.dispatchEvent(new Event('metis-workspace-updated'));}
- async function edit(r:FileRecord){if(!abandon())return;await run(async()=>{const current=await call<FileRecord>('files_get',owner,{kind:r.kind,id:r.id});if(mounted.current){if(current.kind==='file'&&current.payload.lifecycle==='active')mark(current.id);setEditing({...current,category:r.category});setDraft(structuredClone(current.payload))}})}
- function createFolder(){if(busy||!abandon())return;setError('');setMessage('');const payload:Folder={title:'',parentId:folder==='all'||!folder?null:folder,lifecycle:'active'};setEditing({kind:'folder',id:crypto.randomUUID().replaceAll('-',''),payload,digest:'',parts:[],uploaded:[]});setDraft(payload)}
- function close(){
-   if(!busy&&abandon()){setEditing(null);setDraft(null);setError('');setMessage('')}
+ async function edit(r:FileRecord){if(!await abandon())return;await run(async()=>{const current=await call<FileRecord>('files_get',owner,{kind:r.kind,id:r.id});if(mounted.current){if(current.kind==='file'&&current.payload.lifecycle==='active')mark(current.id);setEditing({...current,category:r.category});setDraft(structuredClone(current.payload))}})}
+ async function createFolder(){if(busy||!await abandon())return;setError('');setMessage('');const payload:Folder={title:'',parentId:folder==='all'||!folder?null:folder,lifecycle:'active'};setEditing({kind:'folder',id:crypto.randomUUID().replaceAll('-',''),payload,digest:'',parts:[],uploaded:[]});setDraft(payload)}
+ async function close(){
+   if(!busy&&await abandon()){setEditing(null);setDraft(null);setError('');setMessage('')}
  }
  async function save(next:FileInfo|Folder){
    if(!editing)return;
@@ -225,7 +233,16 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
        const p=r.payload, file='chunks' in p?p:null,local=file&&r.parts.length===file.chunks.length;
        const parent='parentId' in p?p.parentId:p.folderId;
        const starred=lists.favorites.includes(r.id);
-       return <article className="file-row" key={r.kind+r.id}>
+       const menu=(e:React.MouseEvent|React.KeyboardEvent)=>{
+         if(busy||loading)return;
+         openMenu(e,p.title,[
+           ...(r.kind==='folder'&&!trashed?[{label:'Klasörü aç',run:()=>navigate(r.id)}]:[]),
+           {label:'Ayrıntılar ve işlemler',icon:Ellipsis,run:()=>edit(r)},
+           ...(file&&!trashed&&!noteId?[{label:starred?'Favorilerden çıkar':'Favorilere ekle',icon:Star,run:()=>mark(r.id,true)}]:[]),
+           ...(file&&(!isPreview||local)?[{label:local?'Dışa aktar':'Cihaza indir',icon:local?Download:Cloud,run:()=>local?exportCopy(r):upload(r,'down')}]:[])
+         ]);
+       };
+       return <article className="file-row" key={r.kind+r.id} onContextMenu={menu} onKeyDown={menu}>
          <button className="library-name" title={p.title} disabled={busy||loading}
            onClick={()=>r.kind==='folder'&&!trashed?navigate(r.id):void edit(r)}>
            <FileGlyph record={r}/><span>{p.title}</span>

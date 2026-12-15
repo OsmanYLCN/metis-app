@@ -199,9 +199,9 @@ async fn tasks_create(app: tauri::AppHandle, owner: TaskOwner, id: String, title
         .await.map_err(|_| TaskError::from(storage::StorageError::Unavailable))?
 }
 #[tauri::command]
-async fn tasks_set_completed(app: tauri::AppHandle, owner: TaskOwner, id: String, completed: bool) -> Result<Task, TaskError> {
+async fn tasks_set_completed(app: tauri::AppHandle, owner: TaskOwner, id: String, completed: bool, expected_updated_at: Option<String>) -> Result<Task, TaskError> {
     let path = data_path(&app)?;
-    tauri::async_runtime::spawn_blocking(move || storage::tasks::set_completed(&path, &owner, &id, completed))
+    tauri::async_runtime::spawn_blocking(move || storage::tasks::set_completed_checked(&path, &owner, &id, completed, expected_updated_at.as_deref()))
         .await.map_err(|_| TaskError::from(storage::StorageError::Unavailable))?
 }
 

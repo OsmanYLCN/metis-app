@@ -55,8 +55,8 @@ test('file library, note attachment, metadata editing and interrupted upload res
  expect(uploaded).toEqual([0,1,1]);expect(records[1].uploaded).toEqual([0,1]);
  await dialog.getByRole('button',{name:'Dışa aktar'}).click();
  await expect.poll(()=>exports).toBe(1);
- page.once('dialog',d=>d.accept());
  await dialog.getByRole('button',{name:'Çöp kutusuna taşı'}).click();
+ await page.locator('.metis-confirm .primary-button').click();
  await expect(page.locator('.file-row')).toHaveCount(0);
  await page.locator('.section-tabs').getByText('Çöp kutusu').click();
  await open('Kaynak.pdf');

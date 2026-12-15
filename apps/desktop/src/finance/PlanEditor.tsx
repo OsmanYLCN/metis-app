@@ -1,3 +1,5 @@
+import {TemporalField} from '../ui/TemporalField';
+import {confirmAction} from '../ui/Interactions';
 import {adjacentMonth} from './MonthComparison';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {X} from 'lucide-react';
@@ -51,7 +53,7 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
         next.opening=value('opening')?cents(value('opening'),true):null;
         next.autoCard=data.has('autoCard');
         if(next.start!==plan.start){
-          if(!window.confirm('Banka devri ve otomatik kart ödeme tahmininin başlangıcı değişecek. Borçların tarihleri korunacak. Devam edilsin mi?'))return;
+          if(!await confirmAction('Banka devri ve otomatik kart ödeme tahmininin başlangıcı değişecek. Borçların tarihleri korunacak. Devam edilsin mi?','Değişikliği kaydet'))return;
           next.debts=plan.debts.map(d=>({...d,startDate:debtStart(d,plan)}));
         }
       }else if(salary){
@@ -89,7 +91,7 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
     }catch(err){setBusy(false);setError((err as Error).message)}
   }
   async function remove(){
-    if(!window.confirm('Bu plan ve tüm aylardaki etkisi silinsin mi? Hesap hareketleri korunur.'))return;
+    if(!await confirmAction('Bu plan ve tüm aylardaki etkisi silinsin mi? Hesap hareketleri korunur.','Planı sil'))return;
     setBusy(true);
     try{await save({...plan,debts:plan.debts.filter(d=>d.id!==debt?.id),rules:plan.rules.filter(r=>r.id!==rule?.id)});close()}
     catch(err){setBusy(false);setError((err as Error).message)}
@@ -100,7 +102,7 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
     <form onSubmit={submit} data-workspace-dirty={dirty} onChange={()=>setDirty(true)}>
       <fieldset disabled={busy}>
       {edit.type==='settings'?<>
-        <label>Devir ayı<input name="start" required type="month" min="1900-01" max="9996-12" defaultValue={plan.start}/></label>
+        <label>Devir ayı<TemporalField name="start" required type="month" min="1900-01" max="9996-12" defaultValue={plan.start}/></label>
         <label>Banka devri (₺)<input name="opening" inputMode="decimal" placeholder="Hesaplardan hesapla" defaultValue={amount(plan.opening)}/></label>
         <small>Boş bırakırsan önceki ayın kapanışı kullanılır. Dönem içinde açılan hesapların bakiyesi ayrıca eklenir.</small>
         <label>Maaş günü<input name="payday" required type="number" min="1" max="31" defaultValue={plan.payday}/></label>
@@ -112,7 +114,7 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
       </>:edit.type==='debt'?<>
         <label>Borç adı<input name="title" required autoFocus maxLength={150} defaultValue={debt?.title}/></label>
         <label>Borç türü<select name="debtKind" value={debtKind} onChange={e=>setDebtKind(e.target.value as Debt['kind'])}>{Object.entries(debtKinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-        <label className="fp-wide">Borç başlangıç tarihi<input type="date" required min="1900-01-01" max="9996-12-31" value={startDate} onChange={e=>setStartDate(e.target.value)}/></label>
+        <label className="fp-wide">Borç başlangıç tarihi<TemporalField type="date" required min="1900-01-01" max="9996-12-31" value={startDate} onChange={e=>setStartDate(e.target.value)}/></label>
         <label>Başlangıç borcu (₺)<input name="opening" required inputMode="decimal" defaultValue={amount(debt?.opening)}/></label>
         <label>Aylık faiz (%)<input name="rate" required inputMode="decimal" defaultValue={amount(debt?.rate??0)}/></label>
         <label className="fp-wide">Limit (₺) · isteğe bağlı<input name="limit" inputMode="decimal" defaultValue={amount(debt?.limit)}/></label>
@@ -120,7 +122,7 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
         {!debt&&debtKind==='loan'&&<>
           <label className="fp-check"><input type="checkbox" checked={installments} onChange={e=>setInstallments(e.target.checked)}/> Taksit planı ekle</label>
           {installments&&<>
-            <label className="fp-wide">İlk taksit tarihi<input key={startDate} name="firstDue" required type="date" min={startDate} max="9996-12-31" defaultValue={firstDue}/></label>
+            <label className="fp-wide">İlk taksit tarihi<TemporalField key={startDate} name="firstDue" required type="date" min={startDate} max="9996-12-31" defaultValue={firstDue}/></label>
             <label>Taksit tutarı (₺)<input name="payment" inputMode="decimal" required/></label>
             <label>Taksit sayısı<input name="terms" type="number" min="1" max="600" required defaultValue="12"/></label>
             <small>Geçmiş taksitler de plana dahil edilir. Ödenmemiş taksitler için İşlemler → Planlananlar bölümünden ilgili ayı atlayabilirsin.</small>
@@ -130,7 +132,7 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
       </>:<>
         <label>Hareket adı<input name="title" autoFocus required maxLength={150} defaultValue={rule?.title??(target?debts.find(d=>d.id===target)?.title+' ödemesi':'')}/></label>
         <label>Tür<select value={kind} onChange={e=>setKind(e.target.value as Rule['kind'])}>{Object.entries(ruleKinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-        <label>İlk tarih<input required name="date" type="date" min="1900-01-01" max="9996-12-31" defaultValue={rule?.date??(earliest>defaultDate?earliest:defaultDate)}/></label>
+        <label>İlk tarih<TemporalField required name="date" type="date" min="1900-01-01" max="9996-12-31" defaultValue={rule?.date??(earliest>defaultDate?earliest:defaultDate)}/></label>
         <label>Tutar (₺)<input name="amount" inputMode="decimal" required defaultValue={amount(rule?.amount)}/></label>
         {kind!=='income'&&<label className="fp-wide">{kind==='payment'?'Ödenecek borç':'Ödeme kaynağı'}
           <select key={kind} name="target" required={kind==='payment'} defaultValue={target??''}>

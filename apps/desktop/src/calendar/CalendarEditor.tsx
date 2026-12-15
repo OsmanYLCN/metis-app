@@ -1,3 +1,5 @@
+import {TemporalField} from '../ui/TemporalField';
+import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState} from 'react';
 import {Trash2,X} from 'lucide-react';
 import {EventPlanning} from '../planning/EventPlanning';
@@ -45,10 +47,10 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
       .catch(()=>{if(live)setOverlap('Saat çakışması kontrol edilemedi.')}),220);
     return ()=>{live=false;clearTimeout(timer)};
   },[owner.projectRef,owner.userId,base?.id,start,end,day,plan.timeZone]);
-  function discard(){
-    return !busy&&(!changed||window.confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'));
+  async function discard(){
+    return !busy&&(!changed||await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Kaydetmeden devam et'));
   }
-  function cancel(){if(discard())close()}
+  async function cancel(){if(await discard())close()}
   function setPlan(next:EventPlan){
     const block=next.category==='block';
     const startTime=block?start||'09:00':start;
@@ -61,7 +63,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
     try{updated(await action())}
     catch(e){setError(e instanceof Error?e.message:'İşlem tamamlanamadı.');setBusy(false)}
   }
-  function save(){
+  async function save(){
     if(!draft.title.trim()||busy||deleting)return;
     if(moving&&series&&occurrence){
       if(!move||dirty){setError('Tek tarihi taşımak için seri değişikliklerini geri al ve yeni tarihi seç.');return}
@@ -70,7 +72,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
     if(end&&start&&end<=start){setError('Bitiş saati başlangıçtan sonra olmalı.');return}
     if(plan.recurrence.until&&plan.recurrence.until<day){setError('Tekrar bitişi etkinlikten önce olamaz.');return}
     if(base?.plan?.exceptions.length&&!plan.exceptions.length&&
-      !window.confirm('Serideki özel tarihler kaldırılacak. Devam edilsin mi?'))return;
+      !await confirmAction('Serideki özel tarihler kaldırılacak. Devam edilsin mi?','Tarihleri kaldır'))return;
     void run(async()=>{
       const next={...draft,title:draft.title.trim()};
       const result=base?await saveEvent(owner,base,next):await createEvent(owner,editor.id,next);
@@ -95,7 +97,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
       <fieldset disabled={busy||deleting} className="cal-fields">
         <input autoFocus className="cal-title-input" aria-label="Başlık" placeholder="Etkinlik adı" required maxLength={200}
           value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
-        <div className="cal-pair"><label>Tarih<input type="date" required value={day} min="1900-01-01" max="9998-12-31"
+        <div className="cal-pair"><label>Tarih<TemporalField type="date" required value={day} min="1900-01-01" max="9998-12-31"
           onChange={e=>setDraft({...draft,eventDate:e.target.value,plan:{...plan,exceptions:[]}})}/></label>
           <label className="cal-all"><input type="checkbox" checked={!time} disabled={plan.category==='block'} onChange={e=>{
             setTime(!e.target.checked);
@@ -103,12 +105,12 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
           }}/> Tüm gün</label></div>
         {time&&<>
           <div className="cal-pair">
-            <label>Başlangıç<input type="time" required value={start??''} onChange={e=>{
+            <label>Başlangıç<TemporalField type="time" required value={start??''} onChange={e=>{
               const next=e.target.value;
               const duration=start&&end&&end>start?minutes(end)-minutes(start):60;
               setDraft({...draft,startTime:next||null,endTime:next&&(end||plan.category==='block')?finishAt(next,duration):null});
             }}/></label>
-            <label>Bitiş<input type="time" required={plan.category==='block'} disabled={!start} value={end??''}
+            <label>Bitiş<TemporalField type="time" required={plan.category==='block'} disabled={!start} value={end??''}
               onChange={e=>setDraft({...draft,endTime:e.target.value||null})}/></label>
           </div>
           {start&&<div className="cal-durations">{[15,30,60,90].map(n=>
@@ -117,14 +119,14 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
           {overlap&&<small role="status">{overlap}</small>}
         </>}
         <EventPlanning owner={owner} disabled={busy} plan={plan} onChange={setPlan}/>
-        {plan.taskId&&<button className="text-button" type="button" onClick={()=>{if(discard()){close();onTask(plan.taskId!)}}}>Bağlı görevi aç ↗</button>}
+        {plan.taskId&&<button className="text-button" type="button" onClick={async ()=>{if(await discard()){close();onTask(plan.taskId!)}}}>Bağlı görevi aç ↗</button>}
         <details open={!!editor.draft.details}><summary>Not {draft.details&&'· '+draft.details.length}</summary>
           <textarea aria-label="Not" rows={3} maxLength={5000} value={draft.details} onChange={e=>setDraft({...draft,details:e.target.value})}/></details>
         {series&&occurrence&&dirty&&<small>Kaydettiğinde değişiklik tüm seriye uygulanır.</small>}
         {series&&occurrence&&date&&<fieldset className="cal-single" disabled={dirty||busy}>
           <legend>Yalnızca {label(date,{day:'numeric',month:'long',year:'numeric'})}</legend>
           <label>Yeni tarih · {plan.timeZone==='floating'?deviceZone():plan.timeZone}
-            <input type="date" value={move} onChange={e=>setMove(e.target.value)}/></label>
+            <TemporalField type="date" value={move} onChange={e=>setMove(e.target.value)}/></label>
           <div>
           {moving&&<button type="button" className="text-button" onClick={()=>setMove(special?.movedDate??date)}>Taşımaktan vazgeç</button>}
           <button className="text-button" type="button" disabled={moving} onClick={()=>changeOccurrence(true)}>Bu tekrarı atla</button></div>

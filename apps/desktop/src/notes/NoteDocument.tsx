@@ -1,3 +1,4 @@
+import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState} from 'react';
 import {Archive,ArrowLeft,BookOpen,Check,Columns2,Copy,Download,Ellipsis,History,Paperclip,PenLine,Pin,Search,SlidersHorizontal,Trash2,Undo2,X} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -46,9 +47,9 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
     if(finder)form.current?.querySelector<HTMLInputElement>('.notes-find input')?.focus();
   },[finder]);
 
-  function abandon(){
+  async function abandon(){
     return !lock.current&&((!dirty&&!document.querySelector('.note-attachments[data-workspace-dirty="true"]'))||
-      window.confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'));
+      await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Kaydetmeden devam et'));
   }
   async function save(){
     if(!valid){form.current?.querySelector<HTMLInputElement>('.note-title')?.focus();return}
@@ -71,8 +72,8 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
   function change(body:string){
     setDraft({...draft,body});
   }
-  function restoreVersion(){
-    if(!historical||!abandon())return;
+  async function restoreVersion(){
+    if(!historical||!await abandon())return;
     setDraft(historical.payload);setTags(historical.payload.library.tags.join(', '));
     setRestore(true);setMode('edit');setError('');setNotice('Bu sürüm taslakta. Uygulamak için Kaydet.');
     if(history.current)history.current.open=false;
@@ -96,7 +97,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
       }
     }}>
       <div className="note-top">
-        <button className="text-button" type="button" aria-label="Kapat" title="Notlara dön" disabled={busy} onClick={()=>{if(abandon())close()}}><ArrowLeft size={16}/> Notlar</button>
+        <button className="text-button" type="button" aria-label="Kapat" title="Notlara dön" disabled={busy} onClick={async ()=>{if(await abandon())close()}}><ArrowLeft size={16}/> Notlar</button>
         <span className="note-state" role="status">{!busy&&!dirty&&record.digest&&<Check size={14}/>}{state}</span>
         <button type="button" className="icon-button" aria-label="Sabitle" title="Sabitle" aria-pressed={draft.pinned} onClick={()=>setDraft({...draft,pinned:!draft.pinned})}><Pin size={16} fill={draft.pinned?'currentColor':'none'}/></button>
         <button type="button" className="icon-button" aria-label="Bul ve değiştir" title="Bul ve değiştir (Ctrl+F)" aria-expanded={finder} onClick={()=>setFinder(!finder)}><Search size={16}/></button>
@@ -104,7 +105,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
           onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
           <summary title="Diğer işlemler" aria-label="Diğer işlemler"><Ellipsis size={18}/></summary>
           <div className="note-dropdown" onClick={()=>{if(menu.current)menu.current.open=false}}>
-            <button type="button" disabled={busy} onClick={()=>{if(abandon())copy({...payload,library:{...payload.library,lifecycle:'active'}})}}><Copy size={15}/>Kopyasını oluştur</button>
+            <button type="button" disabled={busy} onClick={async ()=>{if(await abandon())copy({...payload,library:{...payload.library,lifecycle:'active'}})}}><Copy size={15}/>Kopyasını oluştur</button>
             <button type="button" disabled={!valid} onClick={()=>void download()}><Download size={15}/>Markdown dışa aktar</button>
             {!!record.history?.length&&<button type="button" onClick={()=>{if(history.current){history.current.open=true;history.current.scrollIntoView({block:'center'})}}}><History size={15}/>Sürüm geçmişi</button>}
             <hr/>

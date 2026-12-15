@@ -134,12 +134,20 @@ pub fn create_planned(path:&Path,owner:&TaskOwner,id:&str,title:&str,due:Option<
     Ok(task)
 }
 pub fn set_completed(path: &Path, owner: &TaskOwner, id: &str, completed: bool) -> Result<Task, TaskError> {
+    set_completed_checked(path, owner, id, completed, None)
+}
+
+pub fn set_completed_checked(path: &Path, owner: &TaskOwner, id: &str, completed: bool, expected: Option<&str>) -> Result<Task, TaskError> {
     owner.validate()?;
     let plan_cache=super::inbox::open(path)?;let _plan_lock=Transaction::begin(&plan_cache)?;super::outbound::ensure_no_plan(&plan_cache,owner,id)?;
     if !valid_id(id) { return Err(TaskError::InvalidInput); }
     let (db, _) = connect(path)?;
     let transaction = Transaction::begin(&db)?;
     let current = find(&db, owner, id)?;
+    // Validate the undo against the same snapshot that will be written.
+    if expected.is_some_and(|stamp| current.updated_at != stamp || current.completed == completed) {
+        return Err(TaskError::Conflict);
+    }
     if current.completed == completed { transaction.commit()?; return Ok(current); }
     let keys = [&owner.project_ref[..], &owner.user_id[..], id];
     // The local checkbox and its durable intent must survive a crash together.

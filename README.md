@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.68.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.70.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -38,12 +38,25 @@ Yeni hesaplarda ilk girişte iki adımlı kurulum açılır. Hazır bir düzen s
 
 Kişisel düzen, favori bağlantıları, fotoğraf ve görünen ad bu cihazda hesap başına saklanır. Bunlar yerel veritabanı yedeklerine veya bulut eşitlemesine dahil değildir. Önceki ortak menü düzeni başlangıçta korunur. Tema aynı Windows profilinde ortaktır.
 
+### Günlük kullanım
+
+Hızlı ekle’nin yanındaki oktan kayıt türünü seçebilirsin. Tarih ve saat alanlarına doğrudan yazabilir veya alanın sağındaki simgeyle seçiciyi açabilirsin.
+
+Sol menüde bir bölüme sağ tıklayarak sırasını ve açılış sayfasını değiştir. Görev satırlarında düzenleme ve kopyalama, dosyalarda favorilere ekleme ve dışa aktarma gibi işlemlere aynı şekilde ulaşabilirsin.
+
+Görev tamamlama veya yeniden açma, dosya favorileri ve sol menüde sağ tıkla yapılan düzen değişiklikleri için kısa süreli **Geri al** seçeneği görünür. Bu seçenek son bildirime bağlıdır ve sayfadan ayrıldığında kapanır. Silme işlemlerini kapsamaz.
+
 ### Klavye kısayolları
 
 | Kısayol | İşlev |
 | --- | --- |
 | `Ctrl + K` | Ayrıntılı aramayı ve komutları açar. |
 | `Ctrl + Shift + A` | Hızlı ekleme formunu açar. Varsayılan kayıt türünü Ayarlar’dan seçebilirsin. |
+| `Ctrl + 1` ile `Ctrl + 7` | Genel bakışı veya sol menüdeki sırasına göre görünür bir bölümü açar. |
+| `Ctrl + ,` / `Ctrl + /` | Ayarları veya klavye kısayollarını açar. |
+| `Shift + F10` | Odaktaki menü öğesi, görev veya dosya için işlem menüsünü açar. |
+| `Alt + ↓` | Tarih ve saat alanlarında seçiciyi açar. |
+| `Ctrl + Z` | Yazı alanı dışında son bildirimdeki geri alma işlemini çalıştırır. |
 | `Ctrl + B` | Sol menüyü daraltır veya genişletir. |
 | `Alt + ←` / `Alt + →` | Ziyaret ettiğin sayfalar arasında geri veya ileri gider. |
 | `Ctrl + S` | Açık notu veya desteklenen düzenleme formunu kaydeder. |

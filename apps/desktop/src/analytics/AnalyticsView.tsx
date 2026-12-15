@@ -1,3 +1,4 @@
+import {TemporalField} from '../ui/TemporalField';
 import {label,moveDate} from '../calendar/calendarModel';
 import {Meter,Pages} from '../cadence/TrackingUI';
 import {totals} from '../cadence/trackingModel';
@@ -94,7 +95,7 @@ function Board({ owner, navigate,area,initialMonth,defaultMonths }: Filter & {de
     <div className="workspace-toolbar"><div><h2>{area==='tasks'?'Görev özeti':area==='tracking'?'İlerleme':'Gelir ve gider raporu'}</h2>{area!=='tracking'&&<p>Bu cihazdaki kayıtlardan hesaplanan görünüm.</p>}</div><button className="secondary-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={15}/> Yenile</button></div>
     {area==='finance'&&<div className="period-controls"><label>Finans dönemi<select value={period} onChange={e=>setPeriod(Number(e.target.value))}>
       {[3,6,12].map(n=><option value={n} key={n}>{n} ay</option>)}</select></label>
-      <label>Bitiş ayı<input type="month" min="1901-01" max="9999-12" value={end} onChange={e=>{if(e.target.validity.valid&&/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value))setEnd(e.target.value)}}/></label>
+      <label>Bitiş ayı<TemporalField type="month" min="1901-01" max="9999-12" value={end} onChange={e=>{if(e.target.validity.valid&&/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value))setEnd(e.target.value)}}/></label>
       <button className="text-button" onClick={()=>setEnd(monthKey(new Date()))}>Bu aya dön</button>
     </div>}
     {error && <p className="workspace-error" role="alert">{error}</p>}

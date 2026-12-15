@@ -1,3 +1,4 @@
+import {notifyError,confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useSyncExternalStore} from 'react';
 import {loginStore} from '../identity/login';
 import {loginSettings} from '../identity/config';
@@ -11,7 +12,7 @@ export function DesktopRuntime({navigate}:{navigate:(route:string)=>void}){
  useEffect(()=>{
   if(!window.__TAURI__)return;
   bindDesktopSession(loginSettings.kind==='ready'?loginSettings.config:undefined,loginStore.getSnapshot());
-  const exit=()=>{if(document.querySelector('[data-workspace-dirty="true"]')&&!window.confirm('Kaydedilmemiş değişiklikler var. Metis tamamen kapatılsın mı?'))return;void window.__TAURI__!.core.invoke('desktop_exit').catch(()=>window.alert('Metis kapatılamadı. Tekrar dene.'));};
+  const exit=async ()=>{if(document.querySelector('[data-workspace-dirty="true"]')&&!await confirmAction('Kaydedilmemiş değişiklikler var. Metis tamamen kapatılsın mı?','Metis’i kapat'))return;void window.__TAURI__!.core.invoke('desktop_exit').catch(()=>notifyError('Metis kapatılamadı. Tekrar dene.'));};
   const open=()=>navigation.current('Notifications');
   window.addEventListener('metis-request-exit',exit);window.addEventListener('metis-open-notifications',open);
   return()=>{window.removeEventListener('metis-request-exit',exit);window.removeEventListener('metis-open-notifications',open);};

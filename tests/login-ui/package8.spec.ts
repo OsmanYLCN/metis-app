@@ -12,6 +12,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
    }
  }
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const changedTasks=new Map<string,any>();
  const created:any[]=[];
  const goals:any[]=[];
  let financePlan:any=null;
@@ -61,6 +62,12 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      case 'notes_list':return {items:[],total:0,hasMore:false,collections:[],tags:[]};
      case 'work_catalog':return {items:[],hasMore:false};
      case 'outbox_statuses':return args.taskIds.map((taskId:string)=>({taskId,phase:'localOnly',revision:null}));
+     case 'tasks_set_completed':{
+       const saved=changedTasks.get(args.id);
+       if(args.expectedUpdatedAt&&args.expectedUpdatedAt!==saved.updatedAt)throw Error('stale');
+       const next={...saved,completed:args.completed,updatedAt:new Date().toISOString()};
+       changedTasks.set(args.id,next);return next;
+     }
      case 'tasks_list':{
        const f=args.filters;
        if(f?.date==='all'||f?.date==='range'){
@@ -72,7 +79,8 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
            ['Aylık bütçeyi gözden geçir',4,0],['Fotoğrafları yedekle',null,0]
          ].map(([title,d,priority],i)=>({id:(i+1).toString().repeat(32),title:String(title),dueDate:d===null?null:day(Number(d)),
            priority,completed:false,projectId:null,createdAt:day(-5),updatedAt:day(-2)}));
-         const items=rows.filter(t=>t.title.toLowerCase().includes(f.query.toLowerCase())&&
+         for(const row of rows)if(!changedTasks.has(row.id))changedTasks.set(row.id,row);
+         const items=rows.map(row=>changedTasks.get(row.id)).filter(t=>t.title.toLowerCase().includes(f.query.toLowerCase())&&
            (f.date==='all'||t.dueDate&&t.dueDate>=f.today&&t.dueDate<=f.week)&&
            (f.priority==='all'||f.priority==='critical'&&t.priority===3));
          if(f.sort==='latestDue')items.sort((a,b)=>(b.dueDate||'').localeCompare(a.dueDate||''));
@@ -205,9 +213,9 @@ test('personal layout, account-scoped search, quick capture, history and analyti
        await page.setViewportSize({width:760,height:620});
        await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
        await page.setViewportSize({width:1140,height:740});
-       page.once('dialog',dialog=>dialog.accept());
      }
      await page.getByRole('button',{name:'Kapat',exact:true}).first().click();
+     if(file==='notes')await page.locator('.metis-confirm .primary-button').click();
      await expect(page.locator(selector)).toBeVisible();
    }
  }
@@ -282,8 +290,8 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  const before=fixture.scans;
  await page.keyboard.press('Control+Shift+A');
  const quick=page.locator('.quick-add');await quick.getByLabel('Başlık').fill('Yeni görev');
- page.once('dialog',dialog=>dialog.dismiss());
  await page.keyboard.press('Escape');
+ await page.locator('.metis-confirm .secondary-button').click();
  await expect(quick.getByLabel('Başlık')).toHaveValue('Yeni görev');
  await quick.getByLabel('Son tarih').fill('2026-12-18');await quick.getByLabel('Öncelik').selectOption('2');
  await quick.getByRole('button',{name:'Kaydet'}).click();await expect(quick.getByRole('status')).toContainText('kaydedildi');
@@ -317,8 +325,8 @@ test('personal layout, account-scoped search, quick capture, history and analyti
  await page.screenshot({path:'test-results/tasks-agenda.png',animations:'disabled'});
  await tasks.locator('.task-agenda button[title="Görev ekle"]').first().click();
  await expect(tasks.getByLabel('Son tarih')).toHaveValue(/^[0-9]{4}-/);
- page.once('dialog',d=>d.accept());
  await tasks.getByRole('button',{name:'Taslağı kapat'}).click();
+ await page.locator('.metis-confirm .primary-button').click();
  await tasks.getByRole('button',{name:'Tablo'}).click();
  await expect(tasks.getByRole('table')).toBeVisible();
  await tasks.getByRole('button',{name:'Son tarih',exact:true}).click();
@@ -508,8 +516,8 @@ test('tracking views, goal creation and statistics',async({page})=>{
  await page.getByText('Hafta içi',{exact:true}).click();
  await expect(page.locator('dialog [aria-pressed=true]')).toHaveCount(5);
  await page.screenshot({path:'test-results/tracking-routine.png'});
- page.once('dialog',d=>d.accept());
  await page.keyboard.press('Escape');
+ await page.locator('.metis-confirm .primary-button').click();
  await tabs.getByText('Hedefler').click();
  await page.getByText('Yeni hedef',{exact:true}).click();
  await page.getByLabel('Hedef adı',{exact:true}).fill('İlk yürüyüş rotam');
@@ -561,5 +569,55 @@ test('guided setup, local favorites and dashboard preferences survive reload',as
  await page.keyboard.press('Escape');
  await expect(dialog).toHaveCount(0);
  await expect(page.locator('.sidebar .nav-item')).toHaveCount(4);
+ expect(errors).toEqual([]);
+});
+
+test('shared controls support keyboard, undo, nested pickers and draft protection',async({page})=>{
+ const {errors}=await workspace(page);
+ await page.setViewportSize({width:1120,height:740});
+ const menu=page.locator('.sidebar');
+ const tasks=menu.getByRole('button',{name:'Görevler',exact:true});
+ await tasks.focus();
+ await page.keyboard.press('Shift+F10');
+ await page.getByRole('menuitem',{name:'Menüden gizle'}).click();
+ await expect(tasks).toHaveCount(0);
+ await page.keyboard.press('Control+z');
+ await tasks.click();
+ const title=page.getByRole('button',{name:'Randevuyu teyit et',exact:true});
+ await title.click({button:'right'});
+ await page.getByRole('menuitem',{name:'Tamamla'}).click();
+ await expect(page.getByLabel('Randevuyu teyit et: yeniden aç')).toBeChecked();
+ await page.locator('.metis-feedback').getByText('Geri al').click();
+ await expect(page.getByLabel('Randevuyu teyit et: tamamla')).not.toBeChecked();
+ await page.getByRole('button',{name:'Kayıt türü seç'}).click();
+ await page.getByRole('menuitem',{name:'Etkinlik'}).click();
+ const quick=page.locator('.quick-add');
+ await quick.getByLabel('Başlık').fill('Deneme');
+ await quick.getByRole('button',{name:'Tarih seç'}).click();
+ await page.locator('.metis-days button:enabled').first().click();
+ await expect(quick.locator('input[type=date]')).toHaveValue(/-01$/);
+ await quick.getByRole('button',{name:'Saat seç'}).first().click();
+ await page.locator('.metis-clock select').first().selectOption('09');
+ await page.locator('.metis-clock select').last().selectOption('15');
+ await page.locator('.metis-picker').getByText('Uygula').click();
+ await expect(quick.locator('input[type=time]').first()).toHaveValue('09:15');
+ await page.keyboard.press('Escape');
+ await page.locator('.metis-confirm .secondary-button').click();
+ await expect(quick.getByLabel('Başlık')).toHaveValue('Deneme');
+ await page.keyboard.press('Escape');
+ await page.locator('.metis-confirm .primary-button').click();
+ await expect(quick).toHaveCount(0);
+ await page.keyboard.press('Control+/');
+ await expect(page.locator('.metis-shortcuts')).toBeVisible();
+ await page.locator('.preferences').getByRole('button',{name:'Görünüm',exact:true}).click();
+ await page.getByLabel('Tema',{exact:true}).selectOption('dark');
+ await page.getByLabel('İçerik boyutu').selectOption('120');
+ await page.getByLabel('Satır aralığı').selectOption('compact');
+ await page.getByRole('switch',{name:'Hareketi azalt'}).click();
+ await expect(page.locator('.app-shell')).toHaveAttribute('data-scale','120');
+ await expect(page.locator('.app-shell')).toHaveAttribute('data-density','compact');
+ await expect(page.locator('.app-shell')).toHaveAttribute('data-reduced-motion','true');
+ await page.setViewportSize({width:780,height:610});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(errors).toEqual([]);
 });

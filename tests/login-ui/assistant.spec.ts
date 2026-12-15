@@ -63,8 +63,8 @@ const fixtureSession={phase:"signedIn",userId:"11111111-1111-4111-8111-111111111
  const settings=page.locator('.pref-content');
  await settings.getByLabel('Yanıt kaynağı').selectOption('openai');
  await expect(settings).toContainText('fixture-model');
- page.once('dialog',d=>d.accept());
  await settings.getByText('Eşitlemeye aç').click();
+ await page.locator('.metis-confirm .primary-button').click();
  await expect(settings).toContainText('Son kayıt eşitlemeye açık');
  await page.reload();
  await page.locator('.assistant-trigger').click();

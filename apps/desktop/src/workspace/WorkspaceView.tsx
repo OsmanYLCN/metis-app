@@ -1,3 +1,4 @@
+import {confirmAction} from '../ui/Interactions';
 import {NotesBoard} from '../notes/NotesBoard';
 import {WorkBoard} from '../work/WorkBoard';
 import {WorkEditor} from '../work/WorkEditor';
@@ -152,7 +153,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
     {targetError&&<p className="workspace-error" role="alert">{targetError}</p>}
     {notice && <p className="workspace-notice" role="status">{notice}</p>}
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    {!notes&&<div className="work-tabs"><button className="secondary-button" aria-pressed={!portfolio&&!editing} disabled={busy} onClick={()=>{if((!dirty&&!hasWorkDraft())||window.confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?')){discard();setPortfolio(false)}}}>Proje listesi</button><button className="secondary-button" aria-pressed={portfolio} onClick={()=>{if(!dirty&&!hasWorkDraft())setPortfolio(true);else setError('Önce açık kaydı kaydet veya vazgeç.')}}>Portföy · Arşiv · Çöp kutusu</button></div>}
+    {!notes&&<div className="work-tabs"><button className="secondary-button" aria-pressed={!portfolio&&!editing} disabled={busy} onClick={async ()=>{if((!dirty&&!hasWorkDraft())||await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Kaydetmeden devam et')){discard();setPortfolio(false)}}}>Proje listesi</button><button className="secondary-button" aria-pressed={portfolio} onClick={()=>{if(!dirty&&!hasWorkDraft())setPortfolio(true);else setError('Önce açık kaydı kaydet veya vazgeç.')}}>Portföy · Arşiv · Çöp kutusu</button></div>}
     {!notes&&portfolio?<WorkBoard owner={owner} kind="project" onOpen={id=>{if(hasWorkDraft()){setError('Önce ayrıntıları kaydet veya vazgeç.');return;}void getEntry(owner,'project',id).then(entry=>{open(entry);setPortfolio(false)}).catch(e=>setError(message(e)))}}/>:<div className="workspace-columns">
       <div className="workspace-list-panel" hidden={!!editing}>
         <label className="workspace-search"><Search size={17} /><span className="sr-only">{notes ? 'Notlarda ara' : 'Projelerde ara'}</span><input aria-label={notes ? 'Notlarda ara' : 'Projelerde ara'} value={search} maxLength={100} placeholder={notes ? 'Notlarda ara' : 'Projelerde ara'} onChange={event => setSearch(event.target.value)} /></label>
@@ -174,7 +175,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
       <div className="workspace-editor-panel" hidden={!editing}>
         {!editing ? null
           : <form onSubmit={save} className="workspace-editor">
-            <div className="workspace-editor-head"><span>{editing === 'new' ? notes ? 'YENİ NOT' : 'YENİ PROJE' : `SON GÜNCELLEME · ${new Date(editing.updatedAt).toLocaleString('tr-TR')}`}{dirty ? ' · KAYDEDİLMEDİ' : ''}</span><button type="button" className="text-button" disabled={busy} onClick={()=>{if((!dirty&&!hasWorkDraft())||window.confirm('Kaydedilmemiş değişiklikler silinsin mi?'))discard()}}>{dirty ? 'Vazgeç' : 'Kapat'}</button></div>
+            <div className="workspace-editor-head"><span>{editing === 'new' ? notes ? 'YENİ NOT' : 'YENİ PROJE' : `SON GÜNCELLEME · ${new Date(editing.updatedAt).toLocaleString('tr-TR')}`}{dirty ? ' · KAYDEDİLMEDİ' : ''}</span><button type="button" className="text-button" disabled={busy} onClick={async ()=>{if((!dirty&&!hasWorkDraft())||await confirmAction('Kaydedilmemiş değişiklikler silinsin mi?','Kaydetmeden devam et'))discard()}}>{dirty ? 'Vazgeç' : 'Kapat'}</button></div>
             <div className="workspace-quick-links">{editing!=='new'&&<button type="button" className="secondary-button" disabled={busy} onClick={duplicate}>Kopyasını oluştur</button>}</div><label htmlFor="workspace-title">{notes ? 'Not başlığı' : 'Proje adı'}</label>
             <input id="workspace-title" autoFocus value={draft.title} maxLength={200} disabled={busy} placeholder={notes ? 'Başlıksız not' : 'Projene bir ad ver'} onChange={event => setDraft({ ...draft, title: event.target.value })} />
             <div className="workspace-body-heading"><label htmlFor="workspace-body">{notes ? 'İçerik' : 'Açıklama'}</label>{notes&&<button type="button" className="text-button" aria-pressed={preview} onClick={()=>setPreview(value=>!value)}>{preview?'Düzenle':'Önizle'}</button>}</div>

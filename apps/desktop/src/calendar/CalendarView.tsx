@@ -1,3 +1,4 @@
+import {openTemporalPicker} from '../ui/TemporalField';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {ChevronDown,ChevronLeft,ChevronRight,Plus,Search,SlidersHorizontal,X} from 'lucide-react';
 import {loginStore} from '../identity/login';
@@ -143,7 +144,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
         <button className="cal-icon" aria-label={'Önceki '+unit} onClick={()=>select(moveDate(selected,view,-1))}><ChevronLeft size={18}/></button>
         <button className="cal-today" onClick={()=>select(current.day)}>Bugün</button>
         <button className="cal-icon" aria-label={'Sonraki '+unit} onClick={()=>select(moveDate(selected,view,1))}><ChevronRight size={18}/></button>
-        <div className="cal-date-picker"><button title="Tarihe git" onClick={()=>picker.current?.showPicker()}>
+        <div className="cal-date-picker"><button title="Tarihe git" onClick={e=>openTemporalPicker(picker.current,e.currentTarget)}>
           {period(selected,view,from,to)} <ChevronDown size={15}/></button>
           <input ref={picker} type="date" aria-label="Tarihe git" tabIndex={-1} min="1900-01-01" max="9998-12-31" value={selected} onChange={e=>select(e.target.value)}/>
         </div>

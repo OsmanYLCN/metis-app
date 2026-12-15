@@ -1,3 +1,4 @@
+import {TemporalField} from '../ui/TemporalField';
 import {ChevronDown,ChevronUp,Plus,X} from 'lucide-react';
 import {Picker} from '../work/WorkEditor';
 import {freshId,openRecord} from '../work/client';
@@ -50,7 +51,7 @@ export function PracticeEditor({draft,update,creating,owner,busy,error,save,clos
           {!creating&&<small>Önceki günlerde kaydettiğin adımlar korunur.</small>}
         </div>}
         <div className="tr-two">
-          <label>Başlangıç<input type="date" required value={draft.startDate} onChange={e=>update({startDate:e.target.value})}/></label>
+          <label>Başlangıç<TemporalField type="date" required value={draft.startDate} onChange={e=>update({startDate:e.target.value})}/></label>
           <label>Tekrar<select aria-label="Tekrar" value={r.frequency} onChange={e=>{
             const frequency=e.target.value as Recurrence['frequency'];
             repeat({frequency,weekdays:[],interval:1,...(frequency==='none'?{until:null,count:null}:{})})
@@ -68,7 +69,7 @@ export function PracticeEditor({draft,update,creating,owner,busy,error,save,clos
           {r.frequency!=='none'&&<>
             <label>Tekrar aralığı ({{daily:'gün',weekly:'hafta',monthly:'ay',yearly:'yıl'}[r.frequency]})<input required type="number" min={1} max={99} value={r.interval||''} onChange={e=>repeat({interval:Number(e.target.value)})}/></label>
             <div className="tr-two">
-              <label>Son tarih<input type="date" min={draft.startDate} value={r.until??''} onChange={e=>repeat({until:e.target.value||null})}/></label>
+              <label>Son tarih<TemporalField type="date" min={draft.startDate} value={r.until??''} onChange={e=>repeat({until:e.target.value||null})}/></label>
               <label>Tekrar sınırı<input type="number" min={1} max={2000} placeholder="Sınırsız" value={r.count??''} onChange={e=>repeat({count:e.target.value?Number(e.target.value):null})}/></label>
             </div>
           </>}

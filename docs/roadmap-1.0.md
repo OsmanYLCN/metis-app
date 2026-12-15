@@ -10,7 +10,7 @@ Bu belge Windows 1.0 kapsamını izler. [Önceki teslim planı](delivery-plan.md
 ## A · 0.70.0 · Kişiselleştirme ve ortak arayüz
 
 - [x] **A1 · Pre 0.68.0** Atlanabilir ilk kurulum, kişisel, iş, öğrenci, finans, günlük planlama, minimal ve özel düzenler. Tema, menü, açılış sayfası ve örnek içerik. Profil fotoğrafı, ad, soyad, görünen ad, isteğe bağlı kişisel bilgiler ve saate göre veya özel karşılama. Sürüklenebilir, genişliği ayarlanabilir bölümler, favoriler, özel kısayollar, önemli tarihler, günlük ve haftalık ilerleme, motivasyon mesajları.
-- [ ] **A2** Ortak menüler ve sağ tık işlemleri, tarih ve saat seçicileri, pencereler, iletişim kutuları, geri alma, işlem bildirimleri, anlaşılır hatalar, klavye kısayolları ve yumuşak geçişler. Tema, ölçek, yoğunluk, hareket ve sol menü ayarlarının tüm ekranlarda tutarlılığı.
+- [x] **A2 · Pre 0.70.0** Ortak menüler ve sağ tık işlemleri, tarih ve saat seçicileri, pencereler, iletişim kutuları, geri alma, işlem bildirimleri, anlaşılır hatalar, klavye kısayolları ve yumuşak geçişler. Tema, ölçek, yoğunluk, hareket ve sol menü ayarlarının tüm ekranlarda tutarlılığı.
 
 A1 düzen tercihleri ve kişisel görünüm bu cihazda hesaba özel tutulur. Eski ortak düzen yalnızca başlangıç değeri olarak okunur. Yeni kullanıcı işareti hesap kaydında saklanır. Örnek görevler geçicidir. Favoriler çalışma kayıtlarına kimlikle bağlanır. Ortak favori yönetimi B2 kapsamındadır.
 

@@ -1,3 +1,5 @@
+import {TemporalField} from '../ui/TemporalField';
+import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState} from 'react';
 import {X, Plus} from 'lucide-react';
 import {createTask,type TaskOwner,type TaskPriority} from '../tasks/client';
@@ -27,7 +29,7 @@ export function QuickAdd({owner,initial,onClose,navigate,saved}:{
    dialog.current?.showModal();input.current?.focus();
    return()=>{alive.current=false;if(previous?.isConnected)previous.focus()};
  },[]);
- function close(){if(!lock.current&&(!dirty||window.confirm('Hızlı ekleme taslağı silinsin mi?')))onClose()}
+ async function close(){if(!lock.current&&(!dirty||await confirmAction('Hızlı ekleme taslağı silinsin mi?','Taslağı sil')))onClose()}
  function reset(next:QuickKind){
    setKind(next);setBody('');setTitle('');setPriority(0);setPinned(false);setStart('');setEnd('');
    setDate(next==='event'?summaryDates().today:'');setError('');request.current='';
@@ -55,15 +57,15 @@ export function QuickAdd({owner,initial,onClose,navigate,saved}:{
    {!owner?<><p>Kayıt oluşturmak için Windows uygulamasında oturum aç.</p><button className="primary-button" onClick={()=>navigate('Settings:account')}>Hesabıma git</button></>:
    <form data-workspace-dirty={dirty||busy} aria-busy={busy} onSubmit={e=>{e.preventDefault();void save()}}>
     <fieldset disabled={busy}>
-     <div className="search-kinds">{(Object.keys(quickTypes) as QuickKind[]).map(k=><button type="button" key={k} aria-pressed={kind===k} onClick={()=>{
-       if(k!==kind&&(!dirty||window.confirm('Kayıt türünü değiştirip taslağı temizlemek istiyor musun?'))){reset(k);setResult(null)}
+     <div className="search-kinds">{(Object.keys(quickTypes) as QuickKind[]).map(k=><button type="button" key={k} aria-pressed={kind===k} onClick={async ()=>{
+       if(k!==kind&&(!dirty||await confirmAction('Kayıt türünü değiştirip taslağı temizlemek istiyor musun?','Türü değiştir'))){reset(k);setResult(null)}
      }}>{quickTypes[k]}</button>)}</div>
      <label>Başlık<input ref={input} required maxLength={200} placeholder={quickTypes[kind]+' başlığı'} value={title} onChange={e=>setTitle(e.target.value)}/></label>
      {kind!=='task'&&<label>İçerik<textarea rows={4} value={body} maxLength={kind==='event'?5000:kind==='goal'?10000:20000} onChange={e=>setBody(e.target.value)}/></label>}
      <div className="quick-fields">
-       {['task','event','goal'].includes(kind)&&<label>{kind==='event'?'Etkinlik günü':kind==='goal'?'Hedef tarihi':'Son tarih'}<input type="date" required={kind==='event'} min="0001-01-01" max="9999-12-31" value={date} onChange={e=>setDate(e.target.value)}/></label>}
+       {['task','event','goal'].includes(kind)&&<label>{kind==='event'?'Etkinlik günü':kind==='goal'?'Hedef tarihi':'Son tarih'}<TemporalField type="date" required={kind==='event'} min="0001-01-01" max="9999-12-31" value={date} onChange={e=>setDate(e.target.value)}/></label>}
        {kind==='task'&&<label>Öncelik<select value={priority} onChange={e=>setPriority(Number(e.target.value) as TaskPriority)}>{['Normal','Düşük','Yüksek','Kritik'].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></label>}
-       {kind==='event'&&<><label>Başlangıç<input type="time" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Bitiş<input type="time" value={end} onChange={e=>setEnd(e.target.value)}/></label></>}
+       {kind==='event'&&<><label>Başlangıç<TemporalField type="time" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Bitiş<TemporalField type="time" value={end} onChange={e=>setEnd(e.target.value)}/></label></>}
        {kind==='note'&&<label className="workspace-check"><input type="checkbox" checked={pinned} onChange={e=>setPinned(e.target.checked)}/> Notu sabitle</label>}
      </div>
      {kind==='event'&&<small>Saatleri boş bırakırsan tüm gün olarak kaydedilir.</small>}

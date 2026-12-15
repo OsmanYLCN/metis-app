@@ -51,12 +51,12 @@ export async function readLocalStorage(
 
 export function storageMessage(code: string): string {
   switch (code) {
-    case 'busy': return 'Yerel alan başka bir işlem tarafından kullanılıyor. Birazdan tekrar dene.';
+    case 'busy': return 'Kayıtlar şu anda başka bir işlemde kullanılıyor. Birkaç saniye sonra tekrar dene.';
     case 'newerSchema': return 'Bu veri alanı daha yeni bir sürüme ait. Uygulamayı güncelle.';
-    case 'corrupt': return 'Yerel dosya okunamadı. Veriler silinmedi veya sıfırlanmadı.';
-    case 'invalidSchema': return 'Yerel veri yapısı doğrulanamadı. Mevcut dosya korunuyor.';
-    case 'migrationFailed': return 'Yerel alan hazırlanamadı; tamamlanmayan değişiklikler geri alındı.';
+    case 'corrupt': return 'Kayıt dosyası okunamadı. Dosyayı silme. Ayarlar → Veri ve yedekler bölümünden son yedeğini kontrol et.';
+    case 'invalidSchema': return 'Bu sürüm kayıt dosyasını tanıyamadı. Dosya korunuyor. Metis’in güncel sürümüyle tekrar dene.';
+    case 'migrationFailed': return 'Kayıtlar yeni sürüme hazırlanamadı. Değişiklikler geri alındı. Diskte boş yer olduğunu kontrol edip Metis’i yeniden aç.';
     case 'timeout': return 'Yerel alan henüz yanıt vermedi. Tekrar kontrol edebilirsin.';
-    default: return 'Yerel alana erişilemiyor. Klasörün erişilebilir olduğunu kontrol et.';
+    default: return 'Bu cihazdaki kayıtlara ulaşılamadı. Diskte boş yer olduğunu ve veri klasörüne erişebildiğini kontrol et.';
   }
 }

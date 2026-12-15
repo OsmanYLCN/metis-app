@@ -31,7 +31,7 @@ async function invoke(command: string, args: Record<string, unknown>): Promise<u
     if (error === 'invalidInput') throw new Error('Görev başlığı 1–200 karakter olmalı; kontrol karakteri içermemeli.');
     if (error === 'notFound') throw new Error('Görev bulunamadı. Listeyi yenile.');
     if (error === 'recoveryRequired') throw new Error('Yedekten geri yükleme sonrası buluta gönderim duraklatıldı. Ayarlar → Veri ve yedekler ekranını aç.');
-    if (error === 'conflict') throw new Error('Görev değişmiş olabilir. İptal edip listeyi yenile, ardından tekrar dene.');
+    if (error === 'conflict') throw new Error('Görev değişmiş veya eşitleniyor olabilir. Listeyi yenile ve güncel durumunu kontrol et.');
     if (isObject(error) && typeof error.storage === 'string') throw new Error(storageMessage(error.storage));
     throw new Error('İşlem doğrulanamadı. Aynı işlemi tekrar deneyebilir veya listeyi yenileyebilirsin.');
   } finally { clearTimeout(timer); }
@@ -126,8 +126,8 @@ export async function confirmTaskAction(owner: TaskOwner, action: PendingAction,
 export async function createTask(owner: TaskOwner, id: string, title: string, plan?: {dueDate:string|null;priority:TaskPriority}): Promise<Task> {
   return parseTask(await invoke('tasks_create', { owner, id, title, ...plan }));
 }
-export async function completeTask(owner: TaskOwner, id: string, completed: boolean): Promise<Task> {
-  return parseTask(await invoke('tasks_set_completed', { owner, id, completed }));
+export async function completeTask(owner: TaskOwner, id: string, completed: boolean, expectedUpdatedAt?: string): Promise<Task> {
+  return parseTask(await invoke('tasks_set_completed', { owner, id, completed, expectedUpdatedAt }));
 }
 export async function setTaskPlanning(owner: TaskOwner, id: string, projectId: string | null, dueDate: string | null, priority: TaskPriority): Promise<Task> {
   return parseTask(await invoke('tasks_set_planning', { owner, id, projectId, dueDate, priority }));

@@ -90,8 +90,8 @@ test('projects keep descriptions and status across navigation', async ({ page })
   await expect(page.getByLabel('Durum')).toHaveValue('paused');
   await expect(page.getByLabel('Açıklama')).toHaveValue('İlk sürümü hazırla');
   await page.getByLabel('Açıklama').fill('Kaydedilmemiş değişiklik');
-  page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', { name: 'Notlar', exact: true }).click();
+  await page.locator('.metis-confirm .secondary-button').click();
   await expect(page.getByRole('heading', { name: 'Projeler', exact: true })).toBeVisible();
   expect(rows.size).toBe(1);
 });

@@ -1,3 +1,4 @@
+import {confirmAction} from '../ui/Interactions';
 import {today} from './money';
 import {PlanView} from './PlanView';
 import './plan.css';
@@ -15,8 +16,8 @@ export function FinanceView({view,rememberMonth,onAccount,initialMonth='',initia
  const planner=mode==='rules'||(view==='overview'&&mode!=='actual')||['debts','salaries','settings'].includes(view);
  return <div className="finance-space" key={owner.projectRef+':'+owner.userId}>
    {tabs.length>0&&<nav className="fp-tabs" aria-label="Finans görünümü">{tabs.map(([id,label])=>
-     <button key={id} aria-current={mode===id?'page':undefined} onClick={()=>{
-       if(mode!==id&&(!document.querySelector('.finance-space [data-workspace-dirty=true]')||window.confirm('Kaydedilmemiş değişikliklerden vazgeçilsin mi?'))){setMode(id)}
+     <button key={id} aria-current={mode===id?'page':undefined} onClick={async ()=>{
+       if(mode!==id&&(!document.querySelector('.finance-space [data-workspace-dirty=true]')||await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Kaydetmeden devam et'))){setMode(id)}
      }}>{label}</button>)}</nav>}
    {planner?<PlanView owner={owner} month={month} select={change} view={mode==='main'?view:mode} overview={()=>setMode('main')}/>:
      <MoneyBoard view={view} rememberMonth={change} owner={owner} initialMonth={month} initialId={initialId}/>}

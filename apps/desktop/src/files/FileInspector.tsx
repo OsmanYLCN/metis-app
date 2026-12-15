@@ -1,3 +1,4 @@
+import {confirmAction} from '../ui/Interactions';
 import {isPreview} from '../distribution';
 import {useEffect,useRef,type ReactNode} from 'react';
 import {CloudUpload,Download,RotateCcw,Trash2,X} from 'lucide-react';
@@ -24,8 +25,8 @@ export function FileInspector({owner,record,draft,update,busy,dirty,close,save,l
     if(creating)node.querySelector('input')?.focus();
     return ()=>node.close();
   },[creating]);
-  function toggleTrash(){
-    if(!trash&&!window.confirm('“'+record.payload.title+'” çöp kutusuna taşınsın mı?'+(file?'':' İçindekiler silinmez.')))return;
+  async function toggleTrash(){
+    if(!trash&&!await confirmAction('“'+record.payload.title+'” çöp kutusuna taşınsın mı?'+(file?'':' İçindekiler silinmez.'),'Çöp kutusuna taşı'))return;
     save({...draft,lifecycle:trash?'active':'trashed'});
   }
   return <dialog className="library-dialog" ref={dialog} aria-labelledby="library-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>

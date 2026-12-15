@@ -15,11 +15,17 @@ function dateText(date:string, today:string, tomorrow:string) {
 type Props = {
   layout: Layout; tasks: Task[]; projects: Entry[]; cloud:Record<string,CloudStatus>;
   today:string; tomorrow:string; locked:boolean; sort:Filters['sort'];
+  context?:(event:React.MouseEvent|React.KeyboardEvent,task:Task)=>void;
   onSort:(value:Filters['sort'])=>void; onToggle:(task:Task)=>void; onOpen:(task:Task)=>void;
   onNew:(date:string)=>void; actions:(task:Task)=>ReactNode; editor:(task:Task)=>ReactNode;
 };
 
-export function TaskResults({layout,tasks,projects,cloud,today,tomorrow,locked,sort,onSort,onToggle,onOpen,onNew,actions,editor}:Props) {
+export function TaskResults({layout,tasks,projects,cloud,today,tomorrow,locked,sort,context,onSort,onToggle,onOpen,onNew,actions,editor}:Props) {
+  function menu(task:Task){
+    if(locked||!context)return {};
+    return {onContextMenu:(e:React.MouseEvent)=>context(e,task),
+      onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))context(e,task)}};
+  }
   const projectNames = new Map(projects.map(p=>[p.id,p.title]));
   function title(task:Task) {
     const phase = cloud[task.id]?.phase;
@@ -49,7 +55,7 @@ export function TaskResults({layout,tasks,projects,cloud,today,tomorrow,locked,s
     </span>;
   }
   function row(task:Task) {
-    return <li key={task.id} className={task.completed?'is-complete':''}>
+    return <li key={task.id} {...menu(task)} className={task.completed?'is-complete':''}>
       {title(task)}
       <div className="task-facts">{project(task)}{task.priority!==0&&priority(task)}{layout==='list'&&date(task)}</div>
       {actions(task)}{editor(task)}
@@ -95,7 +101,7 @@ export function TaskResults({layout,tasks,projects,cloud,today,tomorrow,locked,s
       <tbody>{tasks.map(task=>{
         const form=editor(task);
         return <Fragment key={task.id}>
-        <tr className={task.completed?'is-complete':''}>
+        <tr {...menu(task)} className={task.completed?'is-complete':''}>
           <td>{title(task)}</td><td>{project(task)||'—'}</td><td>{date(task)||'—'}</td><td>{priority(task)}</td>
           <td><time dateTime={task.createdAt}>{new Date(task.createdAt).toLocaleDateString('tr-TR')}</time></td>
           <td>{actions(task)}</td>
