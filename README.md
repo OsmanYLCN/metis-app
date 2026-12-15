@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.66.1** · Ön sürüm · Türkçe
+**Windows masaüstü v0.68.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -14,7 +14,7 @@ Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir a
 
 Görseller Windows arayüzünden örnek kayıtlarla alındı. Tam boyutta incelemek için bir görsele tıkla.
 
-[Başlarken](#başlarken) · [Özellikler](#özellikler) · [Veriler ve yedekler](#veriler-ve-yedekler) · [Geliştirici kurulumu](#geliştirici-kurulumu) · [Mimari](#mimari)
+[1.0 yol haritası](docs/roadmap-1.0.md) · [Başlarken](#başlarken) · [Özellikler](#özellikler) · [Veriler ve yedekler](#veriler-ve-yedekler) · [Geliştirici kurulumu](#geliştirici-kurulumu) · [Mimari](#mimari)
 
 ## Başlarken
 
@@ -26,6 +26,17 @@ Elinde yapılandırılmış bir `Metis.exe` varsa Windows’ta **WebView2** ve *
 2. **Giriş yap** veya **Hesap oluştur** ile kaydol. İlk girişte internet gerekir. E-posta doğrulaması istenirse gelen bağlantıyı açıp Metis’e dön.
 3. **Hızlı ekle** ile bir görev oluştur ve bugünün tarihini seç. Görevin hem görev listende hem takvimde görünür.
 4. **Genel bakış → Bölümleri düzenle** ile görmek istediğin bölümleri seç ve sırala. **Ayarlar → Sol menü** ile sık kullandığın sayfaları öne al.
+
+### Çalışma alanını kendine göre düzenle
+
+Yeni hesaplarda ilk girişte iki adımlı kurulum açılır. Hazır bir düzen seçebilir, kendi düzenini oluşturabilir veya kurulumu atlayabilirsin. Örnek gün içindeki görevler hesabına eklenmez. Kuruluma dönmek için **Ayarlar → Genel → Kurulumu aç** yolunu kullan. Düzeni uyguladığında seçtiğin açılış sayfasına geçersin.
+
+- **Ayarlar → Hesap** bölümünde ad ve soyadı güncelleyebilirsin. Profil fotoğrafını, görünen adını ve kısa bilgini bu cihaza özel belirleyebilirsin.
+- **Genel bakış → Bölümleri düzenle** ile bölümleri sürükle veya oklarla sırala. Tam ve yarım genişlik arasında geçiş yap. Dar pencerelerde bölümler tek sütuna geçer. Saate göre selamlama, özel karşılama metni, günün mesajı ve hızlı işlem sırası da burada ayarlanır.
+- **Genel bakış → Yıldız** ile görev, proje, not, hedef ve etkinliklerde ara. En fazla 12 favori seçebilirsin. Birini favorilerden kaldırdığında asıl kayıt korunur.
+- **Bugünkü ilerleme** ve haftalık grafik, görevlerin son tarihlerine göre hesaplanır. **Yaklaşan tarihler** önümüzdeki yedi günden en fazla beş görev, etkinlik veya hedef gösterir.
+
+Kişisel düzen, favori bağlantıları, fotoğraf ve görünen ad bu cihazda hesap başına saklanır. Bunlar yerel veritabanı yedeklerine veya bulut eşitlemesine dahil değildir. Önceki ortak menü düzeni başlangıçta korunur. Tema aynı Windows profilinde ortaktır.
 
 ### Klavye kısayolları
 

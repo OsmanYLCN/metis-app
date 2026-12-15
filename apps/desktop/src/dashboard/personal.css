@@ -1,0 +1,80 @@
+.setup-dialog{
+  width:min(588px,calc(100vw - 52px));max-height:calc(100dvh - 104px);margin:auto;padding:0 30px;
+  border:1px solid var(--border-strong);border-radius:18px;background:var(--page);color:var(--text);
+  box-shadow:0 22px 90px #0004;overscroll-behavior:contain;
+}
+.setup-dialog::backdrop{background:#090a0c88;backdrop-filter:blur(5px)}
+.setup-top,.setup-dialog footer,.setup-line,.setup-menu,.photo-row,.welcome-line,.favorite-entry{
+  display:flex;align-items:center;gap:12px;
+}
+.setup-top,.setup-dialog footer{position:sticky;z-index:1;background:var(--page);padding:18px 0}
+.setup-top{top:0;font-size:15px;font-weight:600;border-bottom:1px solid var(--border)}
+.setup-top span,.setup-dialog small,.personal-options small,.favorite-picker small{color:var(--muted);font-weight:450;font-size:12px}
+.setup-top .text-button,.setup-dialog footer .primary-button{margin-left:auto}
+.setup-dialog footer{bottom:0;border-top:1px solid var(--border)}
+.setup-dialog footer .primary-button{gap:12px}
+.setup-step{padding:22px 0}
+.setup-step h2{margin:0;font-size:22px;letter-spacing:-.65px;outline:none}
+.setup-step p{margin:8px 0 18px;color:var(--muted);font-size:14px;line-height:1.55}
+.setup-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.setup-options button,.setup-menu button,.layout-editor .width-button{
+  background:transparent;color:var(--text);border:1px solid transparent;border-radius:8px;
+  display:flex;align-items:center;text-align:left;font-size:14px;gap:10px;padding:10px;
+}
+.setup-options span{flex:1}
+.setup-options small{display:block;margin-top:4px;line-height:1.35}
+.setup-options button>svg,.setup-menu button>svg{flex:none}
+.setup-options button:last-child{grid-column:1/-1}
+.setup-options button:hover,.setup-menu button:hover,.layout-editor .width-button:hover{background:var(--accent-soft)}
+.setup-options button[aria-pressed=true],.setup-menu button[aria-pressed=true],.layout-editor .width-button[aria-pressed=true]{
+  background:var(--accent-soft);border-color:var(--border-strong)
+}
+.setup-menu{flex-wrap:wrap;gap:6px;margin:10px 0 16px}
+.setup-menu button{font-size:13px;padding:8px 10px;border-color:var(--border);gap:7px}
+.setup-menu button[aria-pressed=false]{color:var(--muted)}
+.setup-line,.personal-fields>label{min-height:50px;justify-content:space-between;font-size:14px}
+.setup-line :is(input,select),.personal-fields input:not([hidden]),.favorite-picker input{
+  padding:8px 10px;min-height:36px;color:var(--text);font-size:14px;background:var(--surface);
+  border:1px solid var(--border-strong);border-radius:8px;width:min(230px,54%);min-width:0;
+}
+.setup-dialog .sample-toggle{margin-top:10px}
+.setup-sample{margin-top:12px;display:grid;gap:10px;font-size:14px}
+.setup-sample label,.personal-options label{display:flex;align-items:center;gap:8px;font-size:14px}
+.setup-sample input,.personal-options input{accent-color:var(--text)}
+.setup-sample progress,.day-meter{accent-color:var(--text);width:100%;height:10px}
+.day-meter{display:block;margin:12px 0}
+.personal-fields{margin:24px 0}
+.personal-fields h3,.favorite-list h2{margin:0;font-size:16px;font-weight:600}
+.photo-row{margin:14px 0;flex-wrap:wrap}
+.photo-row img,.profile-link img{width:54px;height:54px;border-radius:50%;object-fit:cover;display:block}
+.profile-link{border:0;background:none;padding:0;border-radius:50%}
+.welcome-line h1{min-width:0}
+.personal-fields>label{display:flex;align-items:center;gap:15px}
+.personal-fields input:not([hidden]){width:min(380px,64%)}
+.personal-options{display:grid;gap:12px;padding-bottom:12px}
+.personal-options .setup-line input{width:min(340px,58%);height:auto}
+.personal-options summary{cursor:pointer;font-size:14px;font-weight:550;margin:5px 0 12px}
+.layout-editor .width-button{min-width:56px;justify-content:center;padding:6px;font-size:12px;border-color:var(--border)}
+.main-layout .product-overview .widget-grid>.widget[data-wide=false] .overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+.main-layout .product-overview .widget-grid>.widget[data-wide=false] .overview-metrics button:nth-child(odd){border-left:0}
+.main-layout .overview-toolbar .dashboard-actions{flex-wrap:wrap;min-width:0}
+.overview-tools{flex-shrink:0}
+.product-overview>.favorite-list{margin-bottom:22px;padding:16px 0;border-block:1px solid var(--border)}
+.favorite-picker input{width:100%;margin-bottom:8px}
+.favorite-picker{margin-bottom:12px}
+.favorite-entry .preview-line{min-width:0}
+@media(prefers-reduced-motion:no-preference){
+  .setup-step{animation:setup-in .22s ease-out}
+  .setup-options button,.setup-menu button{transition:background .15s,border-color .15s}
+}
+@keyframes setup-in{from{opacity:0;transform:translateY(5px)}}
+@media(max-height:720px){
+  .setup-dialog{padding:0 22px;max-height:calc(100dvh - 84px)}
+  .setup-step{padding:14px 0}.setup-options button{padding:7px 9px}.setup-top,.setup-dialog footer{padding:12px 0}
+}
+@media(max-width:580px){.setup-options{grid-template-columns:1fr}}
+@container overview (max-width:440px){
+  .layout-editor li{flex-wrap:wrap}
+  .layout-editor li label{flex-basis:calc(100% - 36px)}
+  .overview-toolbar{flex-wrap:wrap}
+}

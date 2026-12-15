@@ -10,7 +10,7 @@ import { nativeVault, SessionVaultBusyError, type LocalLease, type SessionVault 
 export type LoginView =
   | { phase: 'signedOut'; message?: string; confirmation?: boolean; retrySaved?: boolean; retryClear?: boolean }
   | { phase: 'signingIn' | 'signingOut'; restoring?: boolean }
-  | { phase: 'signedIn'; userId: string; expiresAt: number; remembered: boolean; profile?:Profile; localOnly?: boolean };
+  | { phase: 'signedIn'; userId: string; expiresAt: number; remembered: boolean; profile?:Profile; localOnly?: boolean; welcome?:boolean };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isObject(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null; }
 class LoginError extends Error { }
@@ -376,7 +376,7 @@ export class LoginStore {
     }
     await this.exchange('signup', async () => {
       if (this.vault) await this.disk(() => this.vault!.clear());
-      return { email: email.trim(), password, data:profileData(profile) };
+      return { email: email.trim(), password, data:{...profileData(profile),metis_welcome:true} };
     }, false);
   }
   async signIn(email: string, password: string, remember = false) {
@@ -492,7 +492,9 @@ export class LoginStore {
         || (lease && user.id !== lease.userId)) throw new LoginError('Metis oturumu doğrulanamadı.');
       if (attempt !== this.generation || controller.signal.aborted) return;
       if (expiresAt <= Date.now()) throw new LoginError('Oturumun süresi doldu. Tekrar giriş yap.');
-      const profile=readProfile(isPreview ? user : value.user,user.id);
+      const account=isPreview ? user : value.user;
+      const profile=readProfile(account,user.id);
+      const welcome=grant==='signup'||(isObject(account)&&account.id===user.id&&isObject(account.user_metadata)&&account.user_metadata.metis_welcome===true);
       const nextLease = remember ? {userId:user.id, until:startedAt + 7 * 86400000, profile} : undefined;
       if (remember) await this.disk(async () => {
         if (attempt === this.generation && !controller.signal.aborted) await this.vault!.write(refresh as string, nextLease);
@@ -505,7 +507,7 @@ export class LoginStore {
       issuedToken = null;
       this.refreshToken = remember ? refresh as string : null;
       this.renewAt = remember ? expiresAt - Math.min(60000, value.expires_in * 500) : expiresAt;
-      this.publish({ phase: 'signedIn', userId: user.id, expiresAt, remembered: remember, profile });
+      this.publish({ phase: 'signedIn', userId: user.id, expiresAt, remembered: remember, profile, welcome });
       this.timer = setTimeout(this.checkExpiry, Math.max(0, this.renewAt - Date.now()));
     } catch (error) {
       if (attempt === this.generation) {

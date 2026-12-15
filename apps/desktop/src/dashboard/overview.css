@@ -25,7 +25,7 @@
   flex:1 1 calc(50% - 18px);min-width:0;width:auto;max-width:none;box-sizing:border-box;
   padding:20px 0;
 }
-.main-layout .product-overview .widget-grid>.widget-metrics {flex-basis:100%}
+.main-layout .product-overview .widget-grid>.widget[data-wide=true] {flex-basis:100%}
 .main-layout .product-overview .widget-grid>.widget:empty,.widget-grid:has(.widget:not(:empty)) .overview-quiet {display:none}
 .overview-quiet {color:var(--muted);font-size:14px}
 .widget-grid .progress-chart {min-width:0;font-variant-numeric:tabular-nums}

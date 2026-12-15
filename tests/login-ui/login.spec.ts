@@ -152,7 +152,7 @@ test('signup requires matching passwords and a verified session before opening t
   let requests=0;
   await page.route('https://test-project.supabase.co/auth/v1/signup',route=>{
     requests++;
-    expect(route.request().postDataJSON().data).toEqual({first_name:'Deniz',last_name:'Kaya',full_name:'Deniz Kaya'});
+    expect(route.request().postDataJSON().data).toEqual({first_name:'Deniz',last_name:'Kaya',full_name:'Deniz Kaya',metis_welcome:true});
     return route.fulfill({json:{id:'11111111-1111-4111-8111-111111111111'}});
   });
   await page.setViewportSize({width:1060,height:650});

@@ -4,6 +4,7 @@ import {DesktopPreferences} from '../desktop/DesktopPreferences';
 import type {TaskOwner} from '../tasks/client';
 import {AccountCard} from '../identity/AccountCard';
 import {StorageCard} from '../storage/StorageCard';
+import {PersonalSettings,OverviewOptions} from './PersonalSettings';
 import './settings.css';
 import {ArrowDown, ArrowUp, GripVertical, RotateCcw, Monitor, CalendarDays, PlusCircle, AlignJustify, Eye,
   PanelLeft, Sparkles, Palette, BarChart3, Keyboard, LayoutDashboard, Check, type LucideIcon} from 'lucide-react';
@@ -19,11 +20,13 @@ export function LayoutEditor({layout,change}:Controls) {
  }
  return <section className="layout-editor panel">
    <div className="section-heading"><h2>Genel bakış bölümleri</h2>
-   <button className="text-button" onClick={()=>change({...layout,hidden:defaults.hidden,order:defaults.order,personalGreeting:true,hideEmpty:true})}><RotateCcw size={14}/> Düzeni sıfırla</button></div>
+   <button className="text-button" onClick={()=>change({...layout,hidden:defaults.hidden,order:defaults.order,personalGreeting:true,hideEmpty:true,
+     wide:defaults.wide,actions:defaults.actions,showShortcuts:true,salutation:'',timed:false,inspire:false})}><RotateCcw size={14}/> Düzeni sıfırla</button></div>
    <div className="overview-options">
      <label><input type="checkbox" checked={layout.personalGreeting} onChange={e=>change({...layout,personalGreeting:e.target.checked})}/> Kişisel karşılama</label>
      <label><input type="checkbox" checked={layout.hideEmpty} onChange={e=>change({...layout,hideEmpty:e.target.checked})}/> Boş listeleri gizle</label>
    </div>
+   <OverviewOptions layout={layout} change={change}/>
    <p>Bölümleri sürükleyerek veya oklarla sırala. En az bir bölüm açık kalır.</p>
    <ol>{layout.order.map((key,i)=>{
      const visible=!layout.hidden.includes(key);
@@ -32,6 +35,9 @@ export function LayoutEditor({layout,change}:Controls) {
        <GripVertical size={16} aria-hidden="true"/>
        <label><input type="checkbox" checked={visible} disabled={visible&&layout.hidden.length===layout.order.length-1}
          onChange={()=>change({...layout,hidden:visible?[...layout.hidden,key]:layout.hidden.filter(k=>k!==key)})}/>{widgets[key]}</label>
+       <button className="width-button" aria-pressed={layout.wide.includes(key)} aria-label={widgets[key]+' tam genişlik'}
+         onClick={()=>change({...layout,wide:layout.wide.includes(key)?layout.wide.filter(k=>k!==key):[...layout.wide,key]})}>
+         {layout.wide.includes(key)?'Tam':'Yarım'}</button>
        <button className="icon-button" aria-label={widgets[key]+' yukarı'} disabled={!i} onClick={()=>move(key,i-1)}><ArrowUp size={16}/></button>
        <button className="icon-button" aria-label={widgets[key]+' aşağı'} disabled={i===layout.order.length-1} onClick={()=>move(key,i+1)}><ArrowDown size={16}/></button>
      </li>
@@ -88,7 +94,8 @@ function MenuPreferences({layout,change,modules,navigate}:Controls&{modules:Modu
   </>;
 }
 
-export function SettingsView({layout,change,theme,setTheme,modules,navigate,section,owner,children,connection,refresh}:Controls&{
+export function SettingsView({layout,change,theme,setTheme,modules,navigate,section,owner,children,connection,refresh,openSetup}:Controls&{
+ openSetup:()=>void;
  theme:Theme;setTheme:(value:Theme)=>void;modules:Module[];navigate:(route:string)=>void;
  section?:string;owner:TaskOwner|null;children:ReactNode;connection:string;refresh:()=>void;
 }){
@@ -102,6 +109,9 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
    <section className="pref-content" key={active} aria-label={sections.find(([id])=>id===active)?.[1]}>
      {active===''&&<>
        <h2>Başlangıç ve kullanım</h2>
+       <Row icon={Sparkles} title="Başlangıç düzeni" hint="Hazır bir düzen seç veya kendi menünü oluştur.">
+         <button className="text-button" onClick={openSetup}>Kurulumu aç →</button>
+       </Row>
        <Row icon={Monitor} title="Açılış sayfası" hint="Metis’i açtığında ilk göreceğin sayfa.">
          <select aria-label="Açılış sayfası" value={layout.start} onChange={e=>update({start:e.target.value})}>
            {modules.map(m=><option key={m.name} value={m.name}>{m.label}</option>)}
@@ -161,13 +171,14 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
      {active==='account'&&<>
        <h2>Hesap ve bağlantı</h2>
        <AccountCard/>
+       <PersonalSettings layout={layout} change={change}/>
        {!isPreview&&<Row icon={Monitor} title="Bağlantı" hint={connection}>
          <button className="text-button" onClick={refresh}>Yeniden kontrol et</button>
        </Row>}
        <StorageCard/>
      </>}
      {(active==='data'||active==='automations'||active==='assistant')&&children}
-     {['','appearance','menu','overview'].includes(active)&&<p className="pref-note"><Check size={14}/>Bu tercihler aynı Windows profilini kullanan hesaplarda geçerlidir.</p>}
+     {['','appearance','menu','overview'].includes(active)&&<p className="pref-note"><Check size={14}/>Düzen bu cihazdaki hesabına kaydedilir. Tema aynı Windows profilinde ortaktır.</p>}
    </section>
  </div>
 }

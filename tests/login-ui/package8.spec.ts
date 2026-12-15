@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-async function workspace(page:import('@playwright/test').Page,calendar=false,tracking=false){
+async function workspace(page:import('@playwright/test').Page,calendar=false,tracking=false,welcome=false){
  const events:any[]=[];
  const task={id:'a'.repeat(32),title:'Dosyaları düzenle',priority:2,dueDate:'2026-12-15',projectId:null,
    completed:false,createdAt:'2026-12-01T09:00:00Z',updatedAt:'2026-12-01T09:00:00Z'};
@@ -88,7 +88,9 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      }
      case 'workspace_summary':return {total:18+created.length,completed:12,weekTotal:14,weekCompleted:9,weekDays:[[2,2],[3,2],[2,1],[4,3],[2,1],[1,0],[0,0]],today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:1,doneProjects:2,todayEvents:0};
      case 'goals_summary':return {total:5,active:2,paused:0,done:3,overdue:0,averageProgress:0,upcoming:[]};
-     case 'workspace_search':return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
+     case 'tasks_get':return task;
+     case 'workspace_search':if(args.query==='Dosya')return {items:[{kind:'task',route:'Tasks',title:task.title,text:'',date:'',id:task.id}],total:1,hasMore:false};
+       return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
      case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[{id:'b'.repeat(32),at:'2026-12-01T11:00:00Z',prompt:'Seyahat fikri',context:[],state:'done',provider:'demo',reply:'Örnek plan'}],actions:[],archived:false}};
      case 'assistant_context':return {items:[],digest:'context'};
      case 'finance_plan':financePlan=args.plan??financePlan;return {plan:financePlan,ledger:[],digest:'fixture'};
@@ -114,7 +116,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
  await page.route('**/api/v1/**',r=>r.fulfill({status:503,json:{code:'test_only'}}));
  await page.route('**/src/identity/login.ts*',async route=>{
    const response=await route.fetch();
-   await route.fulfill({response,body:(await response.text())+'\nconst fixtureSession={phase:"signedIn",profile:{firstName:"Deniz",lastName:"Kaya"},userId:"11111111-1111-4111-8111-111111111111",expiresAt:Date.now()+3600000,remembered:false};loginStore.readChanges=async()=>({items:[],hasMore:false});loginStore.start=()=>{};loginStore.getSnapshot=()=>fixtureSession;\n'});
+   await route.fulfill({response,body:(await response.text())+'\nconst fixtureSession={welcome:'+welcome+',phase:"signedIn",profile:{firstName:"Deniz",lastName:"Kaya"},userId:"11111111-1111-4111-8111-111111111111",expiresAt:Date.now()+3600000,remembered:false};loginStore.readChanges=async()=>({items:[],hasMore:false});loginStore.start=()=>{};loginStore.getSnapshot=()=>fixtureSession;\n'});
  });
  await page.goto('/');
  return {errors,created,get scans(){return scans},get active(){return enabled&&receiving}};
@@ -518,5 +520,46 @@ test('tracking views, goal creation and statistics',async({page})=>{
  await expect(page.locator('.tr-bars [role=img]')).toHaveCount(7);
  await page.getByLabel('Takip dönemi').selectOption('30');
  await expect(page.locator('.tr-bars [role=img]')).toHaveCount(30);
+ expect(errors).toEqual([]);
+});
+
+test('guided setup, local favorites and dashboard preferences survive reload',async({page})=>{
+ await page.setViewportSize({width:760,height:620});
+ const {errors,created}=await workspace(page,false,false,true);
+ const dialog=page.locator('.setup-dialog');
+ await expect(dialog).toBeVisible();
+ await expect(dialog.locator('.setup-options button')).toHaveCount(7);
+ expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ if(process.env.METIS_SETUP_CAPTURE)await page.screenshot({path:'test-results/setup.png'});
+ await dialog.getByRole('button',{name:/Minimal/}).click();
+ await dialog.getByText('Devam et').click();
+ await dialog.getByLabel('Görünen ad').fill('Duru');
+ await dialog.getByRole('button',{name:'Örnek bir gün dene'}).click();
+ await dialog.getByText('Yürüyüşe çık').click();
+ await expect(dialog.locator('progress')).toHaveAttribute('value','2');
+ expect(created).toHaveLength(0);
+ await dialog.getByText('Düzeni uygula').click();
+ await expect(page.locator('h1')).toContainText('Duru');
+ await expect(page.locator('.sidebar .nav-item')).toHaveCount(4);
+ await expect(page.locator('.widget-today')).toBeVisible();
+ await page.getByRole('button',{name:'Favorileri düzenle'}).click();
+ await page.getByLabel('Favorilere kayıt ekle').fill('Dosya');
+ await page.locator('.favorite-picker button').first().click();
+ await page.locator('.favorite-list').getByText('Bitti').click();
+ await expect(page.locator('.widget-favorites')).toContainText('Dosyaları düzenle');
+ await page.getByRole('button',{name:'Bölümleri düzenle'}).click();
+ await page.getByLabel('Karşılama yazısı').fill('Hoş geldin');
+ await page.getByRole('button',{name:'Bugünün planı tam genişlik'}).click();
+ await page.reload();
+ await expect(page.locator('h1')).toHaveText('Hoş geldin, Duru');
+ await expect(dialog).toHaveCount(0);
+ await expect(page.locator('.widget-today')).toHaveAttribute('data-wide','true');
+ await expect(page.locator('.widget-favorites')).toContainText('Dosyaları düzenle');
+ await page.locator('.sidebar').getByRole('button',{name:'Ayarlar',exact:true}).click();
+ await page.getByText('Kurulumu aç →').click();
+ await dialog.getByRole('button',{name:/Öğrenci/}).click();
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(page.locator('.sidebar .nav-item')).toHaveCount(4);
  expect(errors).toEqual([]);
 });

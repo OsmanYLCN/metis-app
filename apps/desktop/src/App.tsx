@@ -2,6 +2,8 @@ import {isPreview} from './distribution';
 import {InboxButton,UtilityPanel} from './desktop/UtilityPanel';
 import {sections,sectionFor} from './navigation';
 import {useLayout} from './dashboard/preferences';
+import {Welcome} from './dashboard/Welcome';
+import {greeting,messages} from './dashboard/personalization';
 import {SettingsView} from './dashboard/Settings';
 import {QuickAdd,type QuickKind} from './search/QuickAdd';
 import {loginSettings} from './identity/config';
@@ -97,11 +99,20 @@ export function App() {
 
 function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>void;themeError:boolean}) {
   const [remoteUpdate,setRemoteUpdate]=useState(false),[viewVersion,setViewVersion]=useState(0);
-  const {layout,change,volatile}=useLayout(sidebar.map(m=>m.name));
   const session=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
   const owner=window.__TAURI__&&session.phase==='signedIn'&&session.expiresAt>Date.now()&&loginSettings.kind==='ready'
     ?{projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()}:null;
-  const scope=owner?owner.projectRef+':'+owner.userId:'guest';
+  const scope=session.phase==='signedIn'&&loginSettings.kind==='ready'
+    ?loginSettings.config.url+':'+session.userId.toLowerCase():'guest';
+  const {layout,change,volatile}=useLayout(sidebar.map(m=>m.name),scope);
+  const [setup,setSetup]=useState<'first'|'edit'|null>(()=>session.phase==='signedIn'&&session.welcome&&!layout.initialized?'first':null);
+  const [now,setNow]=useState(()=>new Date());
+  useEffect(()=>{
+    const update=()=>setNow(new Date());
+    const timer=window.setInterval(update,60000);
+    window.addEventListener('focus',update);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',update);};
+  },[]);
   const [history,setHistory]=useState(()=>({paths:[layout.start],pos:0}));
   const route=history.paths[history.pos];
   const [selected,mode,record,detail]=route.split(':');
@@ -188,6 +199,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
       window.confirm('Kaydedilmemiş bir taslak veya bekleyen yanıt var. Vazgeçilsin mi?');
   }
   function navigate(destination:string,backTo?:number) {
+    if(setup)return;
     if(destination==='Analytics')destination='Finance:reports';
     if(destination==='Settings:automations')destination='Automations';
     if(destination==='Data')destination='Settings:data';
@@ -224,7 +236,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   }
 
   const firstName=session.phase==='signedIn'?session.profile?.firstName:'';
-  const greeting=firstName?'Merhaba, '+firstName:'Merhaba';
+  const personal=selected==='Dashboard'&&layout.personalGreeting;
   const ThemeIcon=theme==='system'?Monitor:theme==='dark'?Moon:Sun;
   const dark=theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
   const themeLabel=({system:'Sistem',light:'Açık',dark:'Koyu'})[theme]+' · '+(dark?'Açık temaya geç':'Koyu temaya geç');
@@ -239,6 +251,13 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   return (
     <div className="app-shell" data-scale={layout.scale} data-reduced-motion={layout.reduceMotion} data-collapsed={collapsed} data-density={layout.compact?"compact":"regular"}>
       <WindowBar collapsed={collapsed} toggle={toggleSidebar}/>
+      {setup&&<Welcome first={setup==='first'} modules={sidebar} layout={layout} theme={theme}
+        close={()=>{if(setup==='first')change({...layout,initialized:true});setSetup(null)}}
+        apply={(next,appearance)=>{
+          change({...next,initialized:true});setTheme(appearance);setSetup(null);
+          setHistory({paths:[next.start],pos:0});
+          window.scrollTo(0,0);
+        }}/>}
       {!isPreview&&<SyncRuntime/>}<DesktopRuntime navigate={navigate}/>
       {quick&&<QuickAdd key={scope} owner={owner} initial={quick} onClose={()=>setQuick(null)} navigate={navigate} saved={saved}/>}
       <a className="skip-link" href="#main">İçeriğe geç</a>
@@ -285,20 +304,27 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           {(volatile||themeError)&&<p role="alert">Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.</p>}
           {remoteUpdate&&<p role="status">Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>görünümü yenile</button>.</p>}
           {root==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:
-          <div className="page-heading"><div>{layout.showDate&&<div className="eyebrow">{new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}<h1 ref={pageTitle} tabIndex={-1}>{selected==='Dashboard'&&layout.personalGreeting?greeting:current.label}</h1></div></div>}
+          <div className="page-heading"><div>
+            {layout.showDate&&<div className="eyebrow">{now.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}
+            <div className="welcome-line">
+              {personal&&layout.photo&&<button className="profile-link" aria-label="Profilimi düzenle" onClick={()=>navigate('Settings:account')}><img src={layout.photo} alt=""/></button>}
+              <h1 ref={pageTitle} tabIndex={-1}>{personal?greeting(layout,firstName??'',now.getHours()):current.label}</h1>
+            </div>
+            {selected==='Dashboard'&&layout.inspire&&<p>{messages[now.getDay()]}</p>}
+          </div></div>}
 
           {!!tabs.length&&<nav aria-label={current.label+' bölümleri'} className="pref-tabs section-tabs">
             {tabs.map(([path,label])=><button key={path} aria-current={activeTab===path?'page':undefined}
               onClick={()=>navigate(path==='Tasks:board'&&mode==='project'?path+':'+record:path)}>{label}</button>)}
           </nav>}
           <Suspense fallback={<p role="status">Sayfa açılıyor…</p>}>
-          {root === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme}
+          {root === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme} openSetup={()=>setSetup('edit')}
             modules={sidebar} navigate={navigate} section={selected==='Automations'?'automations':mode} owner={owner} connection={status} refresh={()=>void refresh()}>
             {mode==='assistant'&&owner?<AssistantSettings key={scope} owner={owner} navigate={navigate}/>:
               selected==='Automations'?<AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>:
               <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
           </SettingsView> : selected === 'Dashboard' ? <>
-            <ProductOverview navigate={navigate} layout={layout} change={change}/>
+            <ProductOverview navigate={target=>target==='Calendar:new'?setQuick('event'):navigate(target)} layout={layout} change={change}/>
           </> : active==='Tasks:stats'||active==='Habits:stats'||active==='Finance:reports' ?
             <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}
               defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>

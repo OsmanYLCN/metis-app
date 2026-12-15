@@ -1,12 +1,12 @@
 import {AgendaPreview,FinancePreview,FilesPreview,NotesPreview,TrackingPreview,offsetDay} from './Previews';
 import {call as fileCall,type FilePage} from '../files/client';
 import {TaskCompletion,WeekProgress} from './ProgressCharts';
-import {StickyNote,CalendarDays} from 'lucide-react';
+import {Dates,DayProgress,Favorites,Shortcuts} from './PersonalOverview';
 import {NotificationSummary} from '../notifications/NotificationSummary';
 import {financeTotals} from '../finance/totals';
 import {LayoutEditor} from './Settings';
 import type {Layout,Widget} from './preferences';
-import {SlidersHorizontal} from 'lucide-react';
+import {SlidersHorizontal,Star} from 'lucide-react';
 import {CadenceDay} from '../cadence/CadenceDay';
 import { dayKey, workspaceSummary, summaryDates, type WorkspaceSummary } from '../workspace/summary';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -28,12 +28,13 @@ export function ProductOverview(props:Props) {
 }
 
 function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
+  const [adding,setAdding]=useState(false);
   const [editing,setEditing]=useState(false);
   const [today,setToday]=useState(()=>summaryDates().today);
   const [overdue,setOverdue]=useState<Task[]>([]);
   const [projects,setProjects]=useState<Entry[]>([]);
   const [money,setMoney]=useState<{income:number;expense:number}|null>(null);
-  const showAgenda=!layout.hidden.includes('agenda');
+  const showAgenda=!layout.hidden.includes('agenda')||!layout.hidden.includes('dates');
   const showFiles=!layout.hidden.includes('files');
   const [files,setFiles]=useState<FilePage|null>(null);
   const [agenda,setAgenda]=useState<CalendarEvent[]|null>(null);
@@ -89,7 +90,12 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
   const todayTasks=tasks;
   const todayEvents=events;
   const activeGoals = goals?.upcoming ?? [];
+  const favorites=<Favorites owner={owner} items={layout.favorites} navigate={navigate} adding={adding} setAdding={setAdding}
+    save={items=>change({...layout,favorites:items,hidden:layout.hidden.filter(k=>k!=='favorites')})}/>;
   const cards:Record<Widget,React.ReactNode>={
+    dayProgress:summary&&<DayProgress summary={summary} today={today} navigate={navigate}/>,
+    dates:<Dates events={agenda} goals={activeGoals} tasks={soon} today={today} navigate={navigate}/>,
+    favorites,
     metrics:<div className="overview-metrics"><button onClick={() => navigate('Calendar')}><CalendarClock/><span><strong>{(summary?.today ?? 0)+events.length}</strong> bugün</span></button><button onClick={() => navigate('Tasks:overdue')}><CheckCheck/><span><strong>{summary?.overdue ?? 0}</strong> geciken görev</span></button><button onClick={() => navigate('Projects')}><FolderKanban/><span><strong>{summary?.activeProjects ?? 0}</strong> aktif proje</span></button><button onClick={() => navigate('Goals')}><Target/><span><strong>{goals?.active ?? 0}</strong> aktif hedef</span></button></div>,
     today:<article className="panel"><div className="section-heading"><h2>Bugünün planı</h2><button className="text-button" onClick={() => navigate('Calendar')}>Takvim <ArrowRight size={14}/></button></div>{todayTasks.length || todayEvents.length ? <ul className="overview-list">{todayEvents.slice(0,5).map(event => <li key={`event-${event.id}-${event.occurrenceDate}`}><span>{event.startTime ?? 'Tüm gün'}</span><button className="text-button" onClick={()=>navigate(`Calendar:record:${event.id}`)}>{event.title}</button></li>)}{todayTasks.slice(0,5).map(task => <li key={`task-${task.id}`}><span>Görev</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <button className="text-button plan-today" onClick={()=>navigate('Tasks:new-date:'+today)}>+ Bugüne görev ekle</button>}{((summary?.today ?? 0) > 5 || events.length > 5) && <p className="section-description">Tüm planları takvimde görebilirsin.</p>}</article>,
     upcoming:<article className="panel"><div className="section-heading"><h2>Sıradaki işler</h2><button className="text-button" onClick={() => navigate('Tasks:week')}>Görevler <ArrowRight size={14}/></button></div>{soon.length ? <ul className="overview-list">{soon.slice(0, 5).map(task => <li key={task.id}><span>{new Date(`${task.dueDate}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <p className="section-description">Yaklaşan görev yok.</p>}</article>,
@@ -110,21 +116,25 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
     finance:money?<FinancePreview money={money} open={()=>navigate('Finance:month:'+today.slice(0,7))}/>:<p role="status">Finans özeti alınamadı. Yeniden dene.</p>,
   };
   const empty:Partial<Record<Widget,boolean>>={
+    favorites:!layout.favorites.length,
+    dates:agenda?.length===0&&!soon.length&&!activeGoals.some(g=>g.targetDate&&g.targetDate>=today&&g.targetDate<=dayKey(offsetDay(today,6))),
     files:files?.total===0,upcoming:!soon.length,notes:!notes.length,recentNotes:!recentNotes.length,
     goals:!activeGoals.length,overdue:!overdue.length,projects:!projects.length,
   };
   const visible=layout.order.filter(key=>!layout.hidden.includes(key)&&(!layout.hideEmpty||!empty[key]));
   return <section className="product-overview" aria-busy={loading}>
     <div className="overview-toolbar">
-      {layout.showShortcuts&&<div className="dashboard-actions" aria-label="Hızlı oluştur"><button className="primary-button" onClick={()=>navigate('Tasks:new')}><CheckCheck size={17}/> Görev ekle</button><button className="secondary-button" onClick={()=>navigate('Notes:new')}><StickyNote size={17}/> Not yaz</button><button className="secondary-button" onClick={()=>navigate('Projects:new')}><FolderKanban size={17}/> Proje oluştur</button><button className="secondary-button" onClick={()=>navigate('Calendar')}><CalendarDays size={17}/> Takvimi aç</button></div>}
+      {layout.showShortcuts&&<Shortcuts actions={layout.actions} navigate={navigate}/>}
       <div className="overview-tools">
+        <button className="icon-button" aria-label="Favorileri düzenle" aria-expanded={adding} title="Favorileri düzenle" onClick={()=>setAdding(!adding)}><Star size={16}/></button>
         <button className="icon-button" aria-label="Bölümleri düzenle" title="Bölümleri düzenle" aria-expanded={editing} onClick={()=>setEditing(!editing)}><SlidersHorizontal size={17}/></button>
         <button className="icon-button" aria-label="Yenile" title="Yenile" disabled={loading} onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={16}/></button>
       </div>
     </div>
+    {adding&&favorites}
     {editing&&<LayoutEditor layout={layout} change={change}/>}
     {error?<p className="workspace-error" role="alert">{error}</p>:loading?<p role="status">Planların okunuyor…</p>:
-      <div className="widget-grid">{visible.map(key=><div key={key} className={'widget widget-'+key}>{cards[key]}</div>)}
+      <div className="widget-grid">{visible.filter(k=>k!=='favorites'||!adding).map(key=><div key={key} data-wide={layout.wide.includes(key)} className={'widget widget-'+key}>{cards[key]}</div>)}
         <p className="overview-quiet">Gösterilecek kayıt yok. <button className="text-button" onClick={()=>setEditing(true)}>Düzenle</button></p>
       </div>}
   </section>;
