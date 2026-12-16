@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.78.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.80.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -75,6 +75,15 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 - Arama Türkçe karakterleri sadeleştirir. En az dört harfli sözcüklerde başlıkta bir harf eksik, fazla, farklı veya yan yana iki harf yer değiştirmiş olabilir. Doğrudan eşleşmeler önce gelir.
 
 **Cihazda kalan tercihler** arasında favoriler, son 100 görüntüleme, en fazla 30 kaydedilmiş arama ve kaydın kendi alanlarına sığmayan düzenleme bilgileri bulunur. Bunlar hesabına özeldir ve SQLite yedeğine dahil değildir. Görev, proje ve not etiketleri, not sabitleri ve desteklenen görev veya proje bağlantıları ise ilgili kayıtla saklanır.
+
+### Notları bloklarla düzenle
+
+- **Notlar → Yeni not** bir blokla açılır. Başlığı gir, satır başında `/` yaz ve bir komut seç. Ok tuşlarıyla gezip Enter ile ekleyebilirsin. Kod veya katlanabilir bölüm içinde yeni bloka geçmek için **Ctrl+Enter** kullan.
+- Metin seçip araç çubuğundan biçim, renk veya vurgu uygula. **Ctrl+B**, **Ctrl+I** ve **Ctrl+U** kısayolları kalın, italik ve altı çizili metin içindir. Düzenlediğin satırda biçim işaretlerini görürsün. Esc ile sonucu oku.
+- Soldaki tutamacı sürükle veya tutamaca odaklanıp yukarı ve aşağı oklarını kullan. Tablolarda hücreleri doğrudan düzenle. **Kaynak** düğmesi tablo metnini açar. **Yaz**, **Yan yana** ve **Oku** önceki notlarda da kullanılabilir.
+- **Görsel** ve **Dosya** ile kütüphaneden seçebilir veya bilgisayardan içe aktarabilirsin. Not dosyaya kimliğiyle bağlanır. Bloku silmek dosyayı silmez. Yerel JPG, PNG, GIF ve WebP önizlemeleri 4 MB ile sınırlı. Bağlantı önizlemesi, siteyi ziyaret etmeden başlığı ve adresi gösterir.
+- Başlıklı aktif notlar düzenlemeye ara verdiğinde kaydedilir. Özellikler paneli açıkken, durum değiştirirken veya geçmiş sürümü taslağa aldığında **Ctrl+S** ile kaydet. Üst çubuktan **Odak modu** açılabilir.
+- Notlar metin olarak saklanır. Renk, katlanabilir bölüm ve dosya başvuruları Metis’e özel biçimlendirme içerir. Başka Markdown okuyucuları bu öğeleri farklı gösterebilir. 1.500 bloktan uzun belgelerde **Yaz** veya **Yan yana** kullan.
 
 ### Takvimi kullan
 

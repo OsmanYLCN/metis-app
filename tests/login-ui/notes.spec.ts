@@ -2,6 +2,8 @@ import {test,expect} from '@playwright/test';
 test('notes editor, metadata, safe Markdown, history, trash and import/export',async({page})=>{
  const owner={projectRef:'test-project',userId:'11111111-1111-4111-8111-111111111111'},records:any[]=[];let exported:any=null;
  await page.exposeFunction('notesBridge',(cmd:string,a:any)=>{
+  if(cmd==='files_list')return {items:[{id:'d'.repeat(32),kind:'file',payload:{title:'Örnek.pdf',lifecycle:'active'}}],hasMore:false};
+  if(cmd==='files_get')return {id:a.id,kind:'file',payload:{title:'Örnek.pdf',lifecycle:'active'}};
   if(cmd==='notes_save'){let r=records.find(v=>v.id===a.id);if(!r){r={id:a.id,digest:'0',history:[]};records.push(r)}r.payload=structuredClone(a.payload);r.digest=String(Number(r.digest)+1);r.history.unshift({id:r.digest,version:Number(r.digest),payload:structuredClone(a.payload),at:'2026-12-01T12:00:00Z'});return r}
   if(cmd==='notes_get')return records.find(v=>v.id===a.id);
   if(cmd==='notes_list'){const items=records.filter(v=>(a.lifecycle==='all'||a.lifecycle===v.payload.library.lifecycle)&&(!a.collection||a.collection===v.payload.library.collection)&&(!a.tag||v.payload.library.tags.includes(a.tag))&&(!a.pinned||v.payload.pinned)&&JSON.stringify(v.payload).toLowerCase().includes(a.query.toLowerCase())).map(v=>({id:v.id,title:v.payload.title,excerpt:v.payload.body,pinned:v.payload.pinned,library:v.payload.library,updatedAt:'2026-12-01T12:00:00Z'}));return {items,total:items.length,hasMore:false,collections:['Araştırma'],tags:['kaynak']}}
@@ -14,6 +16,33 @@ test('notes editor, metadata, safe Markdown, history, trash and import/export',a
  await page.getByRole('button',{name:'Yeni not',exact:true}).click();const form=page.locator('.notes-editor form');await form.getByLabel('Not başlığı',{exact:true}).fill('Araştırma defteri');await form.getByRole('button',{name:'Not özellikleri'}).click();
  await form.getByLabel('Koleksiyon',{exact:true}).fill('Araştırma');await form.getByLabel('Etiketler',{exact:true}).fill('kaynak, fikir');
  const body='# Başlık\n## Bulgular\n**Kalın** ve *italik*.\n\n| Konu | Durum |\n| --- | --- |\n| Notlar | Hazır |\n\n> Bir alıntı\n\n```js\n<script>alert(1)</script>\n- [ ] kodda checkbox yok\n```\n- [ ] İncele\n[Tehlikeli](javascript:alert)\n<img src="https://invalid.test/pixel" onerror="alert(1)">';
+ const block=form.getByLabel('Not içeriği');
+ await block.fill('/yap');
+ await page.getByRole('option',{name:'Yapılacaklar'}).click();
+ await block.pressSequentially('Oku');await block.press('Enter');
+ await expect(block).toHaveValue('- [ ] ');
+ await block.press('Enter');
+ await block.fill('Metis');await block.selectText();
+ await form.getByRole('button',{name:'Altı çizili',exact:true}).click();
+ await expect(form.locator('.block-live u')).toHaveText('Metis');
+ await form.getByRole('button',{name:'Vurgu',exact:true}).click();
+ await expect(form.locator('.block-live u mark')).toHaveText('Metis');
+ await block.press('End');await block.press('Enter');
+ await block.fill('/tablo');await block.press('Enter');
+ await form.getByLabel('Satır 1 sütun 1').fill('Plan');
+ await form.getByRole('button',{name:'Yukarı taşı'}).click();
+ await expect(form.locator('.block-row').nth(1).locator('table')).toContainText('Plan');
+ await form.getByRole('button',{name:'Odak modu'}).click();
+ await expect(page.locator('.note-document')).toHaveAttribute('data-focus','true');
+ await form.getByRole('button',{name:'Odaktan çık'}).click();
+ await form.getByRole('button',{name:'Dosya',exact:true}).click();
+ await page.getByRole('dialog').getByText('Örnek.pdf',{exact:true}).click();
+ await expect(form.locator('.note-media')).toContainText('Örnek.pdf');
+ await form.getByRole('button',{name:'Bağlantı',exact:true}).click();
+ await page.getByLabel('Web adresi').fill('https://example.org/kaynak');
+ await page.getByRole('dialog').getByRole('button',{name:'Ekle',exact:true}).click();
+ await expect(form.locator('.note-link-view')).toContainText('example.org');
+ await form.getByRole('button',{name:'Yaz',exact:true}).click();
  const content=form.getByLabel('Not içeriği');
  await content.fill('/yap');
  await page.getByRole('option',{name:'Yapılacaklar'}).click();
@@ -39,4 +68,14 @@ test('notes editor, metadata, safe Markdown, history, trash and import/export',a
  await page.locator('.note-create summary').click();
  await page.getByRole('button',{name:'Markdown içe aktar',exact:true}).click();await expect(form.getByLabel('Not başlığı')).toHaveValue('Dosyadan gelen');expect(records.length).toBe(1);await form.getByRole('button',{name:'Kaydet',exact:true}).click();await expect.poll(()=>records.length).toBe(2);
  await form.getByRole('button',{name:'Kapat'}).click();await page.locator('.notes-library').getByLabel('Görünüm').selectOption('active');await page.locator('.note-tile').filter({hasText:'Araştırma defteri'}).click();await page.screenshot({path:'test-results/package-5-notes.png',fullPage:true});
+ await form.getByRole('button',{name:'Kapat',exact:true}).click();
+ await page.getByRole('button',{name:'Yeni not',exact:true}).click();
+ await form.getByLabel('Not başlığı').fill('Otomatik kayıt');
+ await block.fill('Merhaba');await block.press('Enter');
+ await block.fill('/kat');await block.press('Enter');
+ await block.pressSequentially('Gizli satır');
+ await form.getByRole('button',{name:'Oku',exact:true}).click();
+ await form.locator('.note-collapse summary').click();
+ await expect(form.locator('.note-collapse')).toContainText('Gizli satır');
+ await expect.poll(()=>records[2]?.payload.body).toContain('Gizli satır');
 });

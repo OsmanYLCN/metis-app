@@ -1,3 +1,4 @@
+import type {TaskOwner} from '../tasks/client';
 import {useRef,useState,type KeyboardEvent} from 'react';
 import {Bold,CheckSquare,Code,Heading1,Heading2,Italic,Link2,List,ListOrdered,Minus,Quote,Strikethrough,Table2} from 'lucide-react';
 import {NotePreview} from '../workspace/NotePreview';
@@ -22,7 +23,7 @@ const blocks=[
 const fold=(text:string)=>text.toLocaleLowerCase('tr-TR').replaceAll('ı','i').normalize('NFD').replace(/\p{M}/gu,'');
 type Menu={from:number;to:number;items:typeof blocks;index:number;top:number;left:number;above:boolean};
 export type Mode='edit'|'preview'|'split';
-export function WritingSurface({body,change,mode,warn}:{body:string;change:(text:string)=>void;mode:Mode;warn:(error:string)=>void}){
+export function WritingSurface({owner,body,change,mode,warn}:{owner:TaskOwner;body:string;change:(text:string)=>void;mode:Mode;warn:(error:string)=>void}){
   const editor=useRef<HTMLTextAreaElement>(null);
   const [menu,setMenu]=useState<Menu|null>(null);
   function put(start:number,end:number,text:string,a=text.length,b=a){
@@ -131,7 +132,7 @@ export function WritingSurface({body,change,mode,warn}:{body:string;change:(text
             onMouseDown={e=>e.preventDefault()} onClick={()=>block(item,menu)}><item.icon size={16}/>{item.name}</button>)}
         </div>}
       </div>}
-      {mode!=='edit'&&<NotePreview body={body} onToggle={toggle}/>}
+      {mode!=='edit'&&<NotePreview owner={owner} body={body} onToggle={toggle}/>}
     </div>
   </>;
 }

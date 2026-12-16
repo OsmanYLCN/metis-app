@@ -1,0 +1,46 @@
+.note-document[data-focus=true] {position:fixed;inset:38px 0 0;z-index:35;background:var(--page);padding:0 clamp(16px,4vw,70px) 50px;overflow:auto}
+.note-document[data-focus=true] .note-top {position:sticky;top:0;z-index:9;background:var(--page);padding-top:9px}
+.note-document[data-focus=true] :is(.note-footer,.note-files,.notes-versions) {display:none}
+.notes-board .note-sub {flex-wrap:wrap}
+.block-editor {min-height:44vh;padding-bottom:3rem}
+.block-editor .note-format {position:sticky;top:0;z-index:5;background:var(--page);border-bottom:1px solid var(--border);margin-bottom:16px}
+[data-focus=true] .block-editor .note-format {top:52px}
+.block-editor .note-format select {color:var(--muted);font:inherit;font-size:13px;padding:5px;background:var(--page);border:0;max-width:72px}
+.block-editor button:disabled {opacity:.4;cursor:default}
+.block-row {display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;margin-left:-44px;min-height:34px}
+.block-row[data-target=true] {box-shadow:inset 0 2px var(--text);background:var(--ink-soft)}
+.block-entry {position:relative;padding-block:2px;min-width:0}
+.block-handle {display:flex;opacity:0;align-items:center;transition:opacity .12s;margin-top:3px}
+.block-row:is(:hover,:focus-within,[data-current=true]) .block-handle {opacity:1}
+.block-handle button {display:grid;place-items:center;color:var(--muted);min-height:25px;width:20px;border-radius:4px}
+.block-handle button:hover {background:var(--ink-soft);color:var(--text)}
+.block-grip {touch-action:none;cursor:grab}
+.block-grip:active {cursor:grabbing}
+.notes-board .block-entry textarea {field-sizing:content;display:block;resize:none;min-height:29px;white-space:pre-wrap;color:var(--text);caret-color:var(--text);width:100%;padding:0;border:none;background:transparent;font:inherit;line-height:1.8;outline:none}
+.block-rendered {cursor:text}
+.notes-board :is(.block-entry,.note-collapse) .note-preview {overflow:visible;min-height:28px;max-height:none;margin:0;padding:0;background:transparent;border:0;overflow-wrap:anywhere;font-size:16px}
+.notes-board .block-entry .note-preview :is(h2,h3,h4) {margin:.5em 0 .12em}
+.block-live {padding:4px 12px;margin:6px 0;border-left:2px solid var(--border-strong)}
+.block-entry .block-options {left:0;right:auto;top:100%;overflow:auto;max-height:min(34vh,280px)}
+.block-editor .next-block {margin:10px 0;color:var(--muted)}
+.block-table {overflow:auto}
+.block-table table {width:100%;border-collapse:collapse}
+.block-table td {border:1px solid var(--border-strong);min-width:110px}
+.notes-board .block-table input {color:var(--text);background:transparent;width:100%;padding:8px;border:0;font:inherit}
+.block-table tr:first-child input {background:var(--ink-soft);font-weight:600}
+.note-preview .note-collapse summary {font-weight:600;cursor:pointer;line-height:1.8}
+.note-collapse[open]>.note-preview {margin-left:12px;padding-left:12px;border-left:1px solid var(--border)}
+.note-preview mark {background:#e0ad4055;color:inherit;border-radius:3px;padding:1px 2px}
+.note-ink-blue {color:#578ae2}.note-ink-red {color:#da6464}.note-ink-green {color:#339674}.note-ink-violet {color:#a37ad9}.note-ink-orange {color:#d08237}
+.note-media img {display:block;max-width:100%;max-height:48vh;object-fit:contain;margin-top:10px;border-radius:5px}
+.note-link-view button,.note-insert header {display:flex;align-items:center;justify-content:space-between;gap:14px}
+.note-link-view button {padding:8px 0;text-align:left;max-width:100%;color:var(--text)}
+.note-link-view small,.note-insert small {display:block;color:var(--muted);font-size:13px}
+.note-link-view button:hover strong {text-decoration:underline}
+.note-insert {border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:22px;width:min(440px,88vw);max-height:74vh}
+.note-insert::backdrop {background:#0006}
+.note-insert[open] {display:grid;gap:14px}
+.note-insert>div {max-height:30vh;overflow:auto;display:grid;justify-items:start;overflow-wrap:anywhere}
+.notes-board .note-insert input {padding:10px;background:var(--page);color:var(--text);border:1px solid var(--border-strong);border-radius:7px;min-width:0}
+@container (max-width:860px){.block-row{margin-left:0}.block-handle{opacity:.6}}
+@media(max-width:1150px){.block-row{margin-left:0}}

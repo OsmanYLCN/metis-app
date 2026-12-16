@@ -239,6 +239,7 @@ test('personal layout, account-scoped search, quick capture, history and analyti
      await page.locator('.library-actions .primary-button').click();
      await expect(page.locator(file==='projects'?'#workspace-title':'.notes-editor form')).toBeVisible();
      if(file==='notes'){
+       await page.getByRole('button',{name:'Yaz',exact:true}).click();
        await page.getByLabel('Not başlığı').fill('Hafta sonu planı');
        await page.getByLabel('Not içeriği').fill('Cumartesi sabahı sahilde yürüyüş.\n\n');
        await page.getByLabel('Not içeriği').press('/');

@@ -35,7 +35,7 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 ## D · 0.82.0 · Notlar ve bilgi yönetimi
 
-- [ ] **D1** Blok editörü, eğik çizgi komutları, başlıklar, kalın, italik, altı ve üstü çizili metin, renk ve vurgu, listeler, kontrol kutuları, alıntı, kod, tablo, görsel, dosya, bağlantı ön izlemesi, ayırıcı, katlanabilir bloklar. Sürükleme, otomatik kayıt ve odak modu.
+- [x] **D1 · Pre 0.80.0** Blok editörü, eğik çizgi komutları, başlıklar, kalın, italik, altı ve üstü çizili metin, renk ve vurgu, listeler, kontrol kutuları, alıntı, kod, tablo, görsel, dosya, bağlantı ön izlemesi, ayırıcı, katlanabilir bloklar. Sürükleme, otomatik kayıt ve odak modu.
 - [ ] **D2** İç içe sayfalar, klasör ve koleksiyon, simge ve kapak, bağlantı ve geri bağlantılar, içindekiler, sürüm geçmişi ve geri dönüş. Günlük, toplantı notları, bilgi arşivi, hazır ve özel şablonlar, PDF ve Markdown dışa aktarma.
 - [ ] **D3** Özel tablolar, metin, sayı, tarih, seçim ve onay alanları, formül, ilişkiler, hesaplanan alanlar, filtre, grup ve sıralama. Tablo, liste, pano ve galeri görünümleri ile hazır şablonlar.
 

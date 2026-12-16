@@ -1,3 +1,5 @@
+import {BlockEditor} from './BlockEditor';
+import {Blocks,Maximize2,Minimize2} from 'lucide-react';
 import {safeLink} from '../search/captureText';
 import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState} from 'react';
@@ -8,14 +10,16 @@ import {call,type Note,type NoteRecord} from './client';
 import {WritingSurface,type Mode} from './WritingSurface';
 
 type Props={owner:TaskOwner;initial:NoteRecord;collections:string[];close:()=>void;copy:(value:Note)=>void};
-const modes=[['edit','Yaz',PenLine],['split','Yan yana',Columns2],['preview','Oku',BookOpen]] as const;
+const modes=[['blocks','Bloklar',Blocks],['edit','Yaz',PenLine],['split','Yan yana',Columns2],['preview','Oku',BookOpen]] as const;
 const tagsOf=(value:string)=>value.split(',').map(t=>t.trim()).filter(Boolean);
 const statusLabels={active:'Aktif',archived:'Arşiv',trashed:'Çöp kutusu'};
 
 export function NoteDocument({owner,initial,collections,close,copy}:Props){
   const [record,setRecord]=useState(initial),[draft,setDraft]=useState(initial.payload);
   const [tags,setTags]=useState(initial.payload.library.tags.join(', '));
-  const [mode,setMode]=useState<Mode>(initial.digest?'preview':'edit');
+  const [mode,setMode]=useState<Mode|'blocks'>(initial.digest?'preview':'blocks');
+  const [focused,setFocused]=useState(false);
+  const [touched,setTouched]=useState(false);
   const [properties,setProperties]=useState(false),[finder,setFinder]=useState(false);
   const [find,setFind]=useState(''),[replace,setReplace]=useState('');
   const [version,setVersion]=useState(''),[restore,setRestore]=useState(false);
@@ -37,7 +41,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
   }
   const historical=record.history?.find(h=>h.id===version);
   const changedLife=draft.library.lifecycle!==saved.library.lifecycle;
-  const manual=restore||changedLife||!record.digest||draft.library.lifecycle!=='active';
+  const manual=restore||changedLife||(!record.digest&&!touched)||draft.library.lifecycle!=='active';
   const dirty=(!record.digest&&!!(draft.title||draft.body))||JSON.stringify(draft)!==JSON.stringify(saved)||tags!==saved.library.tags.join(', ');
   const valid=!!draft.title.trim();
   const payload={...draft,title:draft.title.trim(),library:{...draft.library,collection:draft.library.collection.trim(),tags:tagsOf(tags)}};
@@ -82,6 +86,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
     setNotice(value===saved.library.lifecycle?'':'Durumu değiştirmek için Kaydet.');
   }
   function change(body:string){
+    setTouched(true);
     setDraft({...draft,body});
   }
   async function restoreVersion(){
@@ -96,13 +101,13 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
     catch(e){setError((e as Error).message)}
   }
   function editBody(){
-    setMode('edit');
+    if(mode==='preview')setMode('blocks');
     requestAnimationFrame(()=>form.current?.querySelector('textarea')?.focus());
   }
 
-  return <article className="notes-editor note-document" data-workspace-dirty={dirty}>
+  return <article className="notes-editor note-document" data-focus={focused} data-workspace-dirty={dirty}>
     <form ref={form} onSubmit={e=>{e.preventDefault();void save()}} onKeyDown={e=>{
-      if(e.key==='Escape'&&finder)setFinder(false);
+      if(e.key==='Escape'&&!e.defaultPrevented){if(finder)setFinder(false);else setFocused(false)}
       if(e.ctrlKey||e.metaKey){
         if(e.key.toLowerCase()==='s'){e.preventDefault();void save()}
         if(e.key.toLowerCase()==='f'){e.preventDefault();setFinder(true);form.current?.scrollIntoView({block:'start'})}
@@ -110,6 +115,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
     }}>
       <div className="note-top">
         <button className="text-button" type="button" aria-label="Kapat" title="Notlara dön" disabled={busy} onClick={async ()=>{if(await abandon())close()}}><ArrowLeft size={16}/> Notlar</button>
+        <button type="button" className="icon-button" aria-label={focused?'Odaktan çık':'Odak modu'} title={focused?'Odaktan çık · Esc':'Odak modu'} onClick={()=>setFocused(!focused)}>{focused?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
         <span className="note-state" role="status">{!busy&&!dirty&&record.digest&&<Check size={14}/>}{state}</span>
         <button type="button" className="icon-button" aria-label="Sabitle" title="Sabitle" aria-pressed={draft.pinned} onClick={()=>setDraft({...draft,pinned:!draft.pinned})}><Pin size={16} fill={draft.pinned?'currentColor':'none'}/></button>
         <button type="button" className="icon-button" aria-label="Bul ve değiştir" title="Bul ve değiştir (Ctrl+F)" aria-expanded={finder} onClick={()=>setFinder(!finder)}><Search size={16}/></button>
@@ -130,7 +136,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
       </div>
       {error&&<p role="alert" className="workspace-error">{error}</p>}
       {notice&&<p className="note-message" role="status">{notice}</p>}
-      {bookmark&&<div className="bookmark-line">
+      {bookmark&&mode==='edit'&&<div className="bookmark-line">
         <span title={bookmark}>{bookmark}</span>
         <button type="button" title={bookmark} className="text-button" onClick={()=>handleBookmark(true)}>{new URL(bookmark).hostname} ↗</button>
         <button type="button" className="text-button" onClick={()=>handleBookmark(false)}><Copy size={14}/> Adresi kopyala</button>
@@ -148,7 +154,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
       </div>}
       <div className={'note-page '+mode}>
         <input className="note-title" aria-label="Not başlığı" placeholder="Başlıksız" required maxLength={200}
-          autoFocus={!record.digest} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}
+          autoFocus={!record.digest} value={draft.title} onChange={e=>{setTouched(true);setDraft({...draft,title:e.target.value})}}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();editBody()}}}/>
         <div className="note-sub">
           <button type="button" className="text-button" aria-label="Not özellikleri" aria-expanded={properties} onClick={()=>setProperties(!properties)}>
@@ -164,7 +170,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
           <label>Not durumu<select disabled={busy} value={draft.library.lifecycle} onChange={e=>lifecycle(e.target.value as Note['library']['lifecycle'])}>
             {Object.entries(statusLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
         </div>}
-        <WritingSurface body={draft.body} mode={mode} change={change} warn={setError}/>
+        {mode==='blocks'?<BlockEditor owner={owner} body={draft.body} change={change} warn={setError}/>:<WritingSurface owner={owner} body={draft.body} mode={mode} change={change} warn={setError}/>}
         <footer className="note-footer"><span>{words} kelime · {draft.body.length.toLocaleString('tr-TR')} / 20.000</span>
           <span>{manual||properties||error?'Ctrl+S ile kaydet':'Otomatik kayıt açık'}</span></footer>
         {!!record.history?.length&&<details className="notes-versions" ref={history}>
