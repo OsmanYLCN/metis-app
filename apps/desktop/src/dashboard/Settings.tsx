@@ -163,7 +163,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
        <p>Sayfa kısayolları sol menünün sırasına göre değişir.</p>
        <dl className="metis-shortcuts">
          {[
-           ['Ara','Ctrl + K'],['Desteklenen formlarda kaydet','Ctrl + S'],['Hızlı ekle','Ctrl + Shift + A'],['Gelen kutusu','Ctrl + Shift + I'],['Sol menüyü aç veya kapat','Ctrl + B'],
+           ['Ara','Ctrl + K'],['Kayıtları düzenle','Ctrl + Shift + K'],['Desteklenen formlarda kaydet','Ctrl + S'],['Hızlı ekle','Ctrl + Shift + A'],['Gelen kutusu','Ctrl + Shift + I'],['Sol menüyü aç veya kapat','Ctrl + B'],
            ['Ayarlar','Ctrl + ,'],['Klavye kısayolları','Ctrl + /'],['Geri veya ileri git','Alt + ← / →'],
            ['Son bildirilen işlemi geri al','Ctrl + Z'],['İşlem menüsünü aç','Shift + F10'],
            ['Tarih veya saat seç','Alt + ↓'],['Menüyü veya pencereyi kapat','Esc'],

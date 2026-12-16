@@ -1,3 +1,4 @@
+import {remember} from '../search/library';
 import {confirmAction} from '../ui/Interactions';
 import {NotesBoard} from '../notes/NotesBoard';
 import {WorkBoard} from '../work/WorkBoard';
@@ -74,6 +75,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
   function open(entry: Entry | 'new') {
     if(busy)return;
     if (dirty||hasWorkDraft()) { setError('Önce açık kaydı kaydet veya vazgeç.'); return; }
+    if(entry!=='new')remember(owner,kind,entry.id);
     setEditing(entry); setDraft(entry === 'new' ? blank() : fromEntry(entry)); setPreview(false);
     setConfirmDelete(false); setError(''); setNotice('');
     if (entry === 'new') newId.current = crypto.randomUUID().replaceAll('-', '');

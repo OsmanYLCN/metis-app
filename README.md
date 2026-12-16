@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.72.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.74.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -64,10 +64,23 @@ Not ve bağlantı dönüşümleri mevcut notu günceller. Bağlantılar **Notlar
 
 Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarladığın erken uyarı süresi bu kayıtlara uygulanmaz. Windows uyarısı için Metis’in çalışması ve bildirimlerin açık olması gerekir. Sessiz saatler geçerlidir.
 
+### Kayıtları birlikte düzenle
+
+**Ctrl + Shift + K** ile **Kayıtlar** ekranını aç. Ayrıntılı aramadaki **Kayıtları düzenle** bağlantısını da kullanabilirsin. Sayfayı sürekli görmek için **Ayarlar → Sol menü** üzerinden ekle.
+
+- Yıldızla favorilere ekle, iğneyle üstte tut. Zincir simgesinden başka bir kayda bağlan. Bağlantı her iki kayıttan da görünür.
+- Satırları işaretleyip ortak etiket ekle veya kaldır. Notları koleksiyona, görevleri projeye, dosya ve klasörleri başka bir klasöre taşı. Üstteki kutu yalnızca açık sayfadaki en fazla 50 kaydı seçer.
+- Görev, proje ve notları arşivleyebilir veya çöpe taşıyabilirsin. Sohbetlerde arşiv, dosya, klasör ve otomasyonlarda çöp kutusu kullanılır. **Geri yükle** ile seçili kayıtlar etkin listeye döner. Geri yüklenen otomasyon kapalı kalır. Bir işlem başarısız olursa ilgili kayıt seçili kalır.
+- **Filtreler** altında metin, tür ve tarih aralığını birlikte kaydet. Bu aramaları **Ctrl + K** içinde de kullanabilirsin. Görünüm ve etiket süzgeci ayrı çalışır. Tarih aralığı iki uç günü de içerir. Tarihsiz kayıtlar tarih filtresinin dışında kalır.
+- Arama Türkçe karakterleri sadeleştirir. En az dört harfli sözcüklerde başlıkta bir harf eksik, fazla, farklı veya yan yana iki harf yer değiştirmiş olabilir. Doğrudan eşleşmeler önce gelir.
+
+**Cihazda kalan tercihler** arasında favoriler, son 100 görüntüleme, en fazla 30 kaydedilmiş arama ve kaydın kendi alanlarına sığmayan düzenleme bilgileri bulunur. Bunlar hesabına özeldir ve SQLite yedeğine dahil değildir. Görev, proje ve not etiketleri, not sabitleri ve desteklenen görev veya proje bağlantıları ise ilgili kayıtla saklanır.
+
 ### Klavye kısayolları
 
 | Kısayol | İşlev |
 | --- | --- |
+| `Ctrl + Shift + K` | Kayıtları düzenle ekranını açar. |
 | `Ctrl + K` | Ayrıntılı aramayı ve komutları açar. |
 | `Ctrl + Shift + I` | Gelen kutusunu açar. |
 | `Ctrl + Shift + A` | Hızlı ekleme formunu açar. Varsayılan kayıt türünü Ayarlar’dan seçebilirsin. |

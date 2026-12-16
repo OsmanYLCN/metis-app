@@ -1,3 +1,4 @@
+import {remember} from '../search/library';
 import {TemporalField} from '../ui/TemporalField';
 import {confirmAction} from '../ui/Interactions';
 import {CardsPanel} from './CardsPanel';
@@ -17,7 +18,7 @@ export function MoneyBoard({view,rememberMonth,owner,initialMonth='',initialId='
  useEffect(()=>{let live=true;setLoading(true);const t=setTimeout(()=>{call<MoneyPage>('money_page',owner,{month,query,account,offset,showVoid}).then(v=>{if(live)setData(v)}).catch(e=>{if(live)setError(errorText(e))}).finally(()=>{if(live)setLoading(false)})},150);return()=>{live=false;clearTimeout(t)}},[owner.projectRef,owner.userId,month,query,account,offset,showVoid,refresh]);
  useEffect(()=>{const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-workspace-updated',wake);return()=>window.removeEventListener('metis-workspace-updated',wake)},[]);
  useEffect(()=>{if(!initialId)return;let live=true;setLoadingRecord(true);call<RecordItem>('money_get',owner,{kind:'finance',id:initialId}).then(r=>{if(live){setEditor(r);if('entryDate' in r.payload)setMonth(r.payload.entryDate.slice(0,7))}}).catch(e=>{if(live)setError(errorText(e))}).finally(()=>{if(live)setLoadingRecord(false)});return()=>{live=false}},[owner.projectRef,owner.userId,initialId]);
- function setEditor(r:RecordItem){setEditing(r);setDraft(structuredClone(r.payload));setAmount(amountText('openingCents' in r.payload?r.payload.openingCents:r.payload.amountCents));setLimit(amountText('openingCents' in r.payload?r.payload.card?.limitCents??0:0));}
+ function setEditor(r:RecordItem){if(r.kind==='finance'&&r.digest)remember(owner,'finance',r.id);setEditing(r);setDraft(structuredClone(r.payload));setAmount(amountText('openingCents' in r.payload?r.payload.openingCents:r.payload.amountCents));setLimit(amountText('openingCents' in r.payload?r.payload.card?.limitCents??0:0));}
  async function abandon(){return !dirty||await confirmAction('Kaydedilmemiş finans değişikliklerinden vazgeçilsin mi?','Kaydetmeden devam et')}
  async function create(kind:RecordItem['kind']){if(saving||loadingRecord||!await abandon())return;++sequence.current;setError('');setNotice('');const payload=fresh(kind);
    if(month!==today().slice(0,7)){

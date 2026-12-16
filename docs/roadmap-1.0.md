@@ -20,7 +20,9 @@ A1 düzen tercihleri ve kişisel görünüm bu cihazda hesaba özel tutulur. Esk
 
 Gelen kutusu ve bağlantılar Notlar koleksiyonlarını kullanır. Hatırlatmalar ayrı bir takvim türüdür. Bulut eşitlemesi için mevcut 0018 üzerine [0019 geçişini](../services/api/Database/Migrations/0019_calendar_reminders.sql) uygula. Yerel depolamada ek kurulum gerekmez.
 
-- [ ] **B2** Ortak etiketler, favoriler, sabitler, son görüntülenenler, arşiv ve çöp kutusu. Çoklu seçim ve toplu düzenleme, taşıma, silme, geri yükleme. Kayıtlar arası bağlantı, yazım hatalarına toleranslı arama, tür ve tarih filtreleri, kaydedilmiş aramalar.
+- [x] **B2 · Pre 0.74.0** Ortak etiketler, favoriler, sabitler, son görüntülenenler, arşiv ve çöp kutusu. Çoklu seçim ve toplu düzenleme, taşıma, silme, geri yükleme. Kayıtlar arası bağlantı, yazım hatalarına toleranslı arama, tür ve tarih filtreleri, kaydedilmiş aramalar.
+
+Kayıtlar ekranı mevcut SQLite verilerini kullanır. Kayıt türünün kendi alanları mevcut eşitleme ve yedekleme akışında kalır. Kayıtlı aramalar, son görüntülenenler, favoriler ve kayıtta alanı bulunmayan etiket, sabit ve bağlantılar hesap bazında bu cihazda saklanır. Bu tercihler SQLite yedeğine girmez. Ek API veya SQL geçişi gerekmez.
 
 ## C · 0.78.0 · Planlama ve zaman
 

@@ -1,3 +1,4 @@
+import {remember} from '../search/library';
 import {openTemporalPicker} from '../ui/TemporalField';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {ChevronDown,ChevronLeft,ChevronRight,Plus,Search,SlidersHorizontal,X} from 'lucide-react';
@@ -100,7 +101,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
       if(base.revision!==occurrence.revision){
         setRefresh(n=>n+1);setOpenError('Etkinlik değişti. Güncel halini tekrar aç.');return;
       }
-      select(occurrence.eventDate);setEditor({id:base.id,base,occurrence,draft:draftOf(base)});
+      remember(owner,'event',base.id);select(occurrence.eventDate);setEditor({id:base.id,base,occurrence,draft:draftOf(base)});
     }catch(e){setOpenError(failure(e))}finally{setOpening(false)}
   }
   function add(date:string,time?:string){

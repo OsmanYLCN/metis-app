@@ -48,7 +48,7 @@ function menuItems(data:{pinned?:unknown;menuVersion?:number},names:string[]) {
     if(saved.join()==='Calendar,Tasks,Notes,Projects,Files,Finance,Notifications'||saved.length>8)return everyday;
     if(saved.join()==='Tasks,Calendar,Projects,Notes,Files,Goals,Notifications,Analytics')return workAndStudy;
   }
-  const order=saved.map(n=>legacyGroups[n]??n).filter(n=>names.includes(n)&&everyday.includes(n));
+  const order=saved.map(n=>legacyGroups[n]??n).filter(n=>names.includes(n)&&(everyday.includes(n)||n==='Library'));
   return [...new Set(data.menuVersion===2?order:[...order,...everyday])];
 }
 export type Layout = {

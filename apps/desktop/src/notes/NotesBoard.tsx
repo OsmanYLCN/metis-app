@@ -1,3 +1,4 @@
+import {remember} from '../search/library';
 import {useEffect,useRef,useState} from 'react';
 import {BookOpen,ChevronDown,FileText,Folder,NotebookPen,Pin,Plus,RefreshCw,Search,SlidersHorizontal,Upload,Users,X} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -46,7 +47,7 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
   async function loadNote(id?:string){
     setError('');setBusy(true);
     try{
-      if(id)setRecord(await call<NoteRecord>('notes_get',owner,{id}));
+      if(id){setRecord(await call<NoteRecord>('notes_get',owner,{id}));remember(owner,'note',id)}
       else {
         const imported=await call<Note|null>('notes_import',owner);
         if(imported)setRecord(newRecord(imported));

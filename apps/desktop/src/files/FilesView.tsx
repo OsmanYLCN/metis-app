@@ -1,3 +1,4 @@
+import {fileKey,readLists,remember} from '../search/library';
 import {confirmAction,openMenu,notifyError,notify} from '../ui/Interactions';
 import {isPreview} from '../distribution';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
@@ -13,14 +14,6 @@ const defaults={category:'all',sort:'default',attached:false,large:false};
 function readGrid(){
   try{return localStorage.getItem('metis.files.layout')==='grid'}catch{return false}
 }
-type FileLists={favorites:string[];recent:string[]};
-function readLists(key:string):FileLists{
-  try{
-    const value=JSON.parse(localStorage.getItem(key)||'{}');
-    const ids=(v:unknown)=>Array.isArray(v)?Array.from(new Set(v.filter((id):id is string=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)))):[];
-    return {favorites:ids(value.favorites),recent:ids(value.recent)};
-  }catch{return {favorites:[],recent:[]}}
-}
 export function FilesView({view,onAccount,onOpenNote,initialId="",initialKind="file"}:{view?:string;initialId?:string;initialKind?:string;onAccount:()=>void;onOpenNote:(id:string)=>void}){
  const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
  if(!window.__TAURI__)return <section className="empty-state"><h2>Dosyalar Windows uygulamasında.</h2></section>;
@@ -34,10 +27,11 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
  const [showCloud,setShowCloud]=useState(false);
  const [grid,setGrid]=useState(()=>!noteId&&readGrid());
  const [cloud,setCloud]=useState('Bulut bağlantısı henüz kontrol edilmedi.'),[progress,setProgress]=useState<{title:string;n:number;total:number}|null>(null);
- const listKey='metis-files-v1:'+owner.projectRef+':'+owner.userId;
+ const listKey=fileKey(owner);
  const [lists,setLists]=useState(()=>readLists(listKey));
  const orderedIds=view==='recent'||view==='favorites'?lists[view]:undefined;
  function mark(id:string,favorite=false,undo=false){
+   if(!favorite)remember(owner,'file',id);
    const current=readLists(listKey);
    const key=favorite?'favorites':'recent';
    const items=current[key], others=items.filter(v=>v!==id);
@@ -155,6 +149,7 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
    </>;
  }
  function navigate(id:string){
+   remember(owner,'folder',id);
    setFolder(id);setOffset(0);setQuery('');setError('');setMessage('');
    setOptions({...defaults,sort:options.sort});
  }

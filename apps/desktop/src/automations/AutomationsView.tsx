@@ -1,3 +1,4 @@
+import {remember} from '../search/library';
 import {TemporalField} from '../ui/TemporalField';
 import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
@@ -13,7 +14,7 @@ export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
  async function abandon(){return !dirty||await confirmAction('Kaydedilmemiş otomasyon değişikliklerinden vazgeçilsin mi?','Kaydetmeden devam et')}
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn()}catch(e){if(alive.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{lock.current=false;if(alive.current){setBusy(false);setRefresh(n=>n+1)}}}
- async function edit(r:RecordRule){if(!await abandon())return;setSelected(r);setDraft(structuredClone(r.payload));setPreview(null)}
+ async function edit(r:RecordRule){if(!await abandon())return;if(r.digest)remember(owner,'automation',r.id);setSelected(r);setDraft(structuredClone(r.payload));setPreview(null)}
  async function create(n:number){if(!await abandon())return;const payload=template(n);setSelected({id:crypto.randomUUID().replaceAll('-',''),digest:'',payload});setDraft(payload);setPreview(null)}
  async function save(){if(!selected||!draft)return;await run(async()=>{const r=await call<RecordRule>('automations_save',owner,{id:selected.id,digest:selected.digest,payload:{...draft,title:draft.title.trim(),actionTitle:draft.actionTitle.trim()}});if(alive.current){setSelected(r);setDraft(structuredClone(r.payload));setPreview(null);setNotice('Kural kaydedildi. Kural bilgileri mevcut eşitlemeye dahildir.')}changed()})}
  async function execute(dry:boolean){if(!selected||dirty)return;await run(async()=>{const r=await call<Report>('automations_run',owner,{id:selected.id,digest:selected.digest,preview:dry,automatic:false});if(alive.current){setPreview(dry?r:null);setNotice(dry?(r.candidates.length?`${r.candidates.length} uygun işlem bulundu. Henüz hiçbir kayıt oluşturulmadı.`:'Şu an uygun işlem yok: saat, gün, kural durumu veya önceki çalışması nedeniyle.'): `${r.created} oluşturuldu · ${r.existing} mevcut · ${r.blocked} kontrol bekliyor.`)}if(!dry){changed();window.dispatchEvent(new Event('metis-workspace-updated'))}})}

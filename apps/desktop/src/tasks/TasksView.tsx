@@ -1,3 +1,4 @@
+import {remember} from '../search/library';
 import {TemporalField} from '../ui/TemporalField';
 import {confirmAction,openMenu,notifyError,notify} from '../ui/Interactions';
 import {TaskTools, clearFilters, readLayout, type Filters} from './TaskTools';
@@ -41,6 +42,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   const [targetMode,setTargetMode]=useState(!!targetId);
   const [items, setItems] = useState<Task[]>([]);
   const [detailId,setDetailId]=useState(targetId);
+  useEffect(()=>{if(detailId)remember(owner,'task',detailId)},[owner.projectRef,owner.userId,detailId]);
   const [cloud, setCloud] = useState<Record<string, CloudStatus>>({});
   const [hasMore, setHasMore] = useState(false);
   const [loaded, setLoaded] = useState(false);

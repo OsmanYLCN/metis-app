@@ -890,3 +890,38 @@ fn task_undo_checks_saved_version_inside_transaction() {
     assert!(tasks::list(&temp.db(), &owner, 0).unwrap().items[0].completed);
     assert!(!tasks::set_completed_checked(&temp.db(), &owner, &id, false, Some(&done.updated_at)).unwrap().completed);
 }
+
+
+#[test]
+fn b2_global_search_range_typos_and_pinned_notes() {
+    let temp=TestDirectory::new();
+    let owner=task_owner("project-a",'1');
+    let path=temp.db();
+    let id="a".repeat(32);
+    workspace::create(&path,&owner,&id,"note","İstanbul","Gezi","active",true).unwrap();
+    for query in ["istnabul","istanbl","istanbbul","istanbul"] {
+        assert_eq!(search::search(&path,&owner,query,"all",0).unwrap().total,1);
+    }
+    assert_eq!(search::search(&path,&owner,"istanxy","all",0).unwrap().total,0);
+    finance::create(&path,&owner,&"c".repeat(32),"expense","Ulaşım","Gezi",100,"2026-11-17").unwrap();
+    let range=search::Filters{from:"2026-11-17".into(),to:"2026-11-17".into(),..Default::default()};
+    assert_eq!(search::filtered(&path,&owner,"","finance",0,range).unwrap().total,1);
+    let catalog=||search::filtered(&path,&owner,"","all",0,search::Filters{library:true,..Default::default()}).unwrap();
+    let mut labels=search::Filters::default();
+    labels.labels.insert(format!("finance:{}","c".repeat(32)),vec!["Bütçe".into()]);
+    assert_eq!(search::filtered(&path,&owner,"butce","all",0,labels).unwrap().total,1);
+    assert!(catalog().items.iter().any(|i|i.pinned && i.kind=="note"));
+
+    for life in ["archived","trashed","active"] {
+        let record=notes::get(&path,&owner,&id).unwrap();
+        let mut payload=record["payload"].clone();
+        payload["library"]=serde_json::json!({"tags":["Gezi"],"collection":"Tatil","lifecycle":life});
+        notes::save(&path,&owner,&id,record["digest"].as_str().unwrap(),&payload).unwrap();
+        let item=catalog().items.into_iter().find(|r|r.kind=="note").unwrap();
+        assert_eq!(item.lifecycle,life);
+        assert_eq!(item.collection,"Tatil");
+        assert_eq!(item.tags,["Gezi"]);
+        assert_eq!(search::search(&path,&owner,"istanbul","note",0).unwrap().total,usize::from(life=="active"));
+    }
+    assert!(search::filtered(&path,&owner,"","all",0,search::Filters{to:"2026-02-30".into(),..Default::default()}).is_err());
+}

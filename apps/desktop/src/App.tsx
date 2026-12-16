@@ -1,3 +1,5 @@
+import {LibraryBig} from 'lucide-react';
+import {visit} from './search/library';
 import {InteractionHost,notifyError,notify,openMenu,confirmAction} from './ui/Interactions';
 import {isPreview} from './distribution';
 import {InboxButton,UtilityPanel} from './desktop/UtilityPanel';
@@ -44,6 +46,7 @@ const FinanceView=lazy(()=>import('./finance/FinanceView').then(m=>({default:m.F
 const AnalyticsView=lazy(()=>import('./analytics/AnalyticsView').then(m=>({default:m.AnalyticsView})));
 const NotificationsView=lazy(()=>import('./notifications/NotificationsView').then(m=>({default:m.NotificationsView})));
 
+const LibraryView=lazy(()=>import('./search/LibraryView'));
 const modules = [
   { name: 'Dashboard', label: 'Genel bakış', icon: House },
   { name: 'Calendar', label: 'Takvim', icon: CalendarDays },
@@ -58,10 +61,11 @@ const modules = [
   { name: 'Automations', label: 'Otomasyonlar', icon: Workflow },
   { name: 'Analytics', label: 'Analizler', icon: ChartNoAxesCombined },
   { name: 'Assistant', label: 'Asistan', icon: Sparkles },
+  { name: 'Library',label:'Kayıtlar',icon:LibraryBig },
   { name: 'Settings',label:'Ayarlar',icon:Settings },
 ];
 
-const sidebar=['Dashboard','Calendar','Tasks','Notes','Habits','Finance','Files','Settings'].map(name=>modules.find(m=>m.name===name)!);
+const sidebar=['Dashboard','Calendar','Tasks','Notes','Habits','Finance','Files','Library','Settings'].map(name=>modules.find(m=>m.name===name)!);
 const searchable=[...modules.filter(m=>m.name!=='Analytics'),...sidebar.flatMap(m=>(sections[m.name]??[])
   .filter(([name])=>name.includes(':')||name==='Habits')
   .map(([name,label])=>({name,label:m.label+' · '+label}))),
@@ -121,6 +125,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const [selected,mode,record,detail]=route.split(':');
   const {root,tabs,active}=sectionFor(route);
   const [panel,setPanel]=useState('');
+  useEffect(()=>{if(owner)visit(owner,panel||route)},[route,panel,scope]);
   const [practiceMode,setPracticeMode]=useState('');
   const [lastMonth,setLastMonth]=useState('');
   const activeTab=selected==='Habits'&&mode==='record'?(practiceMode==='routine'?'Habits:routines':practiceMode==='task'?'Habits:repeat':active):active;
@@ -149,6 +154,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
       if(e.defaultPrevented||e.isComposing||e.repeat||quick)return;
       if(!searchOpen&&document.querySelector('dialog[open]'))return;
       const key=e.key.toLowerCase();
+      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.code==='KeyK'){e.preventDefault();void navigate('Library');return}
       if((e.ctrlKey||e.metaKey)&&key==='k'){e.preventDefault();setSearchOpen(v=>!v);return}
       if(searchOpen)return;
       const typing=e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]');
@@ -214,6 +220,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
     if(destination==='Settings:automations')destination='Automations';
     if(destination==='Data')destination='Settings:data';
     if(!modules.some(m=>m.name===destination.split(':')[0]))return;
+    if(document.querySelector('main .library[aria-busy="true"]')){notify('Kayıtlar güncelleniyor. İşlem bitince sayfa değiştirebilirsin.');return}
     if(document.querySelector('.quick-add form[aria-busy="true"]'))return;
     const dirtyQuick=document.querySelector('.quick-add [data-workspace-dirty="true"]');
     const overlay=['Assistant','Notifications'].includes(destination.split(':')[0]);
@@ -371,7 +378,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
             {mode==='assistant'&&owner?<AssistantSettings key={scope} owner={owner} navigate={navigate}/>:
               selected==='Automations'?<AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>:
               <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
-          </SettingsView> : selected === 'Dashboard' ? <>
+          </SettingsView> : selected==='Library' ? owner?<LibraryView key={scope} owner={owner} layout={layout} change={change} navigate={navigate}/>:<p>Kayıtların için oturum aç.</p> : selected === 'Dashboard' ? <>
             <ProductOverview navigate={target=>target==='Calendar:new'?setQuick('event'):navigate(target)} layout={layout} change={change}/>
           </> : active==='Tasks:stats'||active==='Habits:stats'||active==='Finance:reports' ?
             <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}

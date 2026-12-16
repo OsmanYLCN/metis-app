@@ -88,6 +88,7 @@ export function Favorites({owner,items,save,navigate,adding:editing,setAdding:se
   },[owner.projectRef,owner.userId,query,editing,items]);
   return <section className="favorite-list">
     <div className="preview-heading"><h2>Favoriler</h2>
+      <button className="text-button" onClick={()=>navigate("Library")}>Kayıtları düzenle ↗</button>
       <button className="text-button" aria-expanded={editing} onClick={()=>{setEditing(!editing);setQuery('')}}>
         {editing?'Bitti':<><Plus size={14}/>Favori ekle</>}</button>
     </div>

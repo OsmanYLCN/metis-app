@@ -147,7 +147,7 @@ async fn events_get(app:tauri::AppHandle,owner:TaskOwner,id:String)->Result<Even
 #[tauri::command]
 async fn workspace_get(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String)->Result<Entry,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::workspace::get_entry(&path,&owner,&kind,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn workspace_search(app:tauri::AppHandle,owner:TaskOwner,query:String,kind:String,offset:u32)->Result<storage::search::SearchPage,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::search::search(&path,&owner,&query,&kind,offset)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn workspace_search(app:tauri::AppHandle,owner:TaskOwner,query:String,kind:String,offset:u32,filters:Option<storage::search::Filters>)->Result<storage::search::SearchPage,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::search::filtered(&path,&owner,&query,&kind,offset,filters.unwrap_or_default())).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
 async fn session_vault_read(app: tauri::AppHandle, project_ref: String) -> Result<Option<String>, VaultError> {
     tauri::async_runtime::spawn_blocking(move || with_vault(&app, &project_ref, |vault| {

@@ -116,7 +116,14 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      case 'workspace_summary':return {total:18+created.length,completed:12,weekTotal:14,weekCompleted:9,weekDays:[[2,2],[3,2],[2,1],[4,3],[2,1],[1,0],[0,0]],today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:1,doneProjects:2,todayEvents:0};
      case 'goals_summary':return {total:5,active:2,paused:0,done:3,overdue:0,averageProgress:0,upcoming:[]};
      case 'tasks_get':return task;
-     case 'workspace_search':if(args.query==='Dosya')return {items:[{kind:'task',route:'Tasks',title:task.title,text:'',date:'',id:task.id}],total:1,hasMore:false};
+     case 'workspace_search':
+       if(args.filters?.library){
+         const items=[...captures.values()].filter(r=>r.payload.title.includes(args.query)).map(({id,payload:p})=>({
+           id,kind:'note',route:'Notes',title:p.title,date:'2026-12-15',links:[],pinned:p.pinned,...p.library
+         }));
+         return {items,total:items.length,hasMore:false};
+       }
+       if(args.query==='Dosya')return {items:[{kind:'task',route:'Tasks',title:task.title,text:'',date:'',id:task.id}],total:1,hasMore:false};
        return {items:[{kind:'assistant',route:'Assistant',title:'Seyahat fikri',text:'',date:'',id:'a'.repeat(32)}],total:1,hasMore:false};
      case 'assistant_get':return {id:args.id,shared:false,digest:'fixture',payload:{title:'Seyahat fikri',turns:[{id:'b'.repeat(32),at:'2026-12-01T11:00:00Z',prompt:'Seyahat fikri',context:[],state:'done',provider:'demo',reply:'Örnek plan'}],actions:[],archived:false}};
      case 'assistant_context':return {items:[],digest:'context'};
@@ -685,5 +692,76 @@ test('capture inbox converts expenses, reminders and bookmarks with editable pre
  await page.keyboard.press('Escape');
  await page.keyboard.press('Control+Shift+i');
  await expect(dialog.getByLabel('Aklında ne var?')).toBeVisible();
+ expect(state.errors).toEqual([]);
+});
+
+test('library tools preserve notes across bulk changes and restore',async({page})=>{
+ const state=await workspace(page);
+ for(const [letter,title] of [['c','Plan'],['d','Özet']]){
+   const id=letter.repeat(32);
+   state.captures.set(id,{id,digest:'1',payload:{title,body:'Taslak',state:'active',pinned:false,library:{tags:[],collection:'',lifecycle:'active'}}});
+ }
+ await expect(page.locator('.widget-today')).toBeVisible();
+ await page.getByRole('button',{name:'Ayrıntılı arama',exact:true}).click();
+ await page.locator('.global-search').getByRole('button',{name:'Kayıtları düzenle ↗'}).click();
+ const lib=page.locator('section.library');
+ const button=(name:string)=>lib.getByRole('button',{name,exact:true});
+ const all=lib.getByRole('checkbox',{name:'Bu sayfadakileri seç'});
+ await expect(lib.locator('.lib-rows li')).toHaveCount(2);
+ await button('Plan favori').click();
+ await button('Favoriler').click();
+ await expect(lib.locator('.lib-rows li')).toHaveCount(1);
+ await button('Tümü').click();
+ await all.check();
+ await button('Etiket').click();
+ await lib.getByLabel('Etiket adı').fill('Ev');
+ await button('Etiket ekle').click();
+ await expect(lib.getByText('#Ev',{exact:true})).toHaveCount(2);
+ await all.check();
+ await button('Taşı').click();
+ await lib.getByLabel('Koleksiyon adı').fill('Kişisel');
+ await button('Buraya taşı').click();
+ await expect(lib.locator('.lib-name small').filter({hasText:'Kişisel'})).toHaveCount(2);
+ await all.check();
+ state.failNextArchive();
+ await button('Arşivle').click();
+ await expect(lib.locator('.lib-rows li')).toHaveCount(1);
+ await expect(lib.getByText('1 seçili')).toBeVisible();
+ await button('Arşivle').click();
+ await expect(lib.locator('.lib-rows li')).toHaveCount(0);
+ await button('Arşiv').click();
+ await all.check();
+ await lib.locator('.lib-selection').getByText('Geri yükle').click();
+ await expect(lib.locator('.lib-rows li')).toHaveCount(0);
+ await button('Tümü').click();
+ await button('Plan bağlantıları').click();
+ await button('Not · Özet').click();
+ await expect(button('Özet bağlantısını kaldır')).toBeVisible();
+ await button('Kapat').click();
+ await button('Filtreler').click();
+ await lib.getByLabel('Kayıtlarda ara').fill('Plan');
+ await button('Aramayı kaydet').click();
+ await button('Temizle').click();
+ await lib.locator('.lib-saved').getByText('Plan',{exact:true}).click();
+ await expect(lib.locator('.lib-rows li')).toHaveCount(1);
+ await button('Temizle').click();
+ await all.check();
+ await button('Çöpe taşı').click();
+ await page.getByRole('dialog').getByRole('button',{name:'Çöpe taşı'}).click();
+ await expect(lib.locator('.lib-empty')).toBeVisible();
+ await button('Çöp kutusu').click();
+ await all.check();
+ await lib.locator('.lib-selection').getByText('Geri yükle').click();
+ await expect(lib.locator('.lib-empty')).toBeVisible();
+ await page.reload();
+ await expect(page.locator('.widget-today')).toBeVisible();
+ await page.keyboard.press('Control+Shift+k');
+ await expect(lib.locator('.lib-rows li')).toHaveCount(2);
+ await button('Filtreler').click();
+ await expect(lib.locator('.lib-saved').getByText('Plan',{exact:true})).toBeVisible();
+ for(const note of state.captures.values()){
+   expect(note.payload.body).toBe('Taslak');
+   expect(note.payload.library).toEqual({tags:['Ev'],collection:'Kişisel',lifecycle:'active'});
+ }
  expect(state.errors).toEqual([]);
 });
