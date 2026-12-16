@@ -16,6 +16,7 @@ impl From<StorageError> for TaskError { fn from(value: StorageError) -> Self { S
 pub struct Task {
     pub id: String, pub title: String, pub completed: bool, pub created_at: String, pub updated_at: String,
     pub project_id: Option<String>, pub due_date: Option<String>, pub priority: u8,
+    pub planning:serde_json::Value,
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,10 +49,17 @@ fn valid_date(value: &str) -> bool {
     let max = match month { 1|3|5|7|8|10|12 => 31, 4|6|9|11 => 30, 2 if leap => 29, 2 => 28, _ => return false };
     day >= 1 && day <= max
 }
-const TASK_SELECT: &str = "SELECT t.id,t.title,t.completed,t.created_at,t.updated_at,COALESCE(a.project_id,''),COALESCE(a.due_date,''),COALESCE(CAST(a.priority AS TEXT),'0') FROM tasks t LEFT JOIN task_attributes a ON a.task_id=t.id";
+const TASK_SELECT: &str = "SELECT t.id,t.title,t.completed,t.created_at,t.updated_at,COALESCE(a.project_id,''),COALESCE(a.due_date,''),COALESCE(CAST(a.priority AS TEXT),'0'),
+    json_object('stage',COALESCE(w.stage,'todo'),'status',COALESCE(json_extract(w.payload,'$.taskPlan.status'),''),
+      'group',COALESCE(json_extract(w.payload,'$.taskPlan.group'),''),'startDate',COALESCE(json_extract(w.payload,'$.taskPlan.startDate'),''),
+      'minutes',COALESCE(json_extract(w.payload,'$.estimateMinutes'),0),
+      'steps',COALESCE(json_array_length(w.payload,'$.taskPlan.checklist'),0),
+      'done',(SELECT count(*) FROM json_each(w.payload,'$.taskPlan.checklist') WHERE json_extract(value,'$.done')=1),
+      'files',COALESCE(json_array_length(w.payload,'$.taskPlan.attachments'),0))
+    FROM tasks t LEFT JOIN task_attributes a ON a.task_id=t.id LEFT JOIN work_details w ON w.project_ref=t.project_ref AND w.user_id=t.user_id AND w.kind='task' AND w.id=t.id";
 fn decode(row: Vec<String>) -> Result<Task, TaskError> {
-    if row.len() != 8 || !valid_id(&row[0]) || !matches!(row[2].as_str(), "0" | "1") || !matches!(row[7].as_str(), "0"|"1"|"2"|"3") { return Err(StorageError::InvalidSchema.into()); }
-    Ok(Task { id: row[0].clone(), title: row[1].clone(), completed: row[2] == "1", created_at: row[3].clone(), updated_at: row[4].clone(),
+    if row.len() != 9 || !valid_id(&row[0]) || !matches!(row[2].as_str(), "0" | "1") || !matches!(row[7].as_str(), "0"|"1"|"2"|"3") { return Err(StorageError::InvalidSchema.into()); }
+    Ok(Task { planning:serde_json::from_str(&row[8]).map_err(|_| StorageError::InvalidSchema)?,id: row[0].clone(), title: row[1].clone(), completed: row[2] == "1", created_at: row[3].clone(), updated_at: row[4].clone(),
         project_id: (!row[5].is_empty()).then(|| row[5].clone()), due_date: (!row[6].is_empty()).then(|| row[6].clone()), priority: row[7].parse().map_err(|_| StorageError::InvalidSchema)? })
 }
 fn find(db: &super::sqlite::Connection, owner: &TaskOwner, id: &str) -> Result<Task, TaskError> {
@@ -109,6 +117,9 @@ pub fn create(path: &Path, owner: &TaskOwner, id: &str, title: &str) -> Result<T
     create_planned(path,owner,id,title,None,0)
 }
 pub fn create_planned(path:&Path,owner:&TaskOwner,id:&str,title:&str,due:Option<&str>,priority:u8)->Result<Task,TaskError>{
+    create_from_template(path,owner,id,title,due,priority,None,None)
+}
+pub fn create_from_template(path:&Path,owner:&TaskOwner,id:&str,title:&str,due:Option<&str>,priority:u8,project:Option<&str>,template:Option<&serde_json::Value>)->Result<Task,TaskError>{
     if priority>3||due.is_some_and(|d|!valid_date(d)){return Err(TaskError::InvalidInput)}
     owner.validate()?;
     let title = title.trim();
@@ -119,12 +130,30 @@ pub fn create_planned(path:&Path,owner:&TaskOwner,id:&str,title:&str,due:Option<
     let existed = !db.query("SELECT id FROM tasks WHERE id=?1", &[id])?.is_empty();
     db.query("INSERT INTO tasks(id,project_ref,user_id,title) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO NOTHING",
         &[id, &owner.project_ref, &owner.user_id, title])?;
-    if !existed && (due.is_some() || priority>0) {
-        db.query("INSERT INTO task_attributes(task_id,project_ref,user_id,due_date,priority) VALUES(?1,?2,?3,NULLIF(?4,''),?5)",
-            &[id,&owner.project_ref,&owner.user_id,due.unwrap_or(""),&priority.to_string()])?;
+
+    if !existed && (due.is_some() || priority>0 || project.is_some()) {
+        if let Some(project)=project {
+            if !valid_id(project)||db.query("SELECT id FROM workspace_entries WHERE id=?1 AND project_ref=?2 AND user_id=?3 AND kind='project'", &[project,&owner.project_ref,&owner.user_id])?.is_empty(){return Err(TaskError::InvalidInput)}
+        }
+        db.query("INSERT INTO task_attributes(task_id,project_ref,user_id,due_date,priority,project_id) VALUES(?1,?2,?3,NULLIF(?4,''),?5,NULLIF(?6,''))",
+          &[id,&owner.project_ref,&owner.user_id,due.unwrap_or(""),&priority.to_string(),project.unwrap_or("")])?;
+    }
+    if let Some(template)=template {
+        let mut work=super::work::empty();
+        for (k,v) in template.as_object().ok_or(TaskError::InvalidInput)? {
+            if !matches!(k.as_str(),"stage"|"description"|"labels"|"estimateMinutes"|"taskPlan"){return Err(TaskError::InvalidInput)}
+            work[k]=v.clone();
+        }
+        let validated=super::work::parse("task",&work)?;
+        if validated.task_plan.is_some_and(|p|!p.attachments.is_empty()||!p.start_date.is_empty()||p.checklist.iter().any(|c|c.done)){return Err(TaskError::InvalidInput)}
+        if existed {
+            if super::work::value(&db,owner,"task",id)?!=work{return Err(TaskError::Conflict)}
+        }else{
+            super::work::put(&db,owner,"task",id,&work,true)?;
+        }
     }
     let task = find(&db, owner, id).map_err(|error| if error == TaskError::NotFound { TaskError::Conflict } else { error })?;
-    if task.title != title || (due.is_some() || priority>0) && (task.priority!=priority || task.due_date.as_deref()!=due) { return Err(TaskError::Conflict); }
+    if task.title != title || project.is_some()&&task.project_id.as_deref()!=project || (due.is_some() || priority>0 || template.is_some()) && (task.priority!=priority || task.due_date.as_deref()!=due) { return Err(TaskError::Conflict); }
     if !existed {
         // Create ID is also its stable operation ID. No backfill of pre-existing tasks.
         db.query("INSERT INTO task_outbox(project_ref,user_id,operation_id,task_id,kind,expected_revision,title) VALUES(?1,?2,?3,?3,'create',0,?4)",
@@ -217,7 +246,8 @@ pub fn set_planning(path: &Path, owner: &TaskOwner, id: &str, project_id: Option
     if !valid_id(id) || priority > 3 || due_date.is_some_and(|date| !valid_date(date)) || project_id.is_some_and(|value| !valid_id(value)) { return Err(TaskError::InvalidInput); }
     let (db, _) = connect(path)?;
     let transaction = Transaction::begin(&db)?;
-    find(&db, owner, id)?;
+    let current=find(&db, owner, id)?;
+    if due_date.is_some_and(|d|current.planning["startDate"].as_str().is_some_and(|start|start>d)){return Err(TaskError::InvalidInput)}
     if let Some(project) = project_id {
         if db.query("SELECT id FROM workspace_entries WHERE id=?1 AND project_ref=?2 AND user_id=?3 AND kind='project'", &[project,&owner.project_ref,&owner.user_id])?.is_empty() { return Err(TaskError::InvalidInput); }
     }

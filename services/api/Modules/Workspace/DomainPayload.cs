@@ -51,6 +51,8 @@ public static class DomainPayload
         if(p.EnumerateObject().Count()!=p.EnumerateObject().Select(v=>v.Name).Distinct().Count())return false;
         if(fields.Length!=3 || fields.Select(v=>v.Name).Distinct().Count()!=3
             || fields.Any(v=>v.Name is not ("projectId" or "dueDate" or "priority"))) return false;
+        if(work.ValueKind==JsonValueKind.Object&&work.TryGetProperty("taskPlan",out var timeline)
+            &&String(p,"dueDate") is { } end && string.CompareOrdinal(String(timeline,"startDate"),end)>0)return false;
         var project=String(p,"projectId");
         return (p.GetProperty("projectId").ValueKind==JsonValueKind.Null
             || project is not null && Guid.TryParseExact(project,"N",out var id) && id!=Guid.Empty && id.ToString("N")==project)

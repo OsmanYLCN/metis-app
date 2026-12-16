@@ -15,6 +15,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
  const captures=new Map<string,any>();
  const expenses:any[]=[],projects:any[]=[];
  let failArchive=false;
+ const details=new Map<string,any>();
  const changedTasks=new Map<string,any>();
  const created:any[]=[];
  const goals:any[]=[];
@@ -115,7 +116,17 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      }
      case 'workspace_summary':return {total:18+created.length,completed:12,weekTotal:14,weekCompleted:9,weekDays:[[2,2],[3,2],[2,1],[4,3],[2,1],[1,0],[0,0]],today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:1,doneProjects:2,todayEvents:0};
      case 'goals_summary':return {total:5,active:2,paused:0,done:3,overdue:0,averageProgress:0,upcoming:[]};
-     case 'tasks_get':return task;
+     case 'tasks_get':return changedTasks.get(args.id)??task;
+     case 'work_get':return {digest:'version',related:[],history:[],work:details.get(args.id)??{
+       stage:'todo',description:'',estimateMinutes:0,parentId:null,lifecycle:'active',fields:[],labels:[],links:[],dependencies:[],milestones:[]
+     }};
+     case 'work_save':{
+       details.set(args.id,args.work);
+       const row=changedTasks.get(args.id),plan=args.work.taskPlan;
+       if(row&&args.schedule)row.dueDate=args.schedule.after.dueDate||null;
+       if(row)row.planning={stage:args.work.stage,group:plan?.group,status:plan?.status,steps:plan?.checklist.length,done:plan?.checklist.filter((s:any)=>s.done).length};
+       return null;
+     }
      case 'workspace_search':
        if(args.filters?.library){
          const items=[...captures.values()].filter(r=>r.payload.title.includes(args.query)).map(({id,payload:p})=>({
@@ -763,5 +774,56 @@ test('library tools preserve notes across bulk changes and restore',async({page}
    expect(note.payload.body).toBe('Taslak');
    expect(note.payload.library).toEqual({tags:['Ev'],collection:'Kişisel',lifecycle:'active'});
  }
+ expect(state.errors).toEqual([]);
+});
+
+test('C1 task planning and saved visual filters',async({page})=>{
+ const state=await workspace(page);
+ await page.setViewportSize({width:1140,height:760});
+ await page.locator('.sidebar').getByRole('button',{name:'Görevler',exact:true}).click();
+ const root=page.locator('.tasks-panel');
+ const button=(name:string)=>root.getByRole('button',{name,exact:true});
+ await button('Randevuyu teyit et').click();
+ const dialog=page.getByRole('dialog',{name:'Görev ayrıntıları'});
+ await dialog.getByLabel('Grup',{exact:true}).fill('Okul');
+ await dialog.getByLabel('Özel durum').fill('Kontrol');
+ await dialog.locator('summary').filter({hasText:'Kontrol listesi'}).click();
+ await button('Adım ekle').click();
+ await dialog.getByLabel('Adım 1',{exact:true}).fill('Saati kontrol et');
+ await dialog.getByLabel('Adım 1 tamamlandı').check();
+ await button('Ayrıntıları kaydet').click();
+ await expect(dialog.getByText('Ayrıntılar kaydedildi.')).toBeVisible();
+ await dialog.getByText('Şablon olarak sakla').click();
+ await button('Şablonu kaydet').click();
+ await expect(dialog.getByText('Yeni görev menüsünde kullanabilirsin.')).toBeVisible();
+ await button('Ayrıntıları kapat').click();
+ await expect(root.locator('.c1-hints').first()).toContainText('1/1');
+ await root.getByLabel('Gruba göre filtrele').selectOption('Okul');
+ await button('Eisenhower').click();
+ await expect(root.locator('.c1-matrix section').first()).toContainText('Randevuyu teyit et');
+ await button('Görünümler').click();
+ await root.getByLabel('Görünüm adı').fill('Okul işleri');
+ await button('Görünümü kaydet').click();
+ await button('Açık').click();
+ await button('Takvim').click();
+ await expect(root.locator('.c1-month .c1-day')).toHaveCount(42);
+ const current=root.locator('.c1-month [data-c1-drop]').filter({has:page.locator('[aria-current="date"]')});
+ const next=current.locator('xpath=following-sibling::div[1]');
+ await current.getByText('Haftalık alışveriş listesini hazırla').dragTo(next);
+ await expect(next.getByText('Haftalık alışveriş listesini hazırla')).toBeVisible();
+ await button('Zaman çizelgesi').click();
+ await expect(root.locator('.c1-bar').first()).toBeVisible();
+ await button('Görünümler').click();
+ await button('Okul işleri').click();
+ await expect(root.locator('.c1-matrix .c1-record')).toHaveCount(1);
+ await button('Seç').click();
+ await root.getByLabel('Randevuyu teyit et seç').check();
+ await root.getByLabel('Toplu işlem').selectOption('group');
+ await root.getByLabel('Yeni değer').fill('Ev');
+ await button('Uygula').click();
+ await expect(root.locator('.c1-matrix .c1-record')).toHaveCount(0);
+ await button('Yeni görev').click();
+ await root.getByLabel('Görev şablonu').selectOption('Randevuyu teyit et');
+ await expect(root.locator('#task-title')).toHaveValue('Randevuyu teyit et');
  expect(state.errors).toEqual([]);
 });

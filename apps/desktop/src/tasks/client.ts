@@ -3,7 +3,7 @@ import { storageMessage } from '../storage/localStorage';
 
 export type TaskOwner = { projectRef: string; userId: string };
 export type TaskPriority = 0 | 1 | 2 | 3;
-export type Task = { id: string; title: string; completed: boolean; createdAt: string; updatedAt: string;
+export type Task = { planning?:{stage:string;status:string;group:string;startDate:string;minutes:number;steps:number;done:number;files:number};id: string; title: string; completed: boolean; createdAt: string; updatedAt: string;
   projectId: string | null; dueDate: string | null; priority: TaskPriority };
 export type TaskPage = { items: Task[]; hasMore: boolean };
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -123,7 +123,7 @@ export async function confirmTaskAction(owner: TaskOwner, action: PendingAction,
   const value = await invoke('task_action_acknowledge', { owner, operationId: action.operationId, taskId: action.taskId, revision });
   if (value !== null) throw new Error('Bulut işleminin yerel kaydı doğrulanamadı. Listeyi yenile.');
 }
-export async function createTask(owner: TaskOwner, id: string, title: string, plan?: {dueDate:string|null;priority:TaskPriority}): Promise<Task> {
+export async function createTask(owner: TaskOwner, id: string, title: string, plan?: {dueDate:string|null;priority:TaskPriority;projectId?:string|null;template?:import('./planner').Template['work']}): Promise<Task> {
   return parseTask(await invoke('tasks_create', { owner, id, title, ...plan }));
 }
 export async function completeTask(owner: TaskOwner, id: string, completed: boolean, expectedUpdatedAt?: string): Promise<Task> {

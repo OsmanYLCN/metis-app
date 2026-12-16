@@ -26,7 +26,10 @@ Kayıtlar ekranı mevcut SQLite verilerini kullanır. Kayıt türünün kendi al
 
 ## C · 0.78.0 · Planlama ve zaman
 
-- [ ] **C1** Özel durumlar, öncelikler, gruplar, alt görevler, kontrol listeleri, bağımlılıklar, başlangıç ve bitiş, tahmini süre, çoklu hatırlatma, tekrarlama, şablonlar, açıklama ve ekler. Toplu işlemler, sürükleme, kayıtlı filtreler ve görünümler. Liste, pano, tablo, takvim, zaman çizelgesi, Eisenhower matrisi, bugün, yaklaşan ve geciken işler.
+- [x] **C1 · Pre 0.75.0** Özel durumlar, öncelikler, gruplar, alt görevler, kontrol listeleri, bağımlılıklar, başlangıç ve bitiş, tahmini süre, çoklu hatırlatma, tekrarlama, şablonlar, açıklama ve ekler. Toplu işlemler, sürükleme, kayıtlı filtreler ve görünümler. Liste, pano, tablo, takvim, zaman çizelgesi, Eisenhower matrisi, bugün, yaklaşan ve geciken işler.
+
+C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql) mevcut görev doğrulamasını genişletir. Eski görevler aynı biçimde okunur. Başlangıç, grup, özel durum, kontrol listesi ve dosya kimlikleri görev ayrıntılarıyla SQLite, yedek, API ve eşitleme akışını kullanır. Hatırlatmalar takvimde, tekrar planları Takip bölümünde yönetilir. Şablon ve görünüm tercihleri cihazda hesaba özel kalır.
+
 - [ ] **C2** Proje özeti, görevler, notlar, dosyalar, takvim, masraflar, kilometre taşları, ilerleme ve geçmiş, Gantt grafiği, teslim tarihleri ve şablonlar. Pomodoro, kronometre, geri sayım, odak modu, görev süreleri, manuel kayıt, proje toplamları, günlük ve haftalık verimlilik.
 - [ ] **C3** Gün, hafta, ay, yıl ve ajanda. Saatlik plan, taşıma ve yeniden boyutlandırma, renkli çoklu takvimler, resmî tatiller, doğum günleri, tekrarlar ve çakışmalar. Finans, alışkanlık ve hedef bağlantıları. ICS alıp verme, Google ve Outlook hazırlığı.
 

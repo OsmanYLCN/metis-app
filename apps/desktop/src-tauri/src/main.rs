@@ -191,9 +191,10 @@ async fn tasks_list(app: tauri::AppHandle, owner: TaskOwner, offset: u32, projec
         .await.map_err(|_| TaskError::from(storage::StorageError::Unavailable))?
 }
 #[tauri::command]
-async fn tasks_create(app: tauri::AppHandle, owner: TaskOwner, id: String, title: String, due_date: Option<String>, priority: Option<u8>) -> Result<Task, TaskError> {
+async fn tasks_create(app: tauri::AppHandle, owner: TaskOwner, id: String, title: String, due_date: Option<String>, priority: Option<u8>, project_id:Option<String>,template:Option<serde_json::Value>) -> Result<Task, TaskError> {
     let path = data_path(&app)?;
     tauri::async_runtime::spawn_blocking(move || match priority {
+        _ if project_id.is_some()||template.is_some()=>storage::tasks::create_from_template(&path,&owner,&id,&title,due_date.as_deref(),priority.unwrap_or(0),project_id.as_deref(),template.as_ref()),
         None if due_date.is_none()=>storage::tasks::create(&path,&owner,&id,&title),
         _=>storage::tasks::create_planned(&path,&owner,&id,&title,due_date.as_deref(),priority.unwrap_or(0))
     })
@@ -427,8 +428,8 @@ async fn work_get(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String)->R
  let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::work::get(&path,&owner,&kind,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?
 }
 #[tauri::command]
-async fn work_save(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String,digest:String,work:serde_json::Value)->Result<(),TaskError>{
- let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::work::save(&path,&owner,&kind,&id,&digest,&work)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?
+async fn work_save(app:tauri::AppHandle,owner:TaskOwner,kind:String,id:String,digest:String,work:serde_json::Value,schedule:Option<storage::work::Reschedule>)->Result<(),TaskError>{
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::work::save_scheduled(&path,&owner,&kind,&id,&digest,&work,schedule.as_ref())).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?
 }
 #[tauri::command]
 async fn work_catalog(app:tauri::AppHandle,owner:TaskOwner,filter:storage::work::Filter)->Result<storage::work::Catalog,TaskError>{

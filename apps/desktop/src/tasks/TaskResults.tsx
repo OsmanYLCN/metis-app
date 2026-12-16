@@ -1,3 +1,4 @@
+import {stageName} from './planner';
 import {Fragment, type ReactNode} from 'react';
 import {ArrowDown, ArrowUp, Check, ChevronRight, Flag, Plus} from 'lucide-react';
 import type {Task,CloudStatus} from './client';
@@ -13,14 +14,14 @@ function dateText(date:string, today:string, tomorrow:string) {
   });
 }
 type Props = {
-  layout: Layout; tasks: Task[]; projects: Entry[]; cloud:Record<string,CloudStatus>;
+  pick:(t:Task)=>ReactNode; layout: Layout; tasks: Task[]; projects: Entry[]; cloud:Record<string,CloudStatus>;
   today:string; tomorrow:string; locked:boolean; sort:Filters['sort'];
   context?:(event:React.MouseEvent|React.KeyboardEvent,task:Task)=>void;
   onSort:(value:Filters['sort'])=>void; onToggle:(task:Task)=>void; onOpen:(task:Task)=>void;
   onNew:(date:string)=>void; actions:(task:Task)=>ReactNode; editor:(task:Task)=>ReactNode;
 };
 
-export function TaskResults({layout,tasks,projects,cloud,today,tomorrow,locked,sort,context,onSort,onToggle,onOpen,onNew,actions,editor}:Props) {
+export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,locked,sort,context,onSort,onToggle,onOpen,onNew,actions,editor}:Props) {
   function menu(task:Task){
     if(locked||!context)return {};
     return {onContextMenu:(e:React.MouseEvent)=>context(e,task),
@@ -30,13 +31,20 @@ export function TaskResults({layout,tasks,projects,cloud,today,tomorrow,locked,s
   function title(task:Task) {
     const phase = cloud[task.id]?.phase;
     return <div className="task-name">
-      <label className="task-check">
+      {pick(task)}<label className="task-check">
         <input type="checkbox" checked={task.completed}
           disabled={locked||phase==='pendingRename'||phase==='pendingDelete'||phase==='conflict'}
           onChange={()=>onToggle(task)} aria-label={task.title+(task.completed?': yeniden aç':': tamamla')}/>
         <Check size={13} strokeWidth={3}/>
       </label>
       <button className="task-open" disabled={locked} title="Ayrıntıları aç" onClick={()=>onOpen(task)}>{task.title}</button>
+      {task.planning&&<span className="c1-hints">
+        {task.planning.group&&<small>{task.planning.group}</small>}
+        {!task.completed&&(task.planning.status||task.planning.stage!=='todo')&&<small>{stageName(task)}</small>}
+        {task.planning.steps>0&&<small>✓ {task.planning.done}/{task.planning.steps}</small>}
+        {task.planning.minutes>0&&<small>{task.planning.minutes} dk</small>}
+        {task.planning.files>0&&<small>{task.planning.files} ek</small>}
+      </span>}
       {phase==='conflict'&&<span className="small-tag">Çakışma</span>}
     </div>;
   }

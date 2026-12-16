@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.74.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.75.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -76,6 +76,17 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 
 **Cihazda kalan tercihler** arasında favoriler, son 100 görüntüleme, en fazla 30 kaydedilmiş arama ve kaydın kendi alanlarına sığmayan düzenleme bilgileri bulunur. Bunlar hesabına özeldir ve SQLite yedeğine dahil değildir. Görev, proje ve not etiketleri, not sabitleri ve desteklenen görev veya proje bağlantıları ise ilgili kayıtla saklanır.
 
+### Görevlerini planla
+
+- **Görevler → Görevlerim** altında Bugün, Yaklaşan veya Geciken ile listeyi daralt. Arama, grup, çalışma durumu ve diğer filtrelerini belirledikten sonra **Görünümler** ile bu görünümü adlandırıp kaydet.
+- Bir görevin başlığına tıkla. Başlangıç, bitiş, özel durum ve grup ekle. Kontrol listesinde adımları sıralayabilir, bağımsız takip gerektiren işleri **Alt görev ekle** ile ayrı oluşturabilirsin. **Dosya ekleri** altında Dosyalar bölümündeki belgeleri bağlayabilirsin.
+- **Hatırlatmalar ve tekrar** içinden aynı görev için birden çok takvim hatırlatması oluşturabilirsin. Bunlar ayrı kayıtlardır ve görev tamamlandığında takvimden silinmez. Tekrar planı aynı başlık ve projeyle yeni görevler üretir. Otomatik oluşturmayı **Takip → Tekrarlayan görevler** içinden yönet.
+- Ayrıntıları kaydettikten sonra **Şablon olarak sakla** seçeneğini kullan. Şablonlar **Yeni görev** altında görünür. Yeni görev, şablondaki işaretleri sıfırlar ve eski dosya, tarih, bağımlılık veya hatırlatmaları devralmaz.
+- **Seç** ile görünen görevleri topluca düzenle. Proje, grup, durum, öncelik, bitiş ve tamamlanma bilgisini değiştirebilir, arşive veya çöp kutusuna taşıyabilirsin. Bir işlem kısmen başarısız olursa değiştirilemeyen görevler seçili kalır.
+- **Takvim** görünümünde görevi başka bir güne sürükleyerek bitiş tarihini değiştir. **Pano** üzerinde durum veya gruplar arasında taşı. **Zaman çizelgesi** iki haftayı gösterir. **Eisenhower** görünümünde bugün biten ve geciken işler acil, yüksek ve kritik öncelikler önemli sayılır.
+
+Kayıtlı görünümler ve şablonlar bu cihazda hesabına özel saklanır. SQLite yedeğine dahil değildir. Görev planı ve kontrol listesi görevle birlikte saklanır. Dosya ekleri mevcut belgelere bağlantıdır. Bulut eşitlemesi için 0019 sonrasında [0020 görev planı geçişini](services/api/Database/Migrations/0020_task_plans.sql) uygula ve güncel API sürümünü kullan.
+
 ### Klavye kısayolları
 
 | Kısayol | İşlev |
@@ -98,7 +109,7 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 | Bölüm | Neler yapabilirsin? |
 | --- | --- |
 | **Genel bakış** | Bugünkü programını, yaklaşan işleri, sabit notları ve haftalık ilerlemeni gör. Aylık finans özetini istersen aç. |
-| **Görevler ve projeler** | Liste, ajanda, tablo veya panoda çalış. Projelerine alt görev, bağımlılık, etiket ve kilometre taşı ekle. Durum, tarih ve önceliği birlikte filtrele. |
+| **Görevler ve projeler** | Liste, ajanda, tablo, pano, takvim, zaman çizelgesi ve Eisenhower matrisi arasında geçiş yap. Projelerine alt görev, bağımlılık, etiket ve kilometre taşı ekle. Durum, tarih ve önceliği birlikte filtrele. |
 | **Takvim** | Ay, hafta, gün ve ajanda arasında geçiş yap. Boş bir saate tıklayarak etkinlik ekle. Tekrarlayan bir etkinliğin yalnızca bir tarihini taşı veya atla. |
 | **Notlar** | Şablonla başla, satır başında `/` ile komut seç. Notlarını koleksiyon ve etiketlerle düzenle, Markdown dosyalarını içe veya dışa aktar. |
 | **Dosyalar** | Klasörler oluştur, görselleri ve metinleri önizle, dosyalarını notlarına ekle. Dosya başına sınır 20 MiB. |
@@ -191,6 +202,7 @@ Giriş ayarları kullanıcı kimliğini doğrular. Ortak veri deposu için Postg
 | 0013–0016 | [Finans ve kartlar](docs/package-4.md), [notlar ve dosyalar](docs/package-5.md) |
 | 0017–0018 | [Otomasyonlar](docs/package-6.md) ve [asistan](docs/package-7.md) |
 | 0019 | [Takvim hatırlatmalarını bulutta eşitleme](services/api/Database/Migrations/0019_calendar_reminders.sql) |
+| 0020 | [Görev planları, kontrol listeleri ve dosya bağlantıları](services/api/Database/Migrations/0020_task_plans.sql) |
 
 </details>
 

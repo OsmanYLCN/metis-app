@@ -1,3 +1,7 @@
+import {TaskVisuals} from './TaskVisuals';
+import {TaskActions} from './TaskActions';
+import {lanes,mutate,readSet,stageName,writeSet,type Mutation,type SavedView,type Template} from './planner';
+import './planner.css';
 import {remember} from '../search/library';
 import {TemporalField} from '../ui/TemporalField';
 import {confirmAction,openMenu,notifyError,notify} from '../ui/Interactions';
@@ -55,9 +59,9 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     if(detailId&&!targetMode) dialog.current?.showModal();
   },[detailId,targetMode]);
   async function closeDetail(){
-    if(dialog.current?.querySelector('.work-fields:disabled'))return;
+    if(dialog.current?.querySelector('.work-fields:disabled,[aria-busy=true]'))return;
     if(dialog.current?.querySelector('[data-workspace-dirty="true"]')&&!await confirmAction('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?','Kaydetmeden devam et'))return;
-    dialog.current?.close();setDetailId('');
+    dialog.current?.close();setTemplates(readSet(owner,'templates'));setDetailId('');
   }
   const [title, setTitle] = useState('');
   const initialProject = intent.startsWith('project:') ? intent.slice(8) : '';
@@ -79,6 +83,50 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     ...clearFilters,status:'open',project:initialProject||'all',
     date:intent==='overdue'||intent==='today'||intent==='week'?intent:'all'
   });
+
+  const [group,setGroup]=useState(''),[stage,setStage]=useState('');
+  const [selected,setSelected]=useState<string[]|null>(null);
+  const [templates,setTemplates]=useState(()=>readSet(owner,'templates'));
+  const [template,setTemplate]=useState<Template|null>(null);
+  const visual=['calendar','timeline','matrix'].includes(layout)&&!targetMode;
+  const exhaustive=visual||!!group||!!stage;
+  const shown=targetMode?items:items.filter(t=>(!group||t.planning?.group===group)&&(!stage||stageName(t)===stage));
+  const groups=[...new Set([group,...items.map(t=>t.planning?.group||'')].filter(Boolean))];
+  const stages=[...new Set([lanes.todo,lanes.doing,lanes.blocked,stage,...items.filter(t=>!t.completed).map(stageName)].filter(Boolean))];
+  useEffect(()=>setSelected(null),[query,filters,stage,group,layout]);
+  function applyView(view:SavedView){
+    setLayout(view.layout);setQuery(view.query);setFilters(view.filters);setGroup(view.group);setStage(view.stage);
+  }
+  function pick(t:Task){
+    if(!selected||targetMode)return null;
+    return <input type="checkbox" className="c1-pick" disabled={busy||!!action} aria-label={t.title+' seç'} checked={selected.includes(t.id)}
+      onChange={e=>setSelected(e.target.checked?[...selected,t.id]:selected.filter(k=>k!==t.id))}/>;
+  }
+  async function run(rows:Task[],op:Mutation){
+    if(inFlight.current||!rows.length||action)return;
+    if(rows.length>1||op.field==='lifecycle'){
+      const label=op.field==='lifecycle'?(op.value==='trashed'?'Çöpe taşı':'Arşivle'):'Uygula';
+      if(!await confirmAction(rows.length+' görev için “'+label+'” işlemi yapılsın mı?',label))return;
+    }
+    if(inFlight.current||action)return;
+    const attempt=++request.current;
+    inFlight.current=true;setBusy(true);setWriting(true);setError('');setNotice('');
+    const failed:string[]=[];
+    let reason='';
+    try{
+      for(const t of rows){
+        if(attempt!==request.current)return;
+        try{
+          if(['conflict','pendingRename','pendingDelete','pendingComplete'].includes(cloud[t.id]?.phase??''))throw new Error('Eşitleme bekleniyor.');
+          await mutate(owner,t,op);
+        }catch(e){failed.push(t.id);reason=message(e)}
+      }
+      setSelected(failed.length?failed:null);
+      if(failed.length)setError(failed.length+' görev değiştirilemedi. '+reason);
+      if(rows.length>failed.length)setNotice((rows.length-failed.length)+' görev güncellendi.');
+      await reloadResults();
+    }finally{setWriting(false);if(attempt===request.current){inFlight.current=false;setBusy(false)}}
+  }
   const sort=layout==='agenda'?'due':filters.sort;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -89,10 +137,10 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   const inFlight = useRef(false);
   const draftId = useRef<string | null>(null);
   const dirtyAction=!!action&&action.kind==='edit'&&(action.draft!==action.task.title||action.projectId!==(action.task.projectId??'')||action.dueDate!==(action.task.dueDate??'')||action.priority!==action.task.priority);
-  const dirtyNew=!!title||projectId!==initialProject||dueDate!==initialDate||priority!==0;
+  const dirtyNew=!!template||!!title||projectId!==initialProject||dueDate!==initialDate||priority!==0;
   async function cancelAction(){if(!dirtyAction||await confirmAction('Kaydedilmemiş görev değişiklikleri silinsin mi?','Kaydetmeden devam et'))closeAction()}
   function clearDraft(){
-    setTitle('');setProjectId(initialProject);setDueDate(initialDate);setPriority(0);
+    setTemplate(null);setTitle('');setProjectId(initialProject);setDueDate(initialDate);setPriority(0);
     draftId.current=null;setComposing(false);
   }
   async function startTask(day?:string){
@@ -108,7 +156,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     if(targetMode&&document.querySelector('#task-detail [data-workspace-dirty="true"]')&&
       !await confirmAction('Kaydedilmemiş ayrıntılardan vazgeçilsin mi?','Kaydetmeden devam et'))return;
     if(dirtyNew&&!await confirmAction('Yeni görev taslağı değiştirilsin mi?','Taslağı değiştir'))return;
-    setTitle((task.title+' — Kopya').slice(0,200));setProjectId(task.projectId??'');setDueDate(task.dueDate??'');setPriority(task.priority);draftId.current=null;setDetailId('');setTargetMode(false);setComposing(true);
+    setTemplate(null);setTitle((task.title+' — Kopya').slice(0,200));setProjectId(task.projectId??'');setDueDate(task.dueDate??'');setPriority(task.priority);draftId.current=null;setDetailId('');setTargetMode(false);setComposing(true);
     setNotice('Kopya taslağı hazır.');requestAnimationFrame(()=>document.getElementById('task-title')?.focus());
   }
   function dateAfter(days:number){const d=new Date();d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -135,6 +183,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     inFlight.current = true; setBusy(true); setWriting(true); setActionError(''); setNotice('');
     try {
       if (action.kind === 'edit') {
+        if(action.dueDate&&action.task.planning?.startDate&&action.dueDate<action.task.planning.startDate){setActionError('Bitiş başlangıçtan önce olamaz.');return}
         const renamed = trimmed === action.task.title ? action.task : await renameTask(owner, action.task, trimmed);
         await setTaskPlanning(owner, renamed.id, action.projectId || null, action.dueDate || null, action.priority);
         if (attempt !== request.current) return;
@@ -170,14 +219,14 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
       ]);
       const statuses:CloudStatus[]=[];
       let page=result;
-      for(let index=0;index<pages;index++){
+      for(let index=0;index<pages||exhaustive;index++){
         if(attempt!==request.current)return;
         if(index>0){
           page=await pageAt(offset+result.items.length);
           result.items.push(...page.items);
         }
         statuses.push(...await cloudStatuses(owner,page.items.map(task=>task.id)));
-        if(!page.hasMore)break;
+        if(!page.hasMore||!page.items.length)break;
       }
       if (attempt !== request.current) return;
       setItems(previous => offset ? [...previous, ...result.items.filter(task => !previous.some(old => old.id === task.id))] : result.items);
@@ -195,7 +244,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   useEffect(() => {
     void load();
     return () => { ++request.current; };
-  }, [owner.projectRef, owner.userId, filters, query, sort, targetMode]);
+  }, [owner.projectRef, owner.userId, filters, query, sort, targetMode,exhaustive]);
   useEffect(()=>{
     let alive=true;
     function refreshStatuses(){
@@ -220,8 +269,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     const attempt = ++request.current;
     inFlight.current = true; setBusy(true); setWriting(true); setError(''); setNotice('');
     try {
-      const created = await createTask(owner, draftId.current, trimmed);
-      await setTaskPlanning(owner, created.id, projectId || null, dueDate || null, priority);
+      await createTask(owner,draftId.current,trimmed,{dueDate:dueDate||null,priority,projectId:projectId||null,template:template?.work});
       if (attempt !== request.current) return;
       clearDraft(); setNotice('Görev eklendi.');
       await reloadResults();
@@ -277,7 +325,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
         {action.kind === 'edit' ? <><label htmlFor="task-edit-title">Görev başlığı</label>
           <input id="task-edit-title" autoFocus value={action.draft} maxLength={200} disabled={busy}
             onChange={event => setAction({ ...action, draft: event.target.value })} />
-          <div className="task-planning-fields"><label>Proje<select value={action.projectId} onChange={event => setAction({ ...action, projectId: event.target.value })}><option value="">Projesiz</option>{action.projectId&&!projects.some(p=>p.id===action.projectId)&&<option value={action.projectId}>Bağlı proje</option>}{projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label><label>Son tarih<TemporalField type="date" value={action.dueDate} onChange={event => setAction({ ...action, dueDate: event.target.value })} /></label><label>Öncelik<select value={action.priority} onChange={event => setAction({ ...action, priority: Number(event.target.value) as TaskPriority })}><option value={0}>Normal</option><option value={1}>Düşük</option><option value={2}>Yüksek</option><option value={3}>Kritik</option></select></label></div></>
+          <div className="task-planning-fields"><label>Proje<select value={action.projectId} onChange={event => setAction({ ...action, projectId: event.target.value })}><option value="">Projesiz</option>{action.projectId&&!projects.some(p=>p.id===action.projectId)&&<option value={action.projectId}>Bağlı proje</option>}{projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label><label>Son tarih<TemporalField type="date" min={action.task.planning?.startDate||undefined} value={action.dueDate} onChange={event => setAction({ ...action, dueDate: event.target.value })} /></label><label>Öncelik<select value={action.priority} onChange={event => setAction({ ...action, priority: Number(event.target.value) as TaskPriority })}><option value={0}>Normal</option><option value={1}>Düşük</option><option value={2}>Yüksek</option><option value={3}>Kritik</option></select></label></div></>
           : <><h3>Bu görev silinsin mi?</h3><p className="task-delete-title">{action.task.title}</p><p>Kayıt çöp kutusuna taşınacak. Pano → Filtre → Çöp kutusu bölümünden geri getirebilirsin.</p></>}
         {actionError && <p className="task-message" role="alert">{actionError}</p>}
         <div className="task-editor-actions">
@@ -289,12 +337,27 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   return <section className="panel tasks-panel" aria-label="Görevlerim" aria-busy={busy} data-workspace-dirty={dirtyAction||dirtyNew}>
     {targetMode?<button className="text-button" disabled={busy||!!action} onClick={onList}>← Tüm görevlere dön</button>:
       <TaskTools layout={layout} setLayout={setLayout} query={query} setQuery={setQuery} projects={projects}
-        filters={filters} setFilters={setFilters} count={items.length} more={hasMore} busy={busy}
+        filters={filters} setFilters={setFilters} count={shown.length} more={hasMore} busy={busy}
         composing={composing} locked={locked} onNew={()=>startTask()} refresh={()=>{catalog.current=null;void load()}}/>}
+
+    {!targetMode&&<TaskActions owner={owner} view={{name:'',query,filters,layout,stage,group}} apply={applyView}
+      groups={groups} stages={stages} projects={projects} rows={shown} select={setSelected} selected={selected} run={run} disabled={locked||busy}/>}
     {!targetMode&&composing&&<form className="task-form"  onSubmit={save}>
       <div className="task-new-heading"><label htmlFor="task-title">Yeni görev</label>
         <button type="button" className="icon-button" aria-label="Taslağı kapat" disabled={busy}
           onClick={async ()=>{if(!dirtyNew||await confirmAction('Yeni görev taslağı silinsin mi?','Taslağı sil'))clearDraft()}}><X size={16}/></button></div>
+
+      {templates.length>0&&<div className="c1-line c1-template">
+        <select disabled={locked} aria-label="Görev şablonu" value={template?.name||''} onChange={e=>{
+          const next=templates.find(t=>t.name===e.target.value)??null;
+          if(!title||title===template?.name)setTitle(next?.name||'');
+          setTemplate(next);setPriority((next?.priority??0) as TaskPriority);draftId.current=null;
+        }}><option value="">Boş görev</option>{templates.map(t=><option key={t.name}>{t.name}</option>)}</select>
+        {template&&<button type="button" disabled={locked} className="text-button" onClick={async()=>{
+          if(!await confirmAction('Bu şablon cihazdan kaldırılsın mı?','Kaldır'))return;
+          try{setTemplates(writeSet(owner,'templates',template.name));setTemplate(null)}catch{notifyError('Şablon kaldırılamadı.')}
+        }}>Şablonu kaldır</button>}
+      </div>}
       <div className="task-compose"><input id="task-title" autoFocus value={title} maxLength={200} disabled={writing || !!action}
         placeholder="Ne yapmak istiyorsun?" autoComplete="off"
         onChange={event => { setTitle(event.target.value); draftId.current = null; }} />
@@ -309,11 +372,13 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     {error && <p className="task-message" role="alert">{error}
       {targetMode&&<button className="text-button" disabled={busy} onClick={()=>void load()}>Tekrar dene</button>}</p>}
     {notice&&<p className="task-feedback" role="status">{notice}</p>}
-    {loaded&&!items.length&&!busy&&!error&&!composing&&<div className="tasks-empty">
+    {loaded&&!shown.length&&!visual&&!busy&&!error&&!composing&&<div className="tasks-empty">
       <CheckCheck size={26}/><h3>{query.trim()?'Eşleşen görev yok':'Bu görünümde görev yok'}</h3>
       <button className="text-button" onClick={()=>startTask()}><Plus size={16}/>Yeni görev ekle</button>
     </div>}
-    {!!items.length&&<TaskResults context={context} layout={targetMode?'list':layout} tasks={items} projects={projects} cloud={cloud}
+    {visual&&loaded?<TaskVisuals key={layout} layout={layout} tasks={shown} today={dateAfter(0)} locked={busy||!!action} pick={pick}
+      open={t=>setDetailId(t.id)} add={d=>startTask(d)} move={(t,d)=>{if(d!==t.dueDate)void run([t],{field:'dueDate',value:d})}}/>:
+      !!shown.length&&<TaskResults pick={pick} context={context} layout={targetMode?'list':layout} tasks={shown} projects={projects} cloud={cloud}
       today={dateAfter(0)} tomorrow={dateAfter(1)} locked={busy||!!action} sort={sort}
       onSort={sort=>setFilters({...filters,sort})} onToggle={task=>void toggle(task)} onNew={startTask}
       onOpen={task=>targetMode?document.getElementById('task-detail')?.scrollIntoView():setDetailId(task.id)}

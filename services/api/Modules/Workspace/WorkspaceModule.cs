@@ -157,7 +157,11 @@ public sealed class WorkspaceWriter : IAsyncDisposable
                 await using var planningGuard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=11 AND name='calendar_goal_planning')",connection,tx);
                 if(await planningGuard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
             }
-            if(op.Payload.TryGetProperty("work",out _)) {
+            if(op.Payload.TryGetProperty("work",out var workPayload)) {
+                if(workPayload.TryGetProperty("taskPlan",out _)){
+                    await using var guard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=20 AND name='task_plans')",connection,tx);
+                    if(await guard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
+                }
                 await using var workGuard=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM metis.schema_migrations WHERE version=10 AND name='work_management')",connection,tx);
                 if(await workGuard.ExecuteScalarAsync(ct) is not true)throw new TaskStoreUnavailableException();
             }

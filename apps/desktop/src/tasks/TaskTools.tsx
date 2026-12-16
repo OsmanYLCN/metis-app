@@ -1,15 +1,15 @@
 import {TemporalField} from '../ui/TemporalField';
 import {useState} from 'react';
-import {CalendarDays, List, Plus, RefreshCw, Search, SlidersHorizontal, Table2, X} from 'lucide-react';
+import {CalendarRange,ChartGantt,Grid2X2,CalendarDays, List, Plus, RefreshCw, Search, SlidersHorizontal, Table2, X} from 'lucide-react';
 import type {Entry} from '../workspace/client';
 
-const layouts = {list: ['Liste', List], agenda: ['Ajanda', CalendarDays], table: ['Tablo', Table2]} as const;
+const layouts = {list: ['Liste', List], agenda: ['Ajanda', CalendarDays], table: ['Tablo', Table2], calendar:['Takvim',CalendarRange],timeline:['Zaman çizelgesi',ChartGantt],matrix:['Eisenhower',Grid2X2]} as const;
 export type Layout = keyof typeof layouts;
 const layoutKey = 'metis.tasks.layout';
 export function readLayout(): Layout {
   try {
     const value = localStorage.getItem(layoutKey);
-    if (value === 'agenda' || value === 'table') return value;
+    if (value && Object.hasOwn(layouts,value)) return value as Layout;
   } catch { /* The selection still works without persistent storage. */ }
   return 'list';
 }
