@@ -43,8 +43,8 @@ export function PageTree({pages,open}:Nav){
   </div>)}</div></details>
 }
 
-type Props=Nav&{id:string;draft:Note;saved:boolean;patch:(p:Page)=>void;append:(link:string)=>void;child:()=>void;template:()=>void;go:(n:number)=>void};
-export function PageTools({id,draft,pages,saved,patch,open,child,template,append,go}:Props){
+type Props=Nav&{table:boolean;id:string;draft:Note;saved:boolean;patch:(p:Page)=>void;append:(link:string)=>void;child:()=>void;template:()=>void;go:(n:number)=>void};
+export function PageTools({table,id,draft,pages,saved,patch,open,child,template,append,go}:Props){
  const page=draft.page??emptyPage;
  const [target,setTarget]=useState('');
  const parents=ancestors(pages,page.parent);
@@ -75,9 +75,9 @@ export function PageTools({id,draft,pages,saved,patch,open,child,template,append
  <button type="button" disabled={!draft.title.trim()} onClick={template}>Şablon olarak sakla</button>
  </div></details>
  <details><summary>Bağlantılar · {backlinks.length} geri bağlantı</summary>
- <div className="page-fields"><label>Nota bağla<select aria-label="Nota bağla" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Sayfa seç</option>
+ <div className="page-fields">{!table&&<><label>Nota bağla<select aria-label="Nota bağla" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Sayfa seç</option>
  {pages.filter(p=>p.id!==id).map(p=><option key={p.id} value={p.id}>{caption(p)}</option>)}</select></label>
- <button type="button" disabled={!target} onClick={()=>{const p=pages.find(r=>r.id===target);if(p){append(noteLink(p.id,p.title));setTarget('')}}}>Bağlantıyı ekle</button>
+ <button type="button" disabled={!target} onClick={()=>{const p=pages.find(r=>r.id===target);if(p){append(noteLink(p.id,p.title));setTarget('')}}}>Bağlantıyı ekle</button></>}{table&&<small>Diğer notları bağlamak için Not bağlantısı alanı ekle.</small>}
  {!!backlinks.length&&<div>Bu sayfaya bağlananlar {links(backlinks)}</div>}</div></details>
  {!!outline.length&&<details><summary>İçindekiler</summary><nav>{outline.map(h=><button type="button" key={h.index} style={{paddingLeft:h.depth*12}} onClick={()=>go(h.index)}>{h.title}</button>)}</nav></details>}
  {saved&&<button type="button" onClick={child}><Plus size={14}/>Alt sayfa</button>}

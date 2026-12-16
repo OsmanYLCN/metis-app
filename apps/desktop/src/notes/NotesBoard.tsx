@@ -1,9 +1,10 @@
+import {marker,presets} from './grid';
 import {PageTree} from './PageTools';
 import {emptyPage,indexPages} from './pages';
 import {notifyError} from '../ui/Interactions';
 import {remember} from '../search/library';
 import {useEffect,useRef,useState} from 'react';
-import {BookOpen,ChevronDown,FileText,Folder,NotebookPen,Pin,Plus,RefreshCw,Search,SlidersHorizontal,Upload,Users,X} from 'lucide-react';
+import {Table2,BookOpen,ChevronDown,FileText,Folder,NotebookPen,Pin,Plus,RefreshCw,Search,SlidersHorizontal,Upload,Users,X} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
 import {blank,call,templates,type Note,type NoteRecord,type NotePage} from './client';
 import {NoteDocument} from './NoteDocument';
@@ -72,6 +73,9 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
     if(record){listScroll.current=window.scrollY;window.scrollTo(0,0)}
     else if(listScroll.current)window.scrollTo(0,listScroll.current);
   },[!!record]);
+  function createGrid(t:ReturnType<typeof presets>[number]){
+    setRecord(newRecord({...blank(),...t,library:{...blank().library,collection:collection||'Tablolar'}}));
+  }
   function create(index:number){
     const payload=blank();
     const template=templates[index],body=template.body;
@@ -100,6 +104,7 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
         <button className="icon-button" aria-label="Filtrele ve sırala" title="Filtrele ve sırala" aria-expanded={filters}
           data-on={filtered||sort!=='updated'||filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={17}/></button>
         <button className="icon-button" aria-label="Notları yenile" title="Yenile" disabled={loading} onClick={()=>{setError('');reload()}}><RefreshCw size={16}/></button>
+        <button className="icon-button" title="Boş tablo oluştur" aria-label="Boş tablo oluştur" disabled={busy} onClick={()=>createGrid(presets()[0])}><Table2 size={17}/></button>
         <div className="note-create">
           <button className="primary-button" disabled={busy} onClick={()=>create(0)}><Plus size={16}/> Yeni not</button>
           <details ref={menu} className="note-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}
@@ -110,6 +115,8 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
               {templates.slice(1).map((t,i)=>{const Icon=templateIcons[i+1];return <button key={t.name} disabled={busy} onClick={()=>create(i+1)}><Icon size={16}/>{t.name}</button>})}
               {custom.length>0&&<small>Şablonlarım</small>}
               {custom.map(p=><button key={p.id} disabled={busy} onClick={()=>void useTemplate(p.id)}>{p.title}</button>)}
+              <hr/><small>Özel tablolar</small>
+              {presets().map(t=><button key={t.title} disabled={busy} onClick={()=>createGrid(t)}>{t.title}</button>)}
               <hr/><button disabled={busy} onClick={()=>{if(menu.current)menu.current.open=false;void loadNote()}}><Upload size={16}/>Markdown içe aktar</button>
             </div>
           </details>
@@ -134,7 +141,7 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
       {error&&<p role="alert" className="workspace-error">{error}</p>}
       <div className="notes-list">{data?.items.map(r=><button key={r.id} className="note-tile" disabled={busy} onClick={()=>void loadNote(r.id)}>
         {pages.find(p=>p.id===r.id)?.icon||(r.pinned?<Pin size={17} aria-label="Sabit"/>:<FileText size={17}/>)}
-        <span className="note-cell"><strong>{r.title}</strong>{r.excerpt&&<span>{r.excerpt.replace(/^#+\s*/,'')}</span>}</span>
+        <span className="note-cell"><strong>{r.title}</strong>{r.excerpt&&<span>{r.excerpt.startsWith(marker.trim())?'Özel tablo':r.excerpt.replace(/^#+\s*/,'')}</span>}</span>
         <span className="note-cell-meta">{r.library.collection&&<span>{r.library.collection}</span>}{r.library.tags.slice(0,2).map(t=><span key={t}>#{t}</span>)}</span>
         <small>{shortDate.format(new Date(r.updatedAt))}</small>
       </button>)}</div>

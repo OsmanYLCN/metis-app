@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.81.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.82.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -75,6 +75,16 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 - Arama Türkçe karakterleri sadeleştirir. En az dört harfli sözcüklerde başlıkta bir harf eksik, fazla, farklı veya yan yana iki harf yer değiştirmiş olabilir. Doğrudan eşleşmeler önce gelir.
 
 **Cihazda kalan tercihler** arasında favoriler, son 100 görüntüleme, en fazla 30 kaydedilmiş arama ve kaydın kendi alanlarına sığmayan düzenleme bilgileri bulunur. Bunlar hesabına özeldir ve SQLite yedeğine dahil değildir. Görev, proje ve not etiketleri, not sabitleri ve desteklenen görev veya proje bağlantıları ise ilgili kayıtla saklanır.
+
+### Özel tablolar
+
+**Notlar** araç çubuğundaki tablo simgesi boş bir tablo açar. **Yeni not** yanındaki oktan okuma listesi, iş takibi, alışveriş veya etkinlik planıyla başlayabilirsin. Koleksiyon seçmediysen tablolar **Tablolar** koleksiyonuna eklenir.
+
+- **Alan ekle** ile sütun oluştur. İlk sütun kayıt adıdır. Adına tıklayarak kaydı, sütun başlığına tıklayarak alanı düzenle. Diğer görünümlerde alanlar **Düzen ve filtre** altında.
+- Formülde alan adlarını köşeli paranteze al. Örneğin `[Adet] * [Birim fiyat]` satır toplamını hesaplar. Çıkarma, toplama, çarpma, bölme ve parantez desteklenir. Tarih farkı gün olarak hesaplanır. Boş sayının değeri 0, işaretli onayın değeri 1.
+- **İlişki** ile aynı tablodaki başka bir kaydı seç. **İlişki özeti** bu kayda bağlanan satırların sayısını veya sayı ve onay değerlerinin toplamını gösterir. **Not bağlantısı** ile aktif bir sayfayı açabilirsin.
+- Tablo, liste, pano ve galeri aynı verileri gösterir. Görünüm, gruplama ve sıralama kaydedilir. Arama ve filtre geçicidir. Toplamlara yalnızca görünen ve sayısal değeri olan satırlar girer.
+- Her tablo tek bir not olarak saklanır. Alanlar, satırlar ve sayfa bilgileri birlikte 20.000 karakterle sınırlıdır. Eşitleme ve geçmiş tüm tabloyu kapsar. Markdown ve PDF çıktıları hesaplanan sonuçları içerir.
 
 ### Sayfaları düzenle ve paylaş
 

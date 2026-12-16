@@ -96,4 +96,26 @@ test('notes editor, metadata, safe Markdown, history, trash and import/export',a
  await more.click();await form.getByText('PDF dışa aktar').click();
  await expect(page.locator('.print-note article')).toContainText('Gizli satır');
  await expect(page.locator('.print-note article')).not.toContainText('metis-page-v1');
+ await page.locator('.print-note header').getByText('Kapat').click();
+ await form.getByRole('button',{name:'Kapat',exact:true}).click();
+ await page.locator('.note-create summary').click();
+ await page.getByRole('button',{name:'Alışveriş',exact:true}).click();
+ const grid=form.locator('.custom-grid');
+ await grid.getByText('Kayıt ekle').click();
+ const modal=page.getByRole('dialog');
+ await modal.getByLabel('Ürün').fill('Kalem');
+ await modal.getByLabel('Adet').fill('3');
+ await modal.getByLabel('Birim fiyat').fill('12');
+ await expect(modal.locator('output')).toHaveText('36');
+ await modal.getByText('Uygula').click();
+ await expect(grid.locator('tbody')).toContainText('36');
+ for(const name of ['Liste','Pano','Galeri']){
+  await grid.getByRole('button',{name,exact:true}).click();
+  await expect(grid.locator('article')).toContainText('Kalem');
+ }
+ await grid.getByRole('checkbox').check();
+ await expect.poll(()=>records.at(-1)?.payload.body).toContain('"view":"gallery"');
+ await form.getByRole('button',{name:'Kapat',exact:true}).click();
+ await page.locator('.note-tile').filter({hasText:'Alışveriş'}).click();
+ await expect(grid.locator('.grid-gallery input')).toBeChecked();
 });
