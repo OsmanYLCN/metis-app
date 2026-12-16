@@ -1,3 +1,5 @@
+import {RecordLinks} from './CalendarTools';
+import {layerId,type Settings} from './layers';
 import {TemporalField} from '../ui/TemporalField';
 import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState} from 'react';
@@ -8,17 +10,19 @@ import type {TaskOwner} from '../tasks/client';
 import {createEvent,deleteEvent,eventOverlaps,saveEvent,type CalendarEvent,type EventDraft} from './client';
 import {label,minutes,repeating,toTime} from './calendarModel';
 
-export type EditorState={base?:CalendarEvent;occurrence?:CalendarEvent;draft:EventDraft;id:string};
+export type EditorState={base?:CalendarEvent;occurrence?:CalendarEvent;draft:EventDraft;id:string;layer?:string};
 export const draftOf=(event:CalendarEvent):EventDraft=>({
   title:event.title,details:event.details,eventDate:event.eventDate,startTime:event.startTime,endTime:event.endTime,
   plan:event.plan??defaultPlan()
 });
 export const finishAt=(start:string,duration=60)=>toTime(Math.min(1439,minutes(start)+duration));
 
-export function CalendarEditor({owner,editor,close,updated,onTask}:{
-  owner:TaskOwner;editor:EditorState;close:()=>void;updated:(date?:string)=>void;onTask:(id:string)=>void;
+export function CalendarEditor({owner,editor,close,updated,onTask,settings,assign}:{
+  owner:TaskOwner;settings:Settings;assign:(id:string,value:string)=>void;editor:EditorState;close:()=>void;updated:(date?:string)=>void;onTask:(id:string)=>void;
 }){
   const {base,occurrence}=editor;
+  const initialLayer=editor.layer??layerId(settings,editor.id);
+  const [layer,setLayer]=useState(initialLayer);
   const [draft,setDraft]=useState(editor.draft);
   const plan=draft.plan!;
   const dialog=useRef<HTMLDialogElement>(null);
@@ -28,7 +32,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
   const date=occurrence?.occurrenceDate??base?.eventDate;
   const special=base?.plan?.exceptions.find(ex=>ex.date===date);
   const [move,setMove]=useState(special?.movedDate??date??'');
-  const dirty=JSON.stringify(draft)!==JSON.stringify(editor.draft);
+  const dirty=layer!==initialLayer||JSON.stringify(draft)!==JSON.stringify(editor.draft);
   const moving=move!==(special?.movedDate??date??'');
   const changed=dirty||moving||time!==!!editor.draft.startTime;
   const series=base&&repeating(base);
@@ -77,6 +81,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
     void run(async()=>{
       const next={...draft,title:draft.title.trim()};
       const result=base?await saveEvent(owner,base,next):await createEvent(owner,editor.id,next);
+      if(layer!==layerId(settings,result.id))assign(result.id,layer);
       return !base||result.eventDate!==base.eventDate?result.eventDate:undefined;
     });
   }
@@ -119,6 +124,8 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
               onClick={()=>setDraft({...draft,endTime:finishAt(start,n)})}>{n===60?'1 saat':n+' dk'}</button>)}</div>}
           {overlap&&<small role="status">{overlap}</small>}
         </>}
+        <label>Takvim<select value={layer} onChange={e=>setLayer(e.target.value)}>{settings.layers.filter(l=>l.id!=="holiday").map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+        {base&&<RecordLinks owner={owner} id={base.id}/>}
         <EventPlanning owner={owner} disabled={busy} plan={plan} onChange={setPlan}/>
         {plan.taskId&&<button className="text-button" type="button" onClick={async ()=>{if(await discard()){close();onTask(plan.taskId!)}}}>Bağlı görevi aç ↗</button>}
         <details open={!!editor.draft.details}><summary>Not {draft.details&&'· '+draft.details.length}</summary>

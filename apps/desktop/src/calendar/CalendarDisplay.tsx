@@ -1,3 +1,4 @@
+import {drag,type Reschedule} from './drag';
 import {useLayoutEffect,useRef,type CSSProperties} from 'react';
 import {ArrowUpRight,Check,CheckCheck,ChevronRight,Copy,Plus,Repeat2} from 'lucide-react';
 import {CadenceDay} from '../cadence/CadenceDay';
@@ -6,6 +7,7 @@ import type {CalendarEvent} from './client';
 import {fullDate,isBlock,keyOf,label,positions,repeating,timeLabel,toTime,type Day} from './calendarModel';
 
 export type Controls={
+  reschedule:Reschedule;tone:(event:CalendarEvent)=>CSSProperties;
   select:(day:string)=>void;detail:(day:string)=>void;
   add:(day:string,time?:string)=>void;open:(e:CalendarEvent)=>void;
   tasks:(intent?:string)=>void;toggle:(task:Task)=>void;busy:boolean;
@@ -33,7 +35,7 @@ export function MonthGrid({days,selected,today,controls}:Display){
         <div className="cal-cell-top"><span>{Number(date.slice(8))}</span>
           <button aria-label={title+' etkinlik ekle'} onClick={()=>controls.add(date)}><Plus size={14}/></button></div>
         <div className="cal-lines">
-          {events.slice(0,shown).map(e=><button key={keyOf(e)} className={eventClass(e)} title={timeLabel(e)+' · '+e.title}
+          {events.slice(0,shown).map(e=><button key={keyOf(e)} style={controls.tone(e)} className={eventClass(e)} title={timeLabel(e)+' · '+e.title}
             aria-label={'Etkinliği aç · '+e.title} onClick={()=>controls.open(e)}>{e.startTime&&<b>{e.startTime} </b>}{e.title}</button>)}
           {tasks.slice(0,2-Math.min(shown,events.length)).map(t=><button key={t.id} className={taskClass(t)}
             title={t.title} onClick={()=>controls.tasks('record:'+t.id)}>{t.title}</button>)}
@@ -66,7 +68,7 @@ export function TimeGrid({days,selected,today,controls,minute}:Display&{minute:n
       <span>Tüm gün</span>{days.map(day=><div key={day.date} data-selected={selected===day.date}>
         <button className="cal-col-title" aria-current={today===day.date?'date':undefined}
           onClick={()=>controls.detail(day.date)}>{label(day.date,{weekday:'short',day:'numeric'})}</button>
-        {day.events.filter(e=>!e.startTime).slice(0,2).map(e=><button className={'cal-strip '+eventClass(e)} key={keyOf(e)}
+        {day.events.filter(e=>!e.startTime).slice(0,2).map(e=><button style={controls.tone(e)} className={'cal-strip '+eventClass(e)} key={keyOf(e)}
           title={e.title} onClick={()=>controls.open(e)}>{e.title}</button>)}
         {day.events.filter(e=>!e.startTime).length>2&&<button className="cal-strip" onClick={()=>controls.detail(day.date)}>Tümü ↗</button>}
         {day.tasks.length>0&&<button className="cal-strip cal-task" onClick={()=>controls.detail(day.date)}>
@@ -76,7 +78,7 @@ export function TimeGrid({days,selected,today,controls,minute}:Display&{minute:n
     <div className="cal-hours" ref={scroll} onScroll={e=>{if(headings.current)headings.current.scrollLeft=e.currentTarget.scrollLeft}}>
       <div className="cal-time-row">
         <div className="cal-ruler">{Array.from({length:24},(_,i)=><span key={i}>{toTime(i*60)}</span>)}</div>
-        {days.map(day=><div className="cal-track" key={day.date} data-selected={selected===day.date}>
+        {days.map(day=><div className="cal-track" data-date={day.date} key={day.date} data-selected={selected===day.date}>
           {Array.from({length:48},(_,i)=><button key={i} className="cal-slot" aria-label={fullDate(day.date)+' '+toTime(i*30)+' etkinlik ekle'}
             title={toTime(i*30)+' · Etkinlik ekle'} onClick={()=>controls.add(day.date,toTime(i*30))}
             tabIndex={day.date===selected&&i===18?0:-1}
@@ -91,9 +93,10 @@ export function TimeGrid({days,selected,today,controls,minute}:Display&{minute:n
             }}/>)}
           {positions(day.events).map(({event,start,end,column,columns})=>
             <button key={keyOf(event)} className={'cal-timed '+eventClass(event)} onClick={()=>controls.open(event)}
-              style={{top:start,height:Math.max(14,end-start-1),left:100*column/columns+'%',width:100/columns+'%'}}
+              onPointerDown={e=>{if(!controls.busy)drag(e,event,controls.reschedule)}}
+              style={{...controls.tone(event),top:start,height:Math.max(14,end-start-1),left:100*column/columns+'%',width:100/columns+'%'}}
               aria-label={timeLabel(event)+' '+event.title} title={timeLabel(event)+' · '+event.title}>
-              <strong>{event.title}</strong>{end-start>=40&&<small>{event.startTime}<span className="cal-end">{timeLabel(event).slice(5)}</span></small>}
+              <span className="cal-resize" title="Bitişi sürükle"/><strong>{event.title}</strong>{end-start>=40&&<small>{event.startTime}<span className="cal-end">{timeLabel(event).slice(5)}</span></small>}
             </button>)}
           {day.date===today&&<span className="cal-clock" style={{top:minute}}/>}
         </div>)}
@@ -115,14 +118,14 @@ function TaskLine({task,controls,project}:{task:Task;controls:Controls;project?:
 }
 
 function EventLine({event,controls,copy}:{event:CalendarEvent;controls:Controls;copy?:(event:CalendarEvent)=>void}){
-  return <div className={'cal-item '+eventClass(event)}>
+  return <div style={controls.tone(event)} className={'cal-item '+eventClass(event)}>
     <button className="cal-name" aria-label={event.title} onClick={()=>controls.open(event)}>
       <small>{timeLabel(event)}{isBlock(event)&&' · Odak'}{event.plan?.category==='reminder'&&' · Hatırlatma'} {repeating(event)&&<Repeat2 size={13}/>}</small>
       <strong>{event.title}</strong>
       {event.details&&<span>{event.details}</span>}
       {event.adjusted&&<small>Yaz saati geçişine uyarlandı</small>}
     </button>
-    {copy&&<button className="cal-icon" title="Kopyala" aria-label={event.title+' etkinliğini kopyala'} onClick={()=>copy(event)}><Copy size={15}/></button>}
+    {copy&&!event.id.startsWith("holiday-")&&<button className="cal-icon" title="Kopyala" aria-label={event.title+' etkinliğini kopyala'} onClick={()=>copy(event)}><Copy size={15}/></button>}
   </div>
 }
 

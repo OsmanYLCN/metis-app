@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.76.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.78.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -76,6 +76,14 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 
 **Cihazda kalan tercihler** arasında favoriler, son 100 görüntüleme, en fazla 30 kaydedilmiş arama ve kaydın kendi alanlarına sığmayan düzenleme bilgileri bulunur. Bunlar hesabına özeldir ve SQLite yedeğine dahil değildir. Görev, proje ve not etiketleri, not sabitleri ve desteklenen görev veya proje bağlantıları ise ilgili kayıtla saklanır.
 
+### Takvimi kullan
+
+- **Yıl** görünümünde koyulaşan günler daha yoğundur. Ay adına basarak ayı, gün numarasına basarak o günü aç. **Gün** ve **Hafta** içinde saatli etkinliği taşı veya alt kenarını sürükleyerek bitişini 15 dakikalık adımlarla değiştir. Saat dilimi farklıysa önce etkinliğin dilimini seç.
+- **Takvimler · ICS** içinden renk seç, takvim oluştur veya gizle. **Doğum günü** seçili tarihte her yıl tekrarlanan bir etkinlik başlatır. Kayıtlı etkinliği açarak finans kayıtlarını, alışkanlıkları ve hedefleri bağla. Takvim grupları, renkleri ve bu bağlantılar cihazda hesaba göre saklanır.
+- Türkiye katmanında [sabit tatiller](https://mevzuat.adalet.gov.tr/mevzuat/104952) ve 2025–2028 için [Diyanet](https://vakithesaplama.diyanet.gov.tr/dinigunler.php?yil=2025) ve [DHMİ](https://dhmi.gov.tr/AIPDocuments/LT_GEN_2_1_en.pdf#page=3) takvimlerindeki dinî bayramlar görünür. Bunlar kişisel etkinlik oluşturmaz.
+- Google Takvim ve Outlook için **ICS** dosya alışverişi vardır. Canlı hesap bağlantısı yoktur. Dışa aktarım, ekrandaki dönem ve filtrelerle eşleşen kişisel etkinlikleri açıklamalarıyla alır. Serileri bağımsız tarihlere dönüştürür. Görevler ve resmî tatiller dahil edilmez.
+- İçe aktarmadan önce önizlemeyi kontrol et. En fazla 2 MB ve 500 etkinlik kabul edilir. Tek günlük etkinlikler ve basit günlük, haftalık, aylık ve yıllık tekrarlar desteklenir. Çok günlük kayıtlar, istisnalı seriler ve desteklenmeyen kurallar atlanır. Katılımcılar, ekler ve alarmlar aktarılmaz.
+
 ### Projeler ve odak
 
 - **Görevler → Projeler** altında boş bir proje aç veya proje planı, etkinlik ve öğrenme şablonlarından biriyle başla. Kaydettikten sonra **Özet** bölümünde teslim tarihini ayarla. **Gantt** görev başlangıç ve bitişlerini, kilometre taşlarını ve teslimi aynı çizelgede gösterir.
@@ -117,7 +125,7 @@ Kayıtlı görünümler ve şablonlar bu cihazda hesabına özel saklanır. SQLi
 | --- | --- |
 | **Genel bakış** | Bugünkü programını, yaklaşan işleri, sabit notları ve haftalık ilerlemeni gör. Aylık finans özetini istersen aç. |
 | **Görevler ve projeler** | Liste, ajanda, tablo, pano, takvim, zaman çizelgesi ve Eisenhower matrisi arasında geçiş yap. Projelerine alt görev, bağımlılık, etiket ve kilometre taşı ekle. Durum, tarih ve önceliği birlikte filtrele. |
-| **Takvim** | Ay, hafta, gün ve ajanda arasında geçiş yap. Boş bir saate tıklayarak etkinlik ekle. Tekrarlayan bir etkinliğin yalnızca bir tarihini taşı veya atla. |
+| **Takvim** | Yıl, ay, hafta, gün ve ajanda arasında geçiş yap. Boş bir saate tıklayarak etkinlik ekle. Tekrarlayan bir etkinliğin yalnızca bir tarihini taşı veya atla. |
 | **Notlar** | Şablonla başla, satır başında `/` ile komut seç. Notlarını koleksiyon ve etiketlerle düzenle, Markdown dosyalarını içe veya dışa aktar. |
 | **Dosyalar** | Klasörler oluştur, görselleri ve metinleri önizle, dosyalarını notlarına ekle. Dosya başına sınır 20 MiB. |
 | **Takip** | Günlük miktar gir, rutin adımlarını işaretle, geçmiş bir günü aç. Hedef ilerlemesini elle belirle veya bir projenin görevlerinden hesaplat. |

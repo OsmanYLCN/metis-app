@@ -1,7 +1,7 @@
 import type {Task} from '../tasks/client';
 import type {CalendarEvent} from './client';
 
-export const views={month:'Ay',week:'Hafta',day:'Gün',agenda:'Ajanda'};
+export const views={month:'Ay',week:'Hafta',day:'Gün',year:'Yıl',agenda:'Ajanda'};
 export type View=keyof typeof views;
 export type Day={date:string;events:CalendarEvent[];tasks:Task[]};
 export const pad=(n:number)=>String(n).padStart(2,'0');
@@ -29,7 +29,7 @@ export function moveDate(date:string,view:View,amount:number){
   if(view==='day'||view==='week')d.setDate(d.getDate()+amount*(view==='week'?7:1));
   else{
     const number=d.getDate();
-    d.setMonth(d.getMonth()+amount,1);
+    d.setMonth(d.getMonth()+amount*(view==='year'?12:1),1);
     const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
     d.setDate(Math.min(last,number));
   }
@@ -40,6 +40,10 @@ export function datesFor(selected:string,view:View){
   if(view==='day')return [selected];
   const first=local(selected);
   if(view!=='week')first.setDate(1);
+  if(view==='year'){
+    first.setMonth(0,1);
+    return Array.from({length:new Date(first.getFullYear(),1,29).getMonth()===1?366:365},(_,i)=>moveDate(iso(first),'day',i));
+  }
   const offset=(first.getDay()+6)%7;
   const length=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
   if(view!=='agenda')first.setDate(first.getDate()-offset);

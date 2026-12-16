@@ -27,7 +27,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      if(command==='events_occurrences')return {items:events.filter(e=>e.eventDate>=args.from&&e.eventDate<=args.to),truncated:false};
      if(command==='events_get')return events.find(e=>e.id===args.id);
      if(command==='events_overlaps')return 0;
-     if(command==='events_commit'){const event={...args,revision:1};events.push(event);return event}
+     if(command==='events_commit'){const event={...args,revision:args.expectedRevision+1};const index=events.findIndex(e=>e.id===args.id);if(index<0)events.push(event);else events[index]=event;return event}
      if(command==='tasks_scheduled')return task.dueDate>=args.from&&task.dueDate<=args.to?[task]:[];
      if(command==='tasks_set_completed'){task.completed=args.completed;return task}
    }
@@ -516,6 +516,23 @@ test('calendar switches dates, filters, completes tasks and adds a timed event',
  await button('Gün').click();
  await expect(cal.locator('.cal-track')).toHaveCount(1);
  await expect(cal.locator('.cal-plan')).toContainText('Görüşme');
+ const slot=cal.locator('.cal-timed').filter({hasText:'Görüşme'});
+ await slot.scrollIntoViewIfNeeded();
+ const handle=(await slot.locator('.cal-resize').boundingBox())!;
+ await page.mouse.move(handle.x+5,handle.y+4);
+ await page.mouse.down();
+ await page.mouse.move(handle.x+5,handle.y+34,{steps:5});
+ await page.mouse.up();
+ await expect(slot).toHaveAttribute('title',/14:00/);
+ await button('Yıl').click();
+ await expect(cal.locator('.year-title')).toHaveCount(12);
+ await button('Takvimler · ICS').click();
+ await cal.getByText('ICS aktarımı',{exact:false}).click();
+ await cal.locator('input[type=file]').setInputFiles({name:'plan.ics',mimeType:'text/calendar',buffer:Buffer.from('BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Deneme\nDTSTART;VALUE=DATE:20261217\nEND:VEVENT\nEND:VCALENDAR')});
+ await expect(cal.locator('.ics-preview')).toContainText('Deneme');
+ await button('Kişisel takvime ekle').click();
+ await expect(cal.locator('.calendar-tools')).toContainText('1 eklendi');
+ await button('Takvimler · ICS').click();
  await button('Ajanda').click();
  await button('Takvimde ara').click();
  await cal.getByLabel('Görünen tarihlerde ara').fill('gorusme');

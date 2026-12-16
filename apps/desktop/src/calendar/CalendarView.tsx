@@ -1,3 +1,10 @@
+import {CalendarTools,Year} from './CalendarTools';
+import {layerId,readSettings,writeSettings,holidays,type Settings} from './layers';
+import {confirmAction,notify,notifyError} from '../ui/Interactions';
+import type {Reschedule} from './drag';
+import {eventOverlaps,saveEvent} from './client';
+import {repeating} from './calendarModel';
+import './advanced.css';
 import {remember} from '../search/library';
 import {openTemporalPicker} from '../ui/TemporalField';
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
@@ -26,6 +33,7 @@ const zoneOptions=[...new Set([deviceZone(),...zones().filter(z=>z!=='floating')
 const newId=()=>crypto.randomUUID().replaceAll('-','');
 const failure=(e:unknown)=>e instanceof Error?e.message:'Takvim açılamadı.';
 function period(selected:string,view:View,from:string,to:string){
+  if(view==='year')return selected.slice(0,4);
   if(view==='day')return label(selected,{day:'numeric',month:'long',year:'numeric'});
   if(view==='week'){
     const sameYear=from.slice(0,4)===to.slice(0,4);
@@ -36,6 +44,12 @@ function period(selected:string,view:View,from:string,to:string){
 }
 
 export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
+  const [tools,setTools]=useState(false);
+  const [settings,setSettings]=useState(()=>readSettings(owner));
+  function change(value:Settings){
+    try{writeSettings(owner,value);setSettings(value)}
+    catch{notifyError('Takvim ayarları cihaza kaydedilemedi.')}
+  }
   const [selected,setSelected]=useState(()=>initialDay&&iso(local(initialDay))===initialDay?initialDay:iso(new Date()));
   const [view,setView]=useState<View>('month');
   const [zone,setZone]=useState(deviceZone),[now,setNow]=useState(()=>new Date());
@@ -50,7 +64,8 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
   const current=useMemo(()=>clock(zone,now),[zone,now]);
   const dates=useMemo(()=>datesFor(selected,view),[selected,view]);
   const from=dates[0],to=dates[dates.length-1];
-  const days=useMemo(()=>groupDays(dates,events,tasks,filters),[dates,events,tasks,filters]);
+  const layers=useMemo(()=>new Map(settings.layers.map(l=>[l.id,l])),[settings]);
+  const days=useMemo(()=>groupDays(dates,[...events,...holidays(dates)].filter(e=>!layers.get(layerId(settings,e.id))?.hidden),tasks,filters),[dates,events,tasks,filters,settings,layers]);
   const active=days.find(d=>d.date===selected)!;
   const scoped=days.filter(d=>view!=='month'||d.date.slice(0,7)===selected.slice(0,7));
   const filtersOn=!filters.events||!filters.tasks||!filters.blocks||!filters.completed||!!filters.project;
@@ -82,7 +97,17 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
   useEffect(()=>{
     let live=true;
     setLoading(true);setError('');
-    Promise.all([scheduledTasks(owner,from,to),listEvents(owner,from,to,zone)]).then(([items,entries])=>{
+    async function range(){
+      const items:Task[]=[],entries:CalendarEvent[]=[];
+      for(let i=0;i<dates.length&&live;i+=42){
+        const a=dates[i],b=dates[Math.min(i+41,dates.length-1)];
+        const [t,e]=await Promise.all([scheduledTasks(owner,a,b),listEvents(owner,a,b,zone)]);
+        items.push(...t.filter(x=>x.dueDate&&x.dueDate>=a&&x.dueDate<=b));
+        entries.push(...e.filter(x=>x.eventDate>=a&&x.eventDate<=b));
+      }
+      return {items,entries};
+    }
+    range().then(({items,entries})=>{
       if(live){setTasks(items);setEvents(entries)}
     }).catch(e=>{
       if(live){setError(failure(e));setEvents([]);setTasks([])}
@@ -94,6 +119,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
     if(date>='1900-01-01'&&date<='9998-12-31'&&iso(local(date))===date)setSelected(date);
   };
   async function open(occurrence:CalendarEvent){
+    if(occurrence.id.startsWith('holiday-')){select(occurrence.eventDate);notify(occurrence.title);return}
     if(busy)return;
     setOpening(true);setOpenError('');
     try{
@@ -133,10 +159,28 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
       setRefresh(n=>n+1);
     }catch(e){setOpenError(failure(e))}finally{setSaving(false)}
   }
-  const controls:Controls={select,detail:day=>{select(day);setView('day')},add,open,tasks:onTasks,toggle,busy};
+  const reschedule:Reschedule=async (event,date,start,end)=>{
+    if(busy)return;
+    setSaving(true);setOpenError('');
+    try{
+      const base=await getEvent(owner,event.id);
+      if(base.revision!==event.revision)throw Error('Etkinlik değişti. Yenile ve tekrar dene.');
+      const plan=base.plan??defaultPlan();
+      if(plan.timeZone!=='floating'&&plan.timeZone!==zone)
+        throw Error('Taşımak için görünümün saat dilimini '+plan.timeZone+' olarak değiştir.');
+      const draft={...draftOf(base),eventDate:date,startTime:start,endTime:end};
+      const count=await eventOverlaps(owner,event.id,draft);
+      const series=repeating(base);
+      if((count||series)&&!await confirmAction((count?count+' çakışma var. ':'')+(series?'Yalnız bu tekrar değişsin mi?':'Yeni saati kaydetmek istiyor musun?'),'Kaydet'))return;
+      const original=event.occurrenceDate??event.eventDate;
+      await saveEvent(owner,base,series?{...draftOf(base),plan:{...plan,exceptions:[...plan.exceptions.filter(x=>x.date!==original),{date:original,cancelled:false,movedDate:date,startTime:start,endTime:end}]}}:draft);
+      select(date);setRefresh(n=>n+1);
+    }catch(e){setOpenError(failure(e))}finally{setSaving(false)}
+  };
+  const controls:Controls={reschedule,tone:e=>({'--tone':layers.get(layerId(settings,e.id))?.color} as React.CSSProperties),select,detail:day=>{select(day);setView('day')},add,open,tasks:onTasks,toggle,busy};
   const display={days,selected,today:current.day,controls};
   const reset=()=>setFilters(emptyFilter);
-  const unit=view==='day'?'gün':view==='week'?'hafta':'ay';
+  const unit=view==='year'?'yıl':view==='day'?'gün':view==='week'?'hafta':'ay';
   const closeSearch=()=>{setSearching(false);setFilters({...filters,search:''})};
   const showDay=view!=='week';
   return <section className="calendar-layout cal" aria-busy={loading||busy}>
@@ -151,6 +195,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
         </div>
       </div>
       <div className="cal-tools">
+        <button className="text-button" aria-expanded={tools} onClick={()=>setTools(!tools)}>Takvimler · ICS</button>
         <button className="cal-icon" aria-label="Takvimde ara" title="Takvimde ara" aria-expanded={searching}
           onClick={()=>searching?closeSearch():setSearching(true)}><Search size={17}/></button>
         <button className="cal-icon" aria-label="Takvim filtreleri" title="Filtreler ve saat dilimi" aria-expanded={filtering}
@@ -158,6 +203,12 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
         <button className="primary-button" disabled={busy} onClick={()=>add(selected)}><Plus size={16}/> Yeni etkinlik</button>
       </div>
     </div>
+    <div hidden={!tools}><CalendarTools owner={owner} settings={settings} change={change} zone={zone} reload={()=>setRefresh(n=>n+1)}
+      events={scoped.flatMap(d=>d.events.filter(e=>!e.id.startsWith('holiday-')))}
+      birthday={()=>{
+        const plan=defaultPlan();plan.timeZone='floating';plan.recurrence.frequency='yearly';
+        setEditor({id:newId(),layer:'birth',draft:{title:'',details:'',eventDate:selected,startTime:null,endTime:null,plan}});
+      }}/></div>
     <div className="cal-mode">
       <div role="group" aria-label="Takvim görünümü">{(Object.keys(views) as View[]).map(key=>
         <button key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{views[key]}</button>)}</div>
@@ -188,7 +239,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
     {(error||openError)&&<p role="alert" className="workspace-error">{error||openError} <button className="text-button" onClick={()=>{setOpenError('');setRefresh(n=>n+1)}}>Yenile</button></p>}
     <div className={'cal-content cal-'+view}>
       <div className="cal-board">
-        {view==='month'?<MonthGrid {...display}/>:view==='agenda'?<Agenda {...display}/>:
+        {view==='year'?<Year days={days} today={current.day} selected={selected} choose={(date,month)=>{select(date);setView(month?'month':'day')}}/>:view==='month'?<MonthGrid {...display}/>:view==='agenda'?<Agenda {...display}/>:
           <TimeGrid {...display} minute={current.minute}/>}
       </div>
       {showDay&&<aside className="calendar-agenda cal-plan">
@@ -196,7 +247,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
           filtered={filtered} reset={reset} hideCadence={filtered}/>
       </aside>}
     </div>
-    {editor&&<CalendarEditor owner={owner} editor={editor} close={()=>setEditor(undefined)}
+    {editor&&<CalendarEditor settings={settings} assign={(id,layer)=>change({...settings,assignment:{...settings.assignment,[id]:layer}})} owner={owner} editor={editor} close={()=>setEditor(undefined)}
       onTask={id=>requestAnimationFrame(()=>onTasks('record:'+id))} updated={date=>{
         setEditor(undefined);
         if(date)select(date);

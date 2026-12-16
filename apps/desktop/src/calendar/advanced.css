@@ -1,0 +1,25 @@
+.calendar-tools {padding:16px 0;border-block:1px solid var(--border);margin-block:12px;display:grid;gap:12px;min-width:0}
+.cal-layers,.cal-layers>div,.cal-layers form,.cal-layers label,.cal-links>div {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cal-layers {gap:16px}
+.calendar-tools small,.calendar-tools p,.cal-links small {color:var(--muted);font-size:.86rem}
+.cal-layers input[type=color] {appearance:none;padding:0;width:22px;height:22px;border:none;background:transparent;cursor:pointer}
+.cal-layers input[type=color]::-webkit-color-swatch {border:none;border-radius:5px}
+.cal-layers input:not([type=color],[type=checkbox]),.cal-layers select,.cal-links input {border:1px solid var(--border);border-radius:7px;background:var(--page);padding:7px;color:var(--text);max-width:100%}
+.cal-layers label,.calendar-tools summary,.cal-links summary {cursor:pointer;font-size:.93rem}
+.cal-links>div {justify-content:space-between;overflow-wrap:anywhere;padding:7px 0;border-bottom:1px solid var(--border)}
+.cal-links button {color:var(--text);font-weight:500}
+.ics-preview {max-height:12rem;overflow:auto;margin-bottom:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.year-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:26px 20px}
+.year-grid section>div {display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px}
+.year-grid small {color:var(--muted);padding:7px 0}
+.year-grid .year-title {font-weight:600;margin-bottom:6px}
+.year-grid button[data-level] {font-size:13px;min-height:27px;border-radius:6px;background:color-mix(in srgb,var(--cal-blue) var(--fill,0%),transparent)}
+.year-grid [data-level="1"] {--fill:16%}
+.year-grid [data-level="2"] {--fill:32%}
+.year-grid [data-level="3"] {--fill:50%}
+.year-grid button[aria-current=date] {font-weight:bold;box-shadow:inset 0 0 0 1px var(--text)}
+.year-grid button:is(:hover,[aria-pressed=true]) {outline:1px solid var(--cal-blue)}
+.cal .cal-timed {touch-action:none;cursor:grab;user-select:none}
+.cal .cal-resize {position:absolute;inset:auto 0 0;height:8px;cursor:ns-resize}
+.cal-resize:hover {background:currentColor;opacity:.4}
+.cal-drag-hint {position:absolute;left:0;right:0;z-index:5;pointer-events:none;background:color-mix(in srgb,var(--cal-blue) 28%,var(--page));border:1px dashed var(--cal-blue);border-radius:5px;font-size:12px;text-align:center;color:var(--text);min-height:18px}

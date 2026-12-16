@@ -31,7 +31,7 @@ Kayıtlar ekranı mevcut SQLite verilerini kullanır. Kayıt türünün kendi al
 C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql) mevcut görev doğrulamasını genişletir. Eski görevler aynı biçimde okunur. Başlangıç, grup, özel durum, kontrol listesi ve dosya kimlikleri görev ayrıntılarıyla SQLite, yedek, API ve eşitleme akışını kullanır. Hatırlatmalar takvimde, tekrar planları Takip bölümünde yönetilir. Şablon ve görünüm tercihleri cihazda hesaba özel kalır.
 
 - [x] **C2 · Pre 0.76.0** Proje özeti, görevler, notlar, dosyalar, takvim, masraflar, kilometre taşları, ilerleme ve geçmiş, Gantt grafiği, teslim tarihleri ve şablonlar. Pomodoro, kronometre, geri sayım, odak modu, görev süreleri, manuel kayıt, proje toplamları, günlük ve haftalık verimlilik. Süre kayıtları cihazda ve yerel yedeklerde tutulur.
-- [ ] **C3** Gün, hafta, ay, yıl ve ajanda. Saatlik plan, taşıma ve yeniden boyutlandırma, renkli çoklu takvimler, resmî tatiller, doğum günleri, tekrarlar ve çakışmalar. Finans, alışkanlık ve hedef bağlantıları. ICS alıp verme, Google ve Outlook hazırlığı.
+- [x] **C3 · Pre 0.78.0** Gün, hafta, ay, yıl ve ajanda. Saatlik plan, taşıma ve yeniden boyutlandırma, renkli çoklu takvimler, resmî tatiller, doğum günleri, tekrarlar ve çakışmalar. Finans, alışkanlık ve hedef bağlantıları. ICS alıp verme, Google ve Outlook hazırlığı.
 
 ## D · 0.82.0 · Notlar ve bilgi yönetimi
 

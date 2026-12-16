@@ -1,6 +1,6 @@
 [package]
 name = "personal-os-desktop"
-version = "0.76.0"
+version = "0.78.0"
 description = "Personal OS desktop foundation"
 edition = "2021"
 
