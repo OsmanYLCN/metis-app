@@ -6,7 +6,7 @@ test('notes editor, metadata, safe Markdown, history, trash and import/export',a
   if(cmd==='files_get')return {id:a.id,kind:'file',payload:{title:'Örnek.pdf',lifecycle:'active'}};
   if(cmd==='notes_save'){let r=records.find(v=>v.id===a.id);if(!r){r={id:a.id,digest:'0',history:[]};records.push(r)}r.payload=structuredClone(a.payload);r.digest=String(Number(r.digest)+1);r.history.unshift({id:r.digest,version:Number(r.digest),payload:structuredClone(a.payload),at:'2026-12-01T12:00:00Z'});return r}
   if(cmd==='notes_get')return records.find(v=>v.id===a.id);
-  if(cmd==='notes_list'){const items=records.filter(v=>(a.lifecycle==='all'||a.lifecycle===v.payload.library.lifecycle)&&(!a.collection||a.collection===v.payload.library.collection)&&(!a.tag||v.payload.library.tags.includes(a.tag))&&(!a.pinned||v.payload.pinned)&&JSON.stringify(v.payload).toLowerCase().includes(a.query.toLowerCase())).map(v=>({id:v.id,title:v.payload.title,excerpt:v.payload.body,pinned:v.payload.pinned,library:v.payload.library,updatedAt:'2026-12-01T12:00:00Z'}));return {items,total:items.length,hasMore:false,collections:['Araştırma'],tags:['kaynak']}}
+  if(cmd==='notes_list'){const items=records.filter(v=>(a.lifecycle==='all'||a.lifecycle===v.payload.library.lifecycle)&&(!a.collection||a.collection===v.payload.library.collection)&&(!a.tag||v.payload.library.tags.includes(a.tag))&&(!a.pinned||v.payload.pinned)&&JSON.stringify(v.payload).toLowerCase().includes(a.query.toLowerCase())).map(v=>({id:v.id,title:v.payload.title,excerpt:v.payload.body,pinned:v.payload.pinned,library:v.payload.library,updatedAt:'2026-12-01T12:00:00Z'}));return {pages:records.map(r=>({id:r.id,title:r.payload.title,collection:r.payload.library.collection,meta:r.payload.body.split("<!--metis-page-v1:")[1]||"",links:Array.from(r.payload.body.matchAll(/metis-note:([0-9a-f]{32})/g),(m:any)=>m[1])})),items,total:items.length,hasMore:false,collections:['Araştırma'],tags:['kaynak']}}
   if(cmd==='notes_import')return {title:'Dosyadan gelen',body:'# İçe aktarılan\nMetin',state:'active',pinned:false,library:{collection:'',tags:[],lifecycle:'active'}};
   if(cmd==='notes_export'){exported=a.payload;return true}return null;
  });
@@ -78,4 +78,22 @@ test('notes editor, metadata, safe Markdown, history, trash and import/export',a
  await form.locator('.note-collapse summary').click();
  await expect(form.locator('.note-collapse')).toContainText('Gizli satır');
  await expect.poll(()=>records[2]?.payload.body).toContain('Gizli satır');
+ await form.getByText('Sayfa düzeni',{exact:false}).click();
+ await form.getByLabel('Klasör',{exact:true}).fill('Denemeler');
+ await form.getByLabel('Kapak',{exact:true}).selectOption('2');
+ await form.getByRole('button',{name:'Kaydet',exact:true}).click();
+ await expect.poll(()=>records[2]?.payload.body).toContain('metis-page-v1');
+ await form.getByRole('button',{name:'Alt sayfa',exact:true}).click();
+ await form.getByLabel('Not başlığı').fill('Alt sayfam');
+ await form.locator('summary').filter({hasText:'geri bağlantı'}).click();
+ await form.getByLabel('Nota bağla').selectOption(records[2].id);
+ await form.getByRole('button',{name:'Bağlantıyı ekle'}).click();
+ await form.getByRole('button',{name:'Kaydet',exact:true}).click();
+ await expect.poll(()=>records[3]?.payload.body).toContain('metis-note:'+records[2].id);
+ await form.getByRole('navigation',{name:'Üst sayfalar'}).getByRole('button').click();
+ await expect(form.locator('.page-cover')).toBeVisible();
+ await expect(form.locator('.page-actions')).toContainText('1 geri bağlantı');
+ await more.click();await form.getByText('PDF dışa aktar').click();
+ await expect(page.locator('.print-note article')).toContainText('Gizli satır');
+ await expect(page.locator('.print-note article')).not.toContainText('metis-page-v1');
 });

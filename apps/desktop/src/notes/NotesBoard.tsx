@@ -1,3 +1,6 @@
+import {PageTree} from './PageTools';
+import {emptyPage,indexPages} from './pages';
+import {notifyError} from '../ui/Interactions';
 import {remember} from '../search/library';
 import {useEffect,useRef,useState} from 'react';
 import {BookOpen,ChevronDown,FileText,Folder,NotebookPen,Pin,Plus,RefreshCw,Search,SlidersHorizontal,Upload,Users,X} from 'lucide-react';
@@ -6,7 +9,7 @@ import {blank,call,templates,type Note,type NoteRecord,type NotePage} from './cl
 import {NoteDocument} from './NoteDocument';
 import './notes.css';
 
-const templateIcons=[FileText,Users,NotebookPen,BookOpen];
+const templateIcons=[FileText,Users,NotebookPen,BookOpen,BookOpen];
 const shortDate=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short',year:'numeric'});
 function newRecord(payload:Note):NoteRecord {
   return {id:crypto.randomUUID().replaceAll('-',''),digest:'',payload};
@@ -19,6 +22,15 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
   const [offset,setOffset]=useState(0),[data,setData]=useState<NotePage|null>(null);
   const [refresh,setRefresh]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
   const [error,setError]=useState(''),[record,setRecord]=useState<NoteRecord|null>(()=>startNew?newRecord(blank()):null);
+  const pages=indexPages(data?.pages??[]);
+  const custom=pages.filter(p=>p.collection==='Şablonlar');
+  async function useTemplate(id:string){
+    setBusy(true);
+    try{
+      const {payload}=await call<NoteRecord>('notes_get',owner,{id});
+      setRecord(newRecord({...payload,pinned,library:{...payload.library,collection:collection==='Şablonlar'?'':collection}}));
+    }catch(e){notifyError((e as Error).message)}finally{setBusy(false)}
+  }
   const menu=useRef<HTMLDetailsElement>(null);
   const listScroll=useRef(0);
   const [filters,setFilters]=useState(false);
@@ -52,7 +64,7 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
         const imported=await call<Note|null>('notes_import',owner);
         if(imported)setRecord(newRecord(imported));
       }
-    }catch(e){setError((e as Error).message)}
+    }catch(e){setError((e as Error).message);notifyError((e as Error).message)}
     finally{setBusy(false)}
   }
   useEffect(()=>{if(initialId)void loadNote(initialId)},[initialId]);
@@ -62,7 +74,8 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
   },[!!record]);
   function create(index:number){
     const payload=blank();
-    const {title,body}=templates[index];
+    const template=templates[index],body=template.body;
+    const title=index===2?'Günlük · '+new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):template.title;
     setError('');
     setRecord(newRecord({...payload,title,body,pinned,library:{...payload.library,collection,tags:tag?[tag]:[]}}));
   }
@@ -72,7 +85,9 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
   }
   function filter(set:(v:string)=>void,value:string){set(value);setOffset(0)}
   if(record)return <section className="notes-board">
-    <NoteDocument key={record.id} owner={owner} initial={record} collections={data?.collections??[]}
+    <NoteDocument pages={pages} reload={reload} open={id=>void loadNote(id)}
+      child={(parent,collection,folder)=>setRecord(newRecord({...blank(),page:{...emptyPage,parent,folder},library:{...blank().library,collection}}))}
+      key={record.id} owner={owner} initial={record} collections={data?.collections??[]}
       close={()=>{setRecord(null);reload()}} copy={payload=>setRecord(newRecord(payload))}/>
   </section>;
 
@@ -93,11 +108,14 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
             <div className="note-dropdown">
               <small>Şablonlar</small>
               {templates.slice(1).map((t,i)=>{const Icon=templateIcons[i+1];return <button key={t.name} disabled={busy} onClick={()=>create(i+1)}><Icon size={16}/>{t.name}</button>})}
+              {custom.length>0&&<small>Şablonlarım</small>}
+              {custom.map(p=><button key={p.id} disabled={busy} onClick={()=>void useTemplate(p.id)}>{p.title}</button>)}
               <hr/><button disabled={busy} onClick={()=>{if(menu.current)menu.current.open=false;void loadNote()}}><Upload size={16}/>Markdown içe aktar</button>
             </div>
           </details>
         </div>
       </div>
+      {!!pages.length&&!lockedLife&&<PageTree pages={pages} open={id=>void loadNote(id)}/>}
       {filters&&<div className="note-filter-options">
         <label>Koleksiyon<select value={collection} onChange={e=>filter(setCollection,e.target.value)}><option value="">Tümü</option>{data?.collections.map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Etiket<select value={tag} onChange={e=>filter(setTag,e.target.value)}><option value="">Tümü</option>{data?.tags.map(v=><option key={v}>{v}</option>)}</select></label>
@@ -115,7 +133,7 @@ export function NotesBoard({view,owner,startNew=false,initialId=''}:{view?:strin
       </div>
       {error&&<p role="alert" className="workspace-error">{error}</p>}
       <div className="notes-list">{data?.items.map(r=><button key={r.id} className="note-tile" disabled={busy} onClick={()=>void loadNote(r.id)}>
-        {r.pinned?<Pin size={17} aria-label="Sabit"/>:<FileText size={17}/>}
+        {pages.find(p=>p.id===r.id)?.icon||(r.pinned?<Pin size={17} aria-label="Sabit"/>:<FileText size={17}/>)}
         <span className="note-cell"><strong>{r.title}</strong>{r.excerpt&&<span>{r.excerpt.replace(/^#+\s*/,'')}</span>}</span>
         <span className="note-cell-meta">{r.library.collection&&<span>{r.library.collection}</span>}{r.library.tags.slice(0,2).map(t=><span key={t}>#{t}</span>)}</span>
         <small>{shortDate.format(new Date(r.updatedAt))}</small>

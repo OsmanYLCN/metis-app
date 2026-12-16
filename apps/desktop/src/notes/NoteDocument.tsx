@@ -1,3 +1,5 @@
+import {PageTools,PrintNote} from './PageTools';
+import {pack,type Item} from './pages';
 import {BlockEditor} from './BlockEditor';
 import {Blocks,Maximize2,Minimize2} from 'lucide-react';
 import {safeLink} from '../search/captureText';
@@ -9,15 +11,16 @@ import {FileBoard} from '../files/FilesView';
 import {call,type Note,type NoteRecord} from './client';
 import {WritingSurface,type Mode} from './WritingSurface';
 
-type Props={owner:TaskOwner;initial:NoteRecord;collections:string[];close:()=>void;copy:(value:Note)=>void};
+type Props={pages:Item[];reload:()=>void;open:(id:string)=>void;child:(id:string,collection:string,folder:string)=>void;owner:TaskOwner;initial:NoteRecord;collections:string[];close:()=>void;copy:(value:Note)=>void};
 const modes=[['blocks','Bloklar',Blocks],['edit','Yaz',PenLine],['split','Yan yana',Columns2],['preview','Oku',BookOpen]] as const;
 const tagsOf=(value:string)=>value.split(',').map(t=>t.trim()).filter(Boolean);
 const statusLabels={active:'Aktif',archived:'Arşiv',trashed:'Çöp kutusu'};
 
-export function NoteDocument({owner,initial,collections,close,copy}:Props){
+export function NoteDocument({pages,reload,open,child,owner,initial,collections,close,copy}:Props){
   const [record,setRecord]=useState(initial),[draft,setDraft]=useState(initial.payload);
   const [tags,setTags]=useState(initial.payload.library.tags.join(', '));
   const [mode,setMode]=useState<Mode|'blocks'>(initial.digest?'preview':'blocks');
+  const [printing,print]=useState(false);
   const [focused,setFocused]=useState(false);
   const [touched,setTouched]=useState(false);
   const [properties,setProperties]=useState(false),[finder,setFinder]=useState(false);
@@ -45,7 +48,8 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
   const dirty=(!record.digest&&!!(draft.title||draft.body))||JSON.stringify(draft)!==JSON.stringify(saved)||tags!==saved.library.tags.join(', ');
   const valid=!!draft.title.trim();
   const payload={...draft,title:draft.title.trim(),library:{...draft.library,collection:draft.library.collection.trim(),tags:tagsOf(tags)}};
-  const canAutoSave=!manual&&dirty&&valid&&!busy&&!error&&!properties;
+  const size=pack(payload).body.length;
+  const canAutoSave=size<=20000&&!manual&&dirty&&valid&&!busy&&!error&&!properties;
   const words=draft.body.trim()?draft.body.trim().split(/\s+/).length:0;
   const state=busy?'Kaydediliyor…':!record.digest?'Taslak':!dirty?'Kaydedildi':canAutoSave?'Düzenleniyor':'Kaydedilmedi';
 
@@ -67,13 +71,22 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
     return !lock.current&&((!dirty&&!document.querySelector('.note-attachments[data-workspace-dirty="true"]'))||
       await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Kaydetmeden devam et'));
   }
+  async function template(){
+    if(busy||!valid)return;
+    setBusy(true);
+    try{
+      await call('notes_save',owner,{id:crypto.randomUUID().replaceAll('-',''),digest:'',payload:{...payload,pinned:false,page:payload.page?{...payload.page,parent:'',folder:''}:undefined,library:{...payload.library,collection:'Şablonlar',lifecycle:'active'}}});
+      reload();setNotice('Şablonlar koleksiyonuna kaydedildi.');
+    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
   async function save(){
+    if(size>20000)return;
     if(!valid){form.current?.querySelector<HTMLInputElement>('.note-title')?.focus();return}
     if(lock.current||(!dirty&&record.digest))return;
     lock.current=true;setBusy(true);setError('');setNotice('');
     try{
       const next=await call<NoteRecord>('notes_save',owner,{id:record.id,digest:record.digest,payload});
-      setRecord(next);
+      setRecord(next);reload();
       // Keep any keystrokes made while the local write was in flight.
       setDraft(now=>now===draft?next.payload:now);
       setTags(now=>now===tags?next.payload.library.tags.join(', '):now);
@@ -124,6 +137,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
           <summary title="Diğer işlemler" aria-label="Diğer işlemler"><Ellipsis size={18}/></summary>
           <div className="note-dropdown" onClick={()=>{if(menu.current)menu.current.open=false}}>
             <button type="button" disabled={busy} onClick={async ()=>{if(await abandon())copy({...payload,library:{...payload.library,lifecycle:'active'}})}}><Copy size={15}/>Kopyasını oluştur</button>
+            <button type="button" disabled={!valid} onClick={()=>print(true)}>PDF dışa aktar</button>
             <button type="button" disabled={!valid} onClick={()=>void download()}><Download size={15}/>Markdown dışa aktar</button>
             {!!record.history?.length&&<button type="button" onClick={()=>{if(history.current){history.current.open=true;history.current.scrollIntoView({block:'center'})}}}><History size={15}/>Sürüm geçmişi</button>}
             <hr/>
@@ -134,6 +148,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
         </details>
         <button type="submit" className="primary-button" title="Kaydet (Ctrl+S)" disabled={busy||!valid||(!dirty&&!!record.digest)}>Kaydet</button>
       </div>
+      {size>20000&&<p role="alert">Sayfa bilgileriyle birlikte 20.000 karakter sınırını aştın. Metni kısalt.</p>}
       {error&&<p role="alert" className="workspace-error">{error}</p>}
       {notice&&<p className="note-message" role="status">{notice}</p>}
       {bookmark&&mode==='edit'&&<div className="bookmark-line">
@@ -153,6 +168,12 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
         <button className="icon-button" type="button" aria-label="Aramayı kapat" onClick={()=>setFinder(false)}><X size={15}/></button>
       </div>}
       <div className={'note-page '+mode}>
+        <PageTools id={record.id} pages={pages} draft={draft} saved={!!record.digest}
+          patch={page=>{setTouched(true);setDraft({...draft,page})}}
+          open={async id=>{if(await abandon())open(id)}} template={()=>void template()}
+          append={link=>{const body=draft.body+(draft.body?'\n':'')+link;if(body.length>20000){setError('Not çok uzun.');return}change(body)}}
+          child={async()=>{if(await abandon())child(record.id,saved.library.collection,saved.page?.folder||'')}}
+          go={n=>{setMode('preview');requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('#note-line-'+n)?.scrollIntoView({block:'center'}))}}/>
         <input className="note-title" aria-label="Not başlığı" placeholder="Başlıksız" required maxLength={200}
           autoFocus={!record.digest} value={draft.title} onChange={e=>{setTouched(true);setDraft({...draft,title:e.target.value})}}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();editBody()}}}/>
@@ -171,7 +192,7 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
             {Object.entries(statusLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
         </div>}
         {mode==='blocks'?<BlockEditor owner={owner} body={draft.body} change={change} warn={setError}/>:<WritingSurface owner={owner} body={draft.body} mode={mode} change={change} warn={setError}/>}
-        <footer className="note-footer"><span>{words} kelime · {draft.body.length.toLocaleString('tr-TR')} / 20.000</span>
+        <footer className="note-footer"><span>{words} kelime · {size.toLocaleString('tr-TR')} / 20.000</span>
           <span>{manual||properties||error?'Ctrl+S ile kaydet':'Otomatik kayıt açık'}</span></footer>
         {!!record.history?.length&&<details className="notes-versions" ref={history}>
           <summary>Sürüm geçmişi · {record.history.length}</summary>
@@ -187,5 +208,6 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
       <summary><Paperclip size={14}/> Dosya ekleri</summary>
       {attachments&&<FileBoard owner={owner} noteId={record.id}/>}
     </details>}
+    {printing&&<PrintNote owner={owner} note={payload} close={()=>print(false)}/>}
   </article>
 }

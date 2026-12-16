@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.80.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.81.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -75,6 +75,14 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 - Arama Türkçe karakterleri sadeleştirir. En az dört harfli sözcüklerde başlıkta bir harf eksik, fazla, farklı veya yan yana iki harf yer değiştirmiş olabilir. Doğrudan eşleşmeler önce gelir.
 
 **Cihazda kalan tercihler** arasında favoriler, son 100 görüntüleme, en fazla 30 kaydedilmiş arama ve kaydın kendi alanlarına sığmayan düzenleme bilgileri bulunur. Bunlar hesabına özeldir ve SQLite yedeğine dahil değildir. Görev, proje ve not etiketleri, not sabitleri ve desteklenen görev veya proje bağlantıları ise ilgili kayıtla saklanır.
+
+### Sayfaları düzenle ve paylaş
+
+- **Notlar → Sayfalar ve klasörler** tüm aktif sayfaları ağaç halinde gösterir. Kaydedilmiş bir nottan **Alt sayfa** oluştur veya **Sayfa düzeni** içinde üst sayfayı değiştir. Üst sayfa arşivlenirse alt sayfalar ana düzeyden açılabilir.
+- **Sayfa düzeni** ile klasör, simge ve kapak seç. Klasör sayfa ağacını süzer. **Not özellikleri** içindeki koleksiyon ve etiketler bağımsız çalışır.
+- **Bağlantılar** ile başka bir nota atıf ekle. Kaydettikten sonra hedef notun geri bağlantılarında kaynak görünür. **İçindekiler** ile başlıklara git. Geçmiş sürümleri taslağa alıp kontrol ettikten sonra kaydet.
+- **Yeni not** yanındaki ok günlük, toplantı, araştırma ve bilgi arşivi şablonlarını açar. **Şablon olarak sakla** bir kopyayı Şablonlar koleksiyonuna ekler. Burada düzenleyebilir, arşivleyerek menüden kaldırabilirsin.
+- **Diğer işlemler → PDF dışa aktar** ile önizlemeyi aç. Yazdırma ekranında Microsoft Print to PDF seç. Markdown dışa aktarımı düzenlenebilir içeriği verir. Kapak, simge, klasör ve üst sayfa uygulama içinde notun sonunda gizli bir açıklamada saklanır. Bu bilgiler de 20.000 karakter sınırına dahildir.
 
 ### Notları bloklarla düzenle
 

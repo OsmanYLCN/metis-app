@@ -27,15 +27,32 @@ pub fn save(path:&Path,o:&TaskOwner,id:&str,digest:&str,p:&Value)->Result<Value,
 pub fn list(path:&Path,o:&TaskOwner,query:&str,collection:&str,tag:&str,lifecycle:&str,pinned:bool,sort:&str,offset:u32)->Result<Value,TaskError>{
  o.validate()?;if query.chars().count()>100||!text(collection,80)||!text(tag,40)||!matches!(lifecycle,"active"|"archived"|"trashed"|"all")||!matches!(sort,"updated"|"title"|"created")||offset>200000{return Err(bad())}
  let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let mut rows=vec![];let mut collections=std::collections::BTreeSet::new();let mut tags=std::collections::BTreeSet::new();
+ let mut pages=Vec::new();
  let order=match sort{"title"=>"title COLLATE NOCASE,e.id","created"=>"created_at DESC,e.id",_=>"pinned DESC,updated_at DESC,e.id"};
  let fold=|s:&str|s.replace('I',"ı").replace('İ',"i").to_lowercase();let needle=fold(query);
  for r in db.query(&format!("SELECT e.id,e.title,e.body,e.pinned,e.updated_at,COALESCE(n.payload,'{{\"collection\":\"\",\"tags\":[],\"lifecycle\":\"active\"}}') FROM workspace_entries e LEFT JOIN note_details n ON n.project_ref=e.project_ref AND n.user_id=e.user_id AND n.id=e.id WHERE e.project_ref=?1 AND e.user_id=?2 AND e.kind='note' ORDER BY e.{}",order),&[&o.project_ref,&o.user_id])?{
  let m:Value=serde_json::from_str(&r[5]).map_err(|_|bad())?;if !valid(&m){return Err(bad())}let c=m["collection"].as_str().unwrap();let t=m["tags"].as_array().unwrap();if !c.is_empty(){collections.insert(c.to_owned());}for v in t{tags.insert(v.as_str().unwrap().to_owned());}
+ // Build the active page graph before filtering or paging the visible list.
+ if m["lifecycle"]=="active"{
+   let mut code=false;
+   let mut links=std::collections::BTreeSet::new();
+   for line in r[2].lines(){
+     if line.trim_start().starts_with("```"){code=!code;continue}
+     if code{continue}
+     for part in line.split("](metis-note:").skip(1){
+       if let Some(id)=part.get(..32){
+         if part.as_bytes().get(32)==Some(&b')')&&super::planning::id(id){links.insert(id);}
+       }
+     }
+   }
+   let meta=r[2].rsplit_once("\n<!--metis-page-v1:").map(|(_,v)|v).filter(|v|v.len()<2048&&v.ends_with("-->")).unwrap_or("");
+   pages.push(json!({"id":r[0],"title":r[1],"collection":c,"meta":meta,"links":links}));
+ }
  if lifecycle!="all"&&m["lifecycle"]!=lifecycle||pinned&&r[3]!="1"||!collection.is_empty()&&c!=collection||!tag.is_empty()&&!t.iter().any(|v|v==tag){continue}
  if !fold(&format!("{} {} {} {}",r[1],r[2],c,t.iter().map(|v|v.as_str().unwrap()).collect::<Vec<_>>().join(" "))).contains(&needle){continue}
- rows.push(json!({"id":r[0],"title":r[1],"excerpt":r[2].chars().take(140).collect::<String>(),"pinned":r[3]=="1","updatedAt":r[4],"library":m}));
+ rows.push(json!({"id":r[0],"title":r[1],"excerpt":r[2].split("\n<!--metis-page-v1:").next().unwrap_or("").chars().take(140).collect::<String>(),"pinned":r[3]=="1","updatedAt":r[4],"library":m}));
  }
- let total=rows.len();let result=json!({"items":rows.into_iter().skip(offset as usize).take(50).collect::<Vec<_>>(),"total":total,"hasMore":total>offset as usize+50,"collections":collections,"tags":tags});tx.commit()?;Ok(result)
+ let total=rows.len();let result=json!({"pages":pages,"items":rows.into_iter().skip(offset as usize).take(50).collect::<Vec<_>>(),"total":total,"hasMore":total>offset as usize+50,"collections":collections,"tags":tags});tx.commit()?;Ok(result)
 }
 // Only an OS file chooser supplies paths. No renderer-supplied filesystem paths.
 pub fn import_markdown(o:&TaskOwner)->Result<Option<Value>,TaskError>{o.validate()?;let Some(path)=rfd::FileDialog::new().add_filter("Markdown / UTF-8 metin",&["md","txt","markdown"]).pick_file()else{return Ok(None)};let mut bytes=vec![];std::fs::File::open(&path).map_err(|_|bad())?.take(80004).read_to_end(&mut bytes).map_err(|_|bad())?;let body=String::from_utf8(bytes).map_err(|_|bad())?.trim_start_matches('\u{feff}').to_owned();let title=path.file_stem().and_then(|s|s.to_str()).unwrap_or("İçe aktarılan not").chars().filter(|c|!c.is_control()).take(200).collect::<String>();let p=json!({"title":title.trim(),"body":body,"state":"active","pinned":false,"library":empty()});if !inbox::import_valid("note",&p){return Err(bad())}Ok(Some(p))}
@@ -49,6 +66,18 @@ mod tests{
  use super::*;use super::super::{workspace,backup,outbound,merge};
  struct Temp(std::path::PathBuf);impl Temp{fn new()->Self{let p=std::env::temp_dir().join(format!("metis-notes-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));std::fs::create_dir(&p).unwrap();Self(p)}fn db(&self)->std::path::PathBuf{self.0.join("data.sqlite3")}}impl Drop for Temp{fn drop(&mut self){let _=std::fs::remove_dir_all(&self.0);}}
  fn owner()->TaskOwner{TaskOwner{project_ref:"test-project".into(),user_id:"11111111-1111-4111-8111-111111111111".into()}}
+ #[test]
+ fn d2_page_graph_precedes_list_filters(){
+  let t=Temp::new();let path=t.db();let o=owner();let id="a".repeat(32);
+  let linked="b".repeat(32);
+  let body=format!("[Plan](metis-note:{linked})\n```\n[Example](metis-note:{id})\n```\n<!--metis-page-v1:%5B%22%22%2C%22Work%22%2C%22%22%2C1%5D-->");
+  let payload=json!({"title":"Plan","body":body,"library":empty(),"state":"active","pinned":false});
+  save(&path,&o,&id,"",&payload).unwrap();
+  let page=list(&path,&o,"missing","","","active",false,"updated",0).unwrap();
+  assert_eq!(page["total"],0);
+  assert_eq!(page["pages"][0]["links"],json!([linked]));
+  assert!(page["pages"][0]["meta"].as_str().unwrap().contains("Work"));
+ }
  #[test]fn legacy_notes_history_restore_filters_and_backup(){
   let t=Temp::new();let path=t.db();let o=owner();let id="a".repeat(32);
   workspace::create(&path,&o,&id,"note","Old note","Original body","active",false).unwrap();let old=get(&path,&o,&id).unwrap();assert_eq!(old["payload"]["library"],empty());

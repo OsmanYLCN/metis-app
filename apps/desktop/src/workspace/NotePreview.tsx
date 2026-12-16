@@ -1,3 +1,4 @@
+import {openRecord} from '../work/client';
 import {Media,LinkPreview} from '../notes/NoteMedia';
 import {filePattern} from '../notes/blocks';
 import {safeLink} from '../search/captureText';
@@ -19,6 +20,7 @@ function inline(text:string,depth=0):ReactNode{
   if(p.startsWith('*')&&p.endsWith('*'))return <em key={i}>{nested(p.slice(1,-1))}</em>;
   if(p.startsWith('~~')&&p.endsWith('~~'))return <del key={i}>{nested(p.slice(2,-2))}</del>;
   const link=/^\[([^\]]+)\]\(([^)]+)\)$/.exec(p);
+  if(link&&/^metis-note:[a-f0-9]{32}$/.test(link[2]))return <button type="button" className="text-button" key={i} onClick={()=>openRecord({kind:'note',id:link[2].slice(11)})}>↗ {link[1]}</button>;
   if(link){try{const u=new URL(link[2]);if(['https:','http:'].includes(u.protocol)&&!u.username&&!u.password)return <a key={i} href={u.href} target="_blank" rel="noopener noreferrer" title={u.href}>{link[1]}</a>}catch{/* Invalid targets stay text. */}}
   return <Fragment key={i}>{p}</Fragment>;
  });
