@@ -16,7 +16,10 @@ A1 düzen tercihleri ve kişisel görünüm bu cihazda hesaba özel tutulur. Esk
 
 ## B · 0.74.0 · Kayıtları düzenleme
 
-- [ ] **B1** Gelen kutusundan görev, not, etkinlik, proje, hedef, harcama, hatırlatma veya bağlantıya dönüştürme. Hızlı ekle içinde Türkçe tarih, saat, tekrar ve tutarı yerel olarak algılama. Kayıttan önce düzenlenebilir ön izleme.
+- [x] **B1 · Pre 0.72.0** Gelen kutusundan görev, not, etkinlik, proje, hedef, harcama, hatırlatma veya bağlantıya dönüştürme. Hızlı ekle içinde Türkçe tarih, saat, tekrar ve tutarı yerel olarak algılama. Kayıttan önce düzenlenebilir ön izleme.
+
+Gelen kutusu ve bağlantılar Notlar koleksiyonlarını kullanır. Hatırlatmalar ayrı bir takvim türüdür. Bulut eşitlemesi için mevcut 0018 üzerine [0019 geçişini](../services/api/Database/Migrations/0019_calendar_reminders.sql) uygula. Yerel depolamada ek kurulum gerekmez.
+
 - [ ] **B2** Ortak etiketler, favoriler, sabitler, son görüntülenenler, arşiv ve çöp kutusu. Çoklu seçim ve toplu düzenleme, taşıma, silme, geri yükleme. Kayıtlar arası bağlantı, yazım hatalarına toleranslı arama, tür ve tarih filtreleri, kaydedilmiş aramalar.
 
 ## C · 0.78.0 · Planlama ve zaman

@@ -10,7 +10,7 @@ export function EventPlanning({owner,plan,onChange,disabled}:{owner:TaskOwner;pl
  return <fieldset disabled={disabled} className="cal-planning">
  <div className="cal-pair">
    <label>Tür<select value={plan.category} onChange={e=>onChange({...plan,category:e.target.value as EventPlan['category']})}>
-    <option value="event">Etkinlik</option><option value="block">Odak zamanı</option></select></label>
+    <option value="event">Etkinlik</option><option value="block">Odak zamanı</option><option value="reminder">Hatırlatma</option></select></label>
    <label>Tekrar<select value={r.frequency} onChange={e=>repeat({frequency:e.target.value as Recurrence['frequency'],interval:1,weekdays:[],until:null,count:null})}>
     <option value="none">Tek sefer</option><option value="daily">Günlük</option><option value="weekly">Haftalık</option>
     <option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>

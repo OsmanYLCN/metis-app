@@ -6,7 +6,9 @@ import {useLayout} from './dashboard/preferences';
 import {Welcome} from './dashboard/Welcome';
 import {greeting,messages} from './dashboard/personalization';
 import {SettingsView} from './dashboard/Settings';
-import {QuickAdd,quickTypes,type QuickKind} from './search/QuickAdd';
+import {QuickAdd} from './search/QuickAdd';
+import {captureTypes,type CaptureKind} from './dashboard/preferences';
+import {Inbox, Link2} from 'lucide-react';
 import {loginSettings} from './identity/config';
 import {useLayoutEffect,useSyncExternalStore,lazy,Suspense} from 'react';
 import {ArrowUp,ArrowDown,ChevronDown,EyeOff,PanelLeft,ArrowLeft,ArrowRight,Settings,Plus,Moon,Monitor} from 'lucide-react';
@@ -141,7 +143,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const entryIntent=mode==='new'?'new':mode==='record'&&/^[a-f0-9]{32}$/.test(record??'')?record:'';
   const financeMonth=selected==='Finance'&&mode==='month'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(record??'')?record:'';
   const [searchOpen,setSearchOpen]=useState(false);
-  const [quick,setQuick]=useState<QuickKind|null>(null);
+  const [quick,setQuick]=useState<CaptureKind|null>(null);
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
       if(e.defaultPrevented||e.isComposing||e.repeat||quick)return;
@@ -155,6 +157,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           /^[1-9]$/.test(key)?[sidebar[0],...pinned][Number(key)-1]?.name:null;
         if(target){e.preventDefault();void navigate(target);return}
       }
+      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.code==='KeyI'){e.preventDefault();setQuick('inbox');return}
       if((e.ctrlKey||e.metaKey)&&e.shiftKey&&key==='a'){e.preventDefault();setQuick(layout.quick)}
       if((e.ctrlKey||e.metaKey)&&key==='b'&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable]'))){e.preventDefault();toggleSidebar()}
       if(e.altKey&&(key==='arrowleft'||key==='arrowright')){e.preventDefault();step(key==='arrowleft'?-1:1)}
@@ -250,9 +253,9 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const status = { checking: 'Kontrol ediliyor', online: 'Bu cihazdaki Metis hizmeti çalışıyor.', offline: 'Bağlantı kurulamadı. Kayıtların bu cihazda korunuyor.' }[connection];
 
   function showQuickMenu(event:React.MouseEvent){
-    const icons={task:CheckCheck,note:StickyNote,project:FolderKanban,goal:Target,event:CalendarDays};
-    openMenu(event,'Kayıt türü',(Object.keys(quickTypes) as QuickKind[]).map(kind=>({
-      label:quickTypes[kind],icon:icons[kind],run:()=>setQuick(kind)
+    const icons={task:CheckCheck,note:StickyNote,project:FolderKanban,goal:Target,event:CalendarDays,expense:Wallet,reminder:Bell,link:Link2,inbox:Inbox};
+    openMenu(event,'Kayıt türü',(Object.keys(captureTypes) as CaptureKind[]).map(kind=>({
+      label:captureTypes[kind],icon:icons[kind],run:()=>setQuick(kind)
     })));
   }
   const currentLayout=useRef(layout);
@@ -323,7 +326,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
               owner={owner} modules={searchable} onClose={()=>setSearchOpen(false)} navigate={navigate}
               quick={kind=>{setSearchOpen(false);setQuick(kind)}}/>
             <div className="quick-split">
-              <button className="primary-button" aria-label="Hızlı ekle" title={quickTypes[layout.quick]+' ekle · Ctrl + Shift + A'} onClick={()=>setQuick(layout.quick)}>
+              <button className="primary-button" aria-label="Hızlı ekle" title={captureTypes[layout.quick]+' ekle · Ctrl + Shift + A'} onClick={()=>setQuick(layout.quick)}>
                 <Plus size={16}/><span>Hızlı ekle</span>
               </button>
               <button aria-haspopup="menu" aria-label="Kayıt türü seç" title="Kayıt türü seç" onClick={showQuickMenu}><ChevronDown size={15}/></button>

@@ -12,6 +12,9 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
    }
  }
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const captures=new Map<string,any>();
+ const expenses:any[]=[],projects:any[]=[];
+ let failArchive=false;
  const changedTasks=new Map<string,any>();
  const created:any[]=[];
  const goals:any[]=[];
@@ -59,7 +62,23 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      case 'sync_scan':scans++;return {nextOffset:0,queued:0};
      case 'outbox_count':return 0;
      case 'backup_list':return {items:[],directory:'fixture',unreadable:0};
-     case 'notes_list':return {items:[],total:0,hasMore:false,collections:[],tags:[]};
+     case 'notes_list':{
+       const items=[...captures.values()].filter(n=>n.payload.library.lifecycle===args.lifecycle&&
+         (!args.collection||n.payload.library.collection===args.collection)&&n.payload.title.includes(args.query))
+         .map(n=>({...n.payload,id:n.id,updatedAt:new Date().toISOString(),excerpt:n.payload.body}));
+       return {items,total:items.length,hasMore:false,collections:[],tags:[]};
+     }
+     case 'notes_get':return captures.get(args.id);
+     case 'notes_save':{
+       if(failArchive&&args.payload.library.lifecycle==='archived'){failArchive=false;throw Error('conflict')}
+       const row={...args,digest:'version-'+Math.random()};
+       captures.set(row.id,row);return row;
+     }
+     case 'workspace_create':{
+       const project={...args,revision:1,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+       projects.push(project);return project;
+     }
+     case 'money_save':expenses.push(args);return {...args,digest:'expense'};
      case 'work_catalog':return {items:[],hasMore:false};
      case 'outbox_statuses':return args.taskIds.map((taskId:string)=>({taskId,phase:'localOnly',revision:null}));
      case 'tasks_set_completed':{
@@ -127,7 +146,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
    await route.fulfill({response,body:(await response.text())+'\nconst fixtureSession={welcome:'+welcome+',phase:"signedIn",profile:{firstName:"Deniz",lastName:"Kaya"},userId:"11111111-1111-4111-8111-111111111111",expiresAt:Date.now()+3600000,remembered:false};loginStore.readChanges=async()=>({items:[],hasMore:false});loginStore.start=()=>{};loginStore.getSnapshot=()=>fixtureSession;\n'});
  });
  await page.goto('/');
- return {errors,created,get scans(){return scans},get active(){return enabled&&receiving}};
+ return {errors,created,captures,expenses,events,projects,goals,failNextArchive(){failArchive=true},get scans(){return scans},get active(){return enabled&&receiving}};
 }
 
 test('personal layout, account-scoped search, quick capture, history and analytics',async({page})=>{
@@ -620,4 +639,51 @@ test('shared controls support keyboard, undo, nested pickers and draft protectio
  await page.setViewportSize({width:780,height:610});
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(errors).toEqual([]);
+});
+
+test('capture inbox converts expenses, reminders and bookmarks with editable previews',async({page})=>{
+ const state=await workspace(page,true,true);
+ await page.getByRole('button',{name:'Kayıt türü seç'}).click();
+ await page.getByRole('menuitem',{name:'Gelen kutusu'}).click();
+ const dialog=page.locator('.quick-add');
+ const capture=async(text:string)=>{
+   await dialog.getByLabel('Aklında ne var?').fill(text);
+   await dialog.getByText('Kutuya ekle',{exact:true}).click();
+   await dialog.locator('.capture-row').filter({hasText:text}).getByText('Dönüştür').click();
+ };
+ await capture('Dün market 1.250,50 TL');
+ await expect(dialog.getByLabel('Tutar (₺)')).toHaveValue('1250,50');
+ await dialog.getByLabel('Kaydedilecek ad').fill('Market alışverişi');
+ await dialog.getByLabel('Tutar (₺)').fill('320,50');
+ await expect(dialog.locator('.capture-preview')).toContainText('320,50');
+ state.failNextArchive();
+ await dialog.getByText('Dönüştür ve kaydet').click();
+ await dialog.getByText('Yalnızca arşivlemeyi dene').click();
+ await expect(dialog.locator('.capture-inbox')).toContainText('Kutun boş');
+ expect(state.expenses).toHaveLength(1);
+ expect(state.expenses[0].payload).toMatchObject({title:'Market alışverişi',amountCents:32050,direction:'expense'});
+ await capture('Her salı 09:30 kitap oku');
+ await expect(dialog.getByLabel('Hatırlatma saati')).toHaveValue('09:30');
+ await dialog.getByText('Dönüştür ve kaydet').click();
+ await expect(dialog.locator('.capture-inbox')).toContainText('Kutun boş');
+ expect(state.events.at(-1)).toMatchObject({title:'kitap oku',startTime:'09:30',plan:{category:'reminder',recurrence:{frequency:'weekly',weekdays:[2]}}});
+ await capture('Kaynak https://example.org/rehber');
+ await dialog.getByText('Dönüştür ve kaydet').click();
+ await expect(dialog.locator('.capture-inbox')).toContainText('Kutun boş');
+ expect([...state.captures.values()].at(-1).payload).toMatchObject({title:'Kaynak',body:'https://example.org/rehber',library:{collection:'Bağlantılar'}});
+ for(const kind of ['Görev','Not','Proje','Hedef','Etkinlik']){
+   await capture('Örnek '+kind);
+   await dialog.getByRole('button',{name:kind,exact:true}).click();
+   await dialog.getByText('Dönüştür ve kaydet').click();
+   await expect(dialog.locator('.capture-inbox')).toContainText('Kutun boş');
+ }
+ expect(state.created.at(-1).title).toBe('Örnek Görev');
+ expect(state.goals.at(-1).title).toBe('Örnek Hedef');
+ expect(state.projects.at(-1).title).toBe('Örnek Proje');
+ expect(state.events.at(-1).title).toBe('Örnek Etkinlik');
+ expect([...state.captures.values()].find(n=>n.payload.title==='Örnek Not').payload.library).toMatchObject({collection:'',lifecycle:'active'});
+ await page.keyboard.press('Escape');
+ await page.keyboard.press('Control+Shift+i');
+ await expect(dialog.getByLabel('Aklında ne var?')).toBeVisible();
+ expect(state.errors).toEqual([]);
 });

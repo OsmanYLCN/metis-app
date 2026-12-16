@@ -8,7 +8,7 @@ const empty=()=>({description:'',stage:'todo',parentId:null,dependencies:[],labe
 try{
  await db.exec(`CREATE ROLE anon NOLOGIN;CREATE ROLE authenticated NOLOGIN;CREATE ROLE service_role NOLOGIN BYPASSRLS;CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY);CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT (auth.jwt()->>'sub')::uuid$$;INSERT INTO auth.users VALUES('${user}'),('${other}');`);
  const dir=new URL('../services/api/Database/Migrations/',import.meta.url);
- for(const f of (await readdir(dir)).filter(f=>/^00(0[1-9]|1[01])_.*\.sql$/.test(f)).sort())await db.exec(await readFile(new URL(f,dir),'utf8'));
+ for(const f of (await readdir(dir)).filter(f=>/^00(0[1-9]|1[0-9])_.*\.sql$/.test(f)).sort())await db.exec(await readFile(new URL(f,dir),'utf8'));
 
  await db.query('INSERT INTO metis.tasks(user_id,id,title) VALUES($1,$2,$3),($4,$5,$6)',[user,task,'Task',other,task2,'Other']);
  const baseEvent={title:'Focus',details:'',eventDate:'2026-01-31',startTime:'09:00',endTime:'10:00'};
@@ -34,10 +34,17 @@ try{
   {...plan,exceptions:[{...ex,date:'2026-02-28'}]},
   {...plan,exceptions:[ex,ex]},
  ])assert.equal((await write(event,'event','update',3,{...payload,plan:invalid})).outcome,'invalid');
+ const reminder='7'.repeat(32);
+ const reminderPayload={...baseEvent,endTime:null,plan:{...plan,taskId:null,category:'reminder'}};
+ assert.equal((await write(reminder,'event','create',0,{...reminderPayload,startTime:null})).outcome,'invalid');
+ assert.equal((await write(reminder,'event','create',0,reminderPayload)).outcome,'applied');
+ assert.equal((await write(reminder,'event','update',1,{...reminderPayload,plan:{...reminderPayload.plan,exceptions:[{...ex,startTime:null,endTime:null}]}})).outcome,'invalid');
  await db.exec('SET SESSION AUTHORIZATION metis_reader');
+ const stored=(await db.query('SELECT payload FROM metis.domain_records WHERE id=$1',[reminder])).rows[0];
+ assert.equal(stored.payload.plan.category,'reminder');
  const row=(await db.query('SELECT payload FROM metis.domain_records WHERE id=$1',[event])).rows[0];assert.equal(row.payload.plan.exceptions[0].movedDate,'2026-04-01');
  const feed=(await db.query("SELECT snapshot FROM metis.changes WHERE entity='event' ORDER BY position DESC LIMIT 1")).rows[0];assert.equal(feed.snapshot.plan.timeZone,'Europe/Istanbul');
  await db.exec(`SET SESSION AUTHORIZATION metis_writer; SELECT set_config('request.jwt.claims','{"sub":"${other}","role":"authenticated","is_anonymous":false}',false)`);
  assert.equal((await write(event,'event','update',3,payload)).outcome,'invalid');
- console.log('PASS planning SQL: migrations, receipts, recurrence limits/exceptions, malformed input, legacy preservation, owner references, change feed');
+ console.log('PASS planning SQL: migrations, reminders, receipts, recurrence limits/exceptions, malformed input, legacy preservation, owner references, change feed');
 }catch(e){console.error(e.message);if(e.where)console.error(e.where);process.exitCode=1;}finally{await db.close()}

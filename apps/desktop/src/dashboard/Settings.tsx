@@ -8,7 +8,7 @@ import {PersonalSettings,OverviewOptions} from './PersonalSettings';
 import './settings.css';
 import {ArrowDown, ArrowUp, GripVertical, RotateCcw, Monitor, CalendarDays, PlusCircle, AlignJustify, Eye,
   PanelLeft, Sparkles, Palette, BarChart3, Keyboard, LayoutDashboard, Check, type LucideIcon} from 'lucide-react';
-import {defaults,everyday,workAndStudy,quickTypes,widgets,type Widget,type Layout,type Theme} from './preferences';
+import {defaults,everyday,workAndStudy,captureTypes,widgets,type Widget,type Layout,type Theme} from './preferences';
 
 type Controls={layout:Layout;change:(next:Layout)=>void};
 export function LayoutEditor({layout,change}:Controls) {
@@ -119,7 +119,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
        </Row>
        <Row icon={PlusCircle} title="Hızlı ekle" hint="Yeni bir kayıt eklerken ilk açılacak form.">
          <select aria-label="Hızlı ekleme türü" value={layout.quick} onChange={e=>update({quick:e.target.value as Layout['quick']})}>
-           {Object.entries(quickTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+           {Object.entries(captureTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}
          </select>
        </Row>
        <Row icon={BarChart3} title="Analiz dönemi" hint="Finans raporlarında gösterilecek süre.">
@@ -163,7 +163,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
        <p>Sayfa kısayolları sol menünün sırasına göre değişir.</p>
        <dl className="metis-shortcuts">
          {[
-           ['Ara','Ctrl + K'],['Desteklenen formlarda kaydet','Ctrl + S'],['Hızlı ekle','Ctrl + Shift + A'],['Sol menüyü aç veya kapat','Ctrl + B'],
+           ['Ara','Ctrl + K'],['Desteklenen formlarda kaydet','Ctrl + S'],['Hızlı ekle','Ctrl + Shift + A'],['Gelen kutusu','Ctrl + Shift + I'],['Sol menüyü aç veya kapat','Ctrl + B'],
            ['Ayarlar','Ctrl + ,'],['Klavye kısayolları','Ctrl + /'],['Geri veya ileri git','Alt + ← / →'],
            ['Son bildirilen işlemi geri al','Ctrl + Z'],['İşlem menüsünü aç','Shift + F10'],
            ['Tarih veya saat seç','Alt + ↓'],['Menüyü veya pencereyi kapat','Esc'],

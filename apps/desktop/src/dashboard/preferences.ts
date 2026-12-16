@@ -15,6 +15,9 @@ export type Widget = keyof typeof widgets;
 export type Theme = 'system'|'dark'|'light';
 export const quickTypes={task:'Görev',note:'Not',project:'Proje',goal:'Hedef',event:'Etkinlik'};
 export type QuickKind=keyof typeof quickTypes;
+export const captureTypes={...quickTypes,expense:'Harcama',reminder:'Hatırlatma',link:'Bağlantı',inbox:'Gelen kutusu'};
+export type CaptureKind=keyof typeof captureTypes;
+export const isCaptureKind=(s:unknown):s is CaptureKind=>typeof s==='string'&&Object.hasOwn(captureTypes,s);
 export const everyday=['Calendar','Tasks','Notes','Habits','Finance','Files'];
 export const workAndStudy=['Tasks','Calendar','Notes','Files','Habits'];
 const legacyGroups:Record<string,string>={Projects:'Tasks',Goals:'Habits',Analytics:'Finance',Automations:'Settings'};
@@ -51,7 +54,7 @@ function menuItems(data:{pinned?:unknown;menuVersion?:number},names:string[]) {
 export type Layout = {
   initialized:boolean;displayName:string;photo:string;bio:string;salutation:string;timed:boolean;inspire:boolean;
   favorites:Favorite[];actions:Shortcut[];wide:Widget[];
-  hideEmpty:boolean;personalGreeting:boolean;pinned:string[]; quick:QuickKind; showDate:boolean; showShortcuts:boolean;
+  hideEmpty:boolean;personalGreeting:boolean;pinned:string[]; quick:CaptureKind; showDate:boolean; showShortcuts:boolean;
   scale:100|110|120; reduceMotion:boolean; order:Widget[]; hidden:Widget[]; compact:boolean; start:string; months:3|6|12};
 const keys = Object.keys(widgets) as Widget[];
 export const defaults:Layout = {hideEmpty:true,personalGreeting:true,order:keys, hidden:['finance','projects'], compact:false, start:'Dashboard', months:6,
@@ -84,7 +87,7 @@ export function readLayout(names:string[],scope:string):Layout {
     // The old device-wide layout is a template only. Never inherit personal fields.
     const personal=saved?data:{};
     const actions=Array.isArray(data.actions)?[...new Set<Shortcut>(data.actions.filter((s:unknown)=>typeof s==='string'&&Object.hasOwn(shortcuts,s)))]:[];
-    return {pinned,hideEmpty:data.hideEmpty!==false,personalGreeting:data.personalGreeting!==false, quick:isQuickKind(data.quick)?data.quick:'task',
+    return {pinned,hideEmpty:data.hideEmpty!==false,personalGreeting:data.personalGreeting!==false, quick:isCaptureKind(data.quick)?data.quick:'task',
       initialized:personal.initialized===true,displayName:line(personal.displayName,40),bio:line(personal.bio,100),
       salutation:line(personal.salutation,70),timed:personal.timed===true,inspire:personal.inspire===true,
       photo:typeof personal.photo==='string'&&personal.photo.length<100000&&/^data:image\/jpeg;base64,[a-z0-9+/]+=*$/i.test(personal.photo)?personal.photo:'',

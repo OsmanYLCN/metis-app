@@ -21,17 +21,19 @@ public static class CalendarGoalPlan {
    var ids=p.GetProperty("taskIds").EnumerateArray().ToArray();if(ids.Length>100||ids.Any(i=>i.ValueKind!=JsonValueKind.String||!Id(i.GetString()))||ids.Select(i=>i.GetString()).Distinct().Count()!=ids.Length)return false;
    return S(p,"mode") switch{"manual"=>ids.Length==0&&Null(p,"projectId"),"tasks"=>ids.Length>0&&Null(p,"projectId"),"project"=>ids.Length==0&&Id(S(p,"projectId")),_=>false};
   }
-  if(kind!="event"||!Shape(p,"timeZone","recurrence","exceptions","taskId","category")||S(p,"category") is not ("event" or "block")||!Null(p,"taskId")&&!Id(S(p,"taskId")))return false;
+  if(kind!="event"||!Shape(p,"timeZone","recurrence","exceptions","taskId","category")||S(p,"category") is not ("event" or "block" or "reminder")||!Null(p,"taskId")&&!Id(S(p,"taskId")))return false;
   var zone=S(p,"timeZone");if(zone is null||zone.Length>100||zone.Length==0)return false;
   if(zone!="floating"){if(zone!="UTC"&&!zone.Contains('/'))return false;TimeZoneInfo.FindSystemTimeZoneById(zone);}
   var r=p.GetProperty("recurrence");if(!Shape(r,"frequency","interval","weekdays","until","count")||!Integer(r,"interval",1,99)||S(r,"frequency") is not ("none" or "daily" or "weekly" or "monthly" or "yearly")||!Null(r,"count")&&!Integer(r,"count",1,2000)||!Null(r,"until")&&!Day(S(r,"until")))return false;
   if(!Day(S(record,"eventDate"))||!Times(record)||S(p,"category")=="block"&&(Null(record,"startTime")||Null(record,"endTime")))return false;
+  if(S(p,"category")=="reminder"&&Null(record,"startTime"))return false;
   var start=Date(S(record,"eventDate")!);if(!Null(r,"until")&&Date(S(r,"until")!)<start)return false;
   if(r.GetProperty("weekdays").ValueKind!=JsonValueKind.Array)return false;
   var days=r.GetProperty("weekdays").EnumerateArray().Select(v=>v.GetInt32()).ToArray();if(days.Length>7||days.Any(d=>d<1||d>7)||days.Distinct().Count()!=days.Length||S(r,"frequency")!="weekly"&&days.Length>0)return false;
   var ex=p.GetProperty("exceptions");if(ex.ValueKind!=JsonValueKind.Array||ex.GetArrayLength()>250)return false;var seen=new HashSet<string>();
   foreach(var e in ex.EnumerateArray()){
    if(!Shape(e,"date","cancelled","movedDate","startTime","endTime")||e.GetProperty("cancelled").ValueKind is not (JsonValueKind.True or JsonValueKind.False)||!Day(S(e,"date"))||!Day(S(e,"movedDate"))||!seen.Add(S(e,"date")!)||!Times(e)||!Occurs(start,r,Date(S(e,"date")!),days))return false;
+   if(S(p,"category")=="reminder"&&!e.GetProperty("cancelled").GetBoolean()&&Null(e,"startTime"))return false;
    if(S(p,"category")=="block"&&!e.GetProperty("cancelled").GetBoolean()&&(Null(e,"startTime")||Null(e,"endTime")))return false;
   }return true;
  }

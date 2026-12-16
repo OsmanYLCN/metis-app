@@ -1,13 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {SlidersHorizontal,Search,X,CornerDownLeft,Plus,ArrowUpRight} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
-import {quickTypes,type QuickKind} from './QuickAdd';
+import {captureTypes,type CaptureKind,quickTypes} from '../dashboard/preferences';
 
 const kinds:Record<string,string>={all:'Tümü',commands:'Komutlar',...quickTypes,finance:'Finans',practice:'Alışkanlık',file:'Dosya',folder:'Klasör',automation:'Otomasyon',assistant:'Sohbet'};
 const routes:Record<string,string>={task:'Tasks',note:'Notes',project:'Projects',goal:'Goals',event:'Calendar',finance:'Finance',practice:'Habits',file:'Files',folder:'Files',automation:'Automations',assistant:'Assistant'};
 type Result={id:string;title:string;text:string;kind:string;route:string;date:string};
 type Command={title:string;hint:string;run:()=>void;icon:'add'|'route'|'record'};
-type Props={expanded:boolean;expand:()=>void;owner:TaskOwner|null;onClose:()=>void;navigate:(route:string)=>void;quick:(k:QuickKind)=>void;modules:{name:string;label:string}[]};
+type Props={expanded:boolean;expand:()=>void;owner:TaskOwner|null;onClose:()=>void;navigate:(route:string)=>void;quick:(k:CaptureKind)=>void;modules:{name:string;label:string}[]};
 const fold=(v:string)=>v.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i').trim();
 export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modules}:Props){
  const [focused,setFocused]=useState(false);
@@ -40,7 +40,7 @@ export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modul
    return()=>{active=false;clearTimeout(timer)};
  },[owner?.projectRef,owner?.userId,query,kind,offset,refresh,searching]);
  const commands:Command[]=[
-   ...(Object.keys(quickTypes) as QuickKind[]).map(k=>({title:quickTypes[k]+' ekle',hint:'Hızlı ekle',run:()=>quick(k),icon:'add' as const})),
+   ...(Object.keys(captureTypes) as CaptureKind[]).map(k=>({title:k==='inbox'?'Gelen kutusunu aç':captureTypes[k]+' ekle',hint:'Hızlı ekle',run:()=>quick(k),icon:'add' as const})),
    ...[...modules,
      {name:'Settings:account',label:'Hesap ve bağlantı'},
      {name:'Settings:appearance',label:'Görünüm, tema ve içerik boyutu'},

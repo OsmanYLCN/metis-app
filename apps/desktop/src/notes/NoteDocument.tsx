@@ -1,3 +1,4 @@
+import {safeLink} from '../search/captureText';
 import {confirmAction} from '../ui/Interactions';
 import {useEffect,useRef,useState} from 'react';
 import {Archive,ArrowLeft,BookOpen,Check,Columns2,Copy,Download,Ellipsis,History,Paperclip,PenLine,Pin,Search,SlidersHorizontal,Trash2,Undo2,X} from 'lucide-react';
@@ -23,6 +24,17 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
   const menu=useRef<HTMLDetailsElement>(null),history=useRef<HTMLDetailsElement>(null),lock=useRef(false);
   const form=useRef<HTMLFormElement>(null);
   const saved=record.payload;
+  const bookmark=safeLink(draft.body.split('\n',1)[0].trim());
+  async function handleBookmark(open:boolean){
+    if(!bookmark)return;
+    setError('');setNotice('');
+    try{
+      if(open){
+        if(!window.__TAURI__)throw new Error();
+        await window.__TAURI__.core.invoke('open_bookmark',{address:bookmark});
+      }else{await navigator.clipboard.writeText(bookmark);setNotice('Adres kopyalandı.')}
+    }catch{setError(open?'Tarayıcı açılamadı. Adresi kopyalayabilirsin.':'Adres kopyalanamadı. Metinden seçerek kopyala.')}
+  }
   const historical=record.history?.find(h=>h.id===version);
   const changedLife=draft.library.lifecycle!==saved.library.lifecycle;
   const manual=restore||changedLife||!record.digest||draft.library.lifecycle!=='active';
@@ -118,6 +130,11 @@ export function NoteDocument({owner,initial,collections,close,copy}:Props){
       </div>
       {error&&<p role="alert" className="workspace-error">{error}</p>}
       {notice&&<p className="note-message" role="status">{notice}</p>}
+      {bookmark&&<div className="bookmark-line">
+        <span title={bookmark}>{bookmark}</span>
+        <button type="button" title={bookmark} className="text-button" onClick={()=>handleBookmark(true)}>{new URL(bookmark).hostname} ↗</button>
+        <button type="button" className="text-button" onClick={()=>handleBookmark(false)}><Copy size={14}/> Adresi kopyala</button>
+      </div>}
       {finder&&<div className="notes-find" onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}}>
         <input aria-label="Not içinde bul" placeholder="Bul" value={find} onChange={e=>setFind(e.target.value)}/>
         <input aria-label="Yerine yaz" placeholder="Yerine yaz" value={replace} onChange={e=>setReplace(e.target.value)}/>

@@ -12,7 +12,7 @@ pub fn set(path:&Path,owner:&TaskOwner,kind:&str,id:&str,due:&str,read:bool,snoo
 
 #[derive(Debug,Serialize)]
 #[serde(rename_all="camelCase")]
-pub struct Reminder {pub kind:String,pub id:String,pub title:String,pub due:String,pub time:String,pub is_read:bool,pub snoozed_until:Option<String>}
+pub struct Reminder {pub exact_time:bool,pub kind:String,pub id:String,pub title:String,pub due:String,pub time:String,pub is_read:bool,pub snoozed_until:Option<String>}
 #[derive(Debug,Serialize)]
 #[serde(rename_all="camelCase")]
 pub struct ReminderPage {pub items:Vec<Reminder>,pub total:usize,pub unread:usize,pub has_more:bool}
@@ -20,6 +20,7 @@ pub fn page(path:&Path,owner:&TaskOwner,today:&str,to:&str,query:&str,kind:&str,
 pub(super) fn page_zone(path:&Path,owner:&TaskOwner,today:&str,to:&str,query:&str,kind:&str,mode:&str,offset:u32,zone:&str)->Result<ReminderPage,TaskError>{
  owner.validate()?;if !date(today)||!date(to)||to<today||query.chars().count()>100||!matches!(kind,"all"|"task"|"event"|"goal")||!matches!(mode,"new"|"all"|"snoozed"|"overdue"){return Err(TaskError::InvalidInput)}
  let(db,_)=connect(path)?;
+ let mut exact=std::collections::HashSet::new();
  let mut rows=db.query("WITH sources AS (
  SELECT 'task' AS kind,t.id,t.title,a.due_date AS due,'' AS time FROM active_tasks t JOIN task_attributes a ON a.task_id=t.id WHERE t.project_ref=?1 AND t.user_id=?2 AND t.completed=0 AND a.due_date<=?4
  UNION ALL SELECT 'goal',id,title,target_date,'' FROM goals WHERE project_ref=?1 AND user_id=?2 AND state='active' AND target_date<=?4
@@ -32,6 +33,7 @@ pub(super) fn page_zone(path:&Path,owner:&TaskOwner,today:&str,to:&str,query:&st
  let mut seen=std::collections::HashSet::new();
  for e in page.items{if !seen.insert((e.id.clone(),e.event_date.clone())){continue}
  let state=states.iter().find(|s|s[0]==e.id&&s[1]==e.event_date);
+ if e.plan["category"]=="reminder"{exact.insert(e.id.clone());}
  rows.push(vec!["event".into(),e.id,e.title,e.event_date,e.start_time.unwrap_or_default(),state.map(|s|s[2].clone()).unwrap_or("0".into()),state.map(|s|s[3].clone()).unwrap_or_default()]);}
  rows.sort_by(|a,b|a[3].cmp(&b[3]).then(a[4].cmp(&b[4])).then(a[2].cmp(&b[2])).then(a[0].cmp(&b[0])).then(a[1].cmp(&b[1])));
  }
@@ -41,7 +43,7 @@ pub(super) fn page_zone(path:&Path,owner:&TaskOwner,today:&str,to:&str,query:&st
   if !fold(&r[2]).contains(&needle){continue}
   let snoozed=!r[6].is_empty()&&r[6].as_str()>today;let read=r[5]=="1";if !read&&!snoozed{unread+=1}
   let include=match mode{"snoozed"=>snoozed,"new"=>!read&&!snoozed,"overdue"=>!read&&!snoozed&&r[3].as_str()<today,_=>true};
-  if include{items.push(Reminder{kind:r[0].clone(),id:r[1].clone(),title:r[2].clone(),due:r[3].clone(),time:r[4].clone(),is_read:read,snoozed_until:(!r[6].is_empty()).then(||r[6].clone())})}
+  if include{items.push(Reminder{exact_time:r[0]=="event"&&exact.contains(&r[1]),kind:r[0].clone(),id:r[1].clone(),title:r[2].clone(),due:r[3].clone(),time:r[4].clone(),is_read:read,snoozed_until:(!r[6].is_empty()).then(||r[6].clone())})}
  }
  let total=items.len();Ok(ReminderPage{items:items.into_iter().skip(offset as usize).take(50).collect(),total,unread,has_more:total.saturating_sub(offset as usize)>50})
 }

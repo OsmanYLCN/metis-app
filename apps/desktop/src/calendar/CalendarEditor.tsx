@@ -53,8 +53,9 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
   async function cancel(){if(await discard())close()}
   function setPlan(next:EventPlan){
     const block=next.category==='block';
-    const startTime=block?start||'09:00':start;
-    if(block)setTime(true);
+    const timed=block||next.category==='reminder';
+    const startTime=timed?start||'09:00':start;
+    if(timed)setTime(true);
     setDraft({...draft,plan:next,startTime,endTime:block?end||finishAt(startTime!):end});
   }
   async function run(action:()=>Promise<string|undefined>){
@@ -99,7 +100,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask}:{
           value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
         <div className="cal-pair"><label>Tarih<TemporalField type="date" required value={day} min="1900-01-01" max="9998-12-31"
           onChange={e=>setDraft({...draft,eventDate:e.target.value,plan:{...plan,exceptions:[]}})}/></label>
-          <label className="cal-all"><input type="checkbox" checked={!time} disabled={plan.category==='block'} onChange={e=>{
+          <label className="cal-all"><input type="checkbox" checked={!time} disabled={plan.category!=='event'} onChange={e=>{
             setTime(!e.target.checked);
             setDraft({...draft,startTime:e.target.checked?null:'09:00',endTime:e.target.checked?null:'10:00'});
           }}/> Tüm gün</label></div>

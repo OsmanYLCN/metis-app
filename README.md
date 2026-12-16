@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.70.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.72.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -46,11 +46,30 @@ Sol menüde bir bölüme sağ tıklayarak sırasını ve açılış sayfasını 
 
 Görev tamamlama veya yeniden açma, dosya favorileri ve sol menüde sağ tıkla yapılan düzen değişiklikleri için kısa süreli **Geri al** seçeneği görünür. Bu seçenek son bildirime bağlıdır ve sayfadan ayrıldığında kapanır. Silme işlemlerini kapsamaz.
 
+### Gelen kutusu ve hızlı ekleme
+
+**Hızlı ekle → Gelen kutusu** ile bir fikri önce not olarak saklayabilirsin. Bekleyen bir satırda **Dönüştür** seçeneğine bas, kayıt türünü seç, ön izlemeyi kontrol et ve kaydet. Bekleyen kayıtları Notlar’daki **Gelen kutusu** koleksiyonundan da açabilirsin.
+
+| Yazdığın metin | Seçtiğin tür | Ön izlemede göreceğin alanlar |
+| --- | --- | --- |
+| Yarın 14:00–15:00 Görüşme | Etkinlik | Yarın, başlangıç ve bitiş saati |
+| Her salı 09:30 Kitap oku | Hatırlatma | İlk salı, saat ve haftalık tekrar |
+| 20 dakika sonra Ara | Hatırlatma | Metnin yazıldığı andan 20 dakika sonrası |
+| Dün market 320,50 TL | Harcama | Dünün tarihi ve 320,50 TL |
+| Kaynak https://example.org | Bağlantı | Başlık ve web adresi |
+
+Metis başlığı bu cihazda, Türkçe kurallarla ayrıştırır. Gelen kutusundaki göreli tarihler için notun son güncelleme zamanı esas alınır. Algılamayı kapatabilir veya önerileri değiştirebilirsin. Kaydetmeden önce tarih ve tutarı gözden geçir.
+
+Not ve bağlantı dönüşümleri mevcut notu günceller. Bağlantılar **Notlar → Bağlantılar** içinde saklanır. Başka bir kayıt türü oluşturulduğunda asıl not arşivlenir. Arşivleme aksarsa **Yalnızca arşivlemeyi dene** düğmesi yeni bir kayıt oluşturmaz.
+
+Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarladığın erken uyarı süresi bu kayıtlara uygulanmaz. Windows uyarısı için Metis’in çalışması ve bildirimlerin açık olması gerekir. Sessiz saatler geçerlidir.
+
 ### Klavye kısayolları
 
 | Kısayol | İşlev |
 | --- | --- |
 | `Ctrl + K` | Ayrıntılı aramayı ve komutları açar. |
+| `Ctrl + Shift + I` | Gelen kutusunu açar. |
 | `Ctrl + Shift + A` | Hızlı ekleme formunu açar. Varsayılan kayıt türünü Ayarlar’dan seçebilirsin. |
 | `Ctrl + 1` ile `Ctrl + 7` | Genel bakışı veya sol menüdeki sırasına göre görünür bir bölümü açar. |
 | `Ctrl + ,` / `Ctrl + /` | Ayarları veya klavye kısayollarını açar. |
@@ -158,6 +177,7 @@ Giriş ayarları kullanıcı kimliğini doğrular. Ortak veri deposu için Postg
 | 0010–0012 | [Görev ayrıntıları](docs/package-2.md), [takvim, hedefler ve rutinler](docs/package-3.md) |
 | 0013–0016 | [Finans ve kartlar](docs/package-4.md), [notlar ve dosyalar](docs/package-5.md) |
 | 0017–0018 | [Otomasyonlar](docs/package-6.md) ve [asistan](docs/package-7.md) |
+| 0019 | [Takvim hatırlatmalarını bulutta eşitleme](services/api/Database/Migrations/0019_calendar_reminders.sql) |
 
 </details>
 

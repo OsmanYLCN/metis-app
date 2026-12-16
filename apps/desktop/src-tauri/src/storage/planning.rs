@@ -24,7 +24,7 @@ pub(super) fn parse_event(p:&Value)->Result<EventPlan,TaskError>{
  if !shape(p,&["timeZone","recurrence","exceptions","taskId","category"])||!shape(&p["recurrence"],&["frequency","interval","weekdays","until","count"])||p["exceptions"].as_array().is_none_or(|a|a.iter().any(|e|!shape(e,&["date","cancelled","movedDate","startTime","endTime"]))){return Err(bad())}
  if p.to_string().len()>30000{return Err(bad())}let v:EventPlan=serde_json::from_value(p.clone()).map_err(|_|bad())?;
  if v.time_zone!="floating"{zone(&v.time_zone)?;}
- let r=&v.recurrence;if !matches!(v.category.as_str(),"event"|"block")||v.task_id.as_ref().is_some_and(|i|!id(i))
+ let r=&v.recurrence;if !matches!(v.category.as_str(),"event"|"block"|"reminder")||v.task_id.as_ref().is_some_and(|i|!id(i))
  ||!matches!(r.frequency.as_str(),"none"|"daily"|"weekly"|"monthly"|"yearly")||r.interval<1||r.interval>99
  ||r.weekdays.len()>7||r.weekdays.iter().any(|d|*d<1||*d>7)||r.weekdays.iter().collect::<std::collections::HashSet<_>>().len()!=r.weekdays.len()
  ||r.frequency!="weekly"&&!r.weekdays.is_empty()||r.until.as_ref().is_some_and(|d|day(d).is_err())||r.count.is_some_and(|n|n<1||n>2000)
@@ -38,8 +38,8 @@ pub(super) fn parse_goal(p:&Value)->Result<GoalPlan,TaskError>{if !shape(p,&["mo
  ||v.project_id.as_ref().is_some_and(|i|!id(i))||(v.mode=="tasks"&&(v.task_ids.is_empty()||v.project_id.is_some()))||(v.mode=="project"&&(v.project_id.is_none()||!v.task_ids.is_empty()))||(v.mode=="manual"&&(!v.task_ids.is_empty()||v.project_id.is_some())){return Err(bad())}Ok(v)}
 pub(super) fn valid(kind:&str,p:&Value)->Result<(),TaskError>{match kind{"event"=>{parse_event(p)?;},"goal"=>{parse_goal(p)?;},_=>return Err(bad())}Ok(())}
 pub(super) fn valid_event(p:&Value,date:&str,start:Option<&str>,end:Option<&str>)->Result<(),TaskError>{
- let v=parse_event(p)?;let d=day(date)?;if !times(start,end)||v.category=="block"&&(start.is_none()||end.is_none())||v.recurrence.until.as_ref().is_some_and(|s|s.as_str()<date){return Err(bad())}
- for e in &v.exceptions {if !is_occurrence(d,&v.recurrence,day(&e.date)?)?||v.category=="block"&&!e.cancelled&&(e.start_time.is_none()||e.end_time.is_none()){return Err(bad())}}
+ let v=parse_event(p)?;let d=day(date)?;if !times(start,end)||v.category=="reminder"&&start.is_none()||v.category=="block"&&(start.is_none()||end.is_none())||v.recurrence.until.as_ref().is_some_and(|s|s.as_str()<date){return Err(bad())}
+ for e in &v.exceptions {if !is_occurrence(d,&v.recurrence,day(&e.date)?)?||v.category=="reminder"&&!e.cancelled&&e.start_time.is_none()||v.category=="block"&&!e.cancelled&&(e.start_time.is_none()||e.end_time.is_none()){return Err(bad())}}
  Ok(())
 }
 pub(super) fn value(db:&Connection,o:&TaskOwner,kind:&str,key:&str)->Result<Value,TaskError>{let rows=db.query("SELECT payload FROM planning_details WHERE project_ref=?1 AND user_id=?2 AND kind=?3 AND id=?4",&[&o.project_ref,&o.user_id,kind,key])?;if let Some(r)=rows.first(){let v=serde_json::from_str(&r[0]).map_err(|_|bad())?;valid(kind,&v)?;Ok(v)}else{Ok(empty(kind))}}

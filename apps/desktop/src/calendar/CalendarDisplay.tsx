@@ -117,7 +117,7 @@ function TaskLine({task,controls,project}:{task:Task;controls:Controls;project?:
 function EventLine({event,controls,copy}:{event:CalendarEvent;controls:Controls;copy?:(event:CalendarEvent)=>void}){
   return <div className={'cal-item '+eventClass(event)}>
     <button className="cal-name" aria-label={event.title} onClick={()=>controls.open(event)}>
-      <small>{timeLabel(event)}{isBlock(event)&&' · Odak'} {repeating(event)&&<Repeat2 size={13}/>}</small>
+      <small>{timeLabel(event)}{isBlock(event)&&' · Odak'}{event.plan?.category==='reminder'&&' · Hatırlatma'} {repeating(event)&&<Repeat2 size={13}/>}</small>
       <strong>{event.title}</strong>
       {event.details&&<span>{event.details}</span>}
       {event.adjusted&&<small>Yaz saati geçişine uyarlandı</small>}

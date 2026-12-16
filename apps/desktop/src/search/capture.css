@@ -1,0 +1,44 @@
+.global-search.quick-add {
+  width:min(660px,calc(100vw - 30px)); max-height:min(88dvh,880px); overflow:auto; overscroll-behavior:contain;
+}
+.quick-add .section-heading, .capture-actions, .capture-smart, .capture-inbox header, .capture-row, .capture-row>button:first-child {
+  display:flex; align-items:center; gap:10px;
+}
+.quick-add .section-heading { flex-wrap:wrap; justify-content:space-between; margin:0 0 14px; }
+.quick-add .section-heading h2 { font-size:20px; margin:0; }
+.capture-actions { margin-left:auto; }
+.quick-add .search-kinds { margin:0; gap:4px; }
+.quick-add .search-kinds button { font-size:13px; padding:7px 9px; border:0; }
+.quick-add .search-kinds button:hover,.capture-row:hover { background:var(--accent-soft); }
+.quick-add fieldset { min-inline-size:0; }
+.quick-add .capture-smart { margin-top:-7px; flex-wrap:wrap; }
+.capture-smart button,.capture-row>button:first-child {
+  display:flex;align-items:center;gap:6px;color:var(--muted);border:0;background:none;cursor:pointer;font-size:13px;padding:3px 0;
+}
+.capture-smart button:hover,.capture-smart button[aria-pressed=true] { color:var(--text); }
+.capture-smart button+button { margin-left:auto; text-decoration:underline; text-underline-offset:3px; }
+.quick-add small { margin:0; }
+.capture-preview { display:grid; gap:5px; border-top:1px solid var(--border); padding-top:12px; overflow-wrap:anywhere; font-size:15px; }
+.capture-preview strong { color:var(--muted); font-size:12px; font-weight:550; }
+.quick-add .quick-receipt { margin-block:12px; background:none; padding:10px 0; font-size:14px; }
+.quick-receipt svg { vertical-align:middle; }
+.capture-week { justify-content:space-between; }
+.capture-week button { flex:1; }
+.capture-inbox { margin-top:15px; border-top:1px solid var(--border); }
+.capture-inbox header { padding:14px 0; }
+.capture-inbox header strong { margin-right:auto; font-size:14px; }
+.quick-add .capture-inbox header label:not(.workspace-check) { display:flex; align-items:center; max-width:40%; }
+.quick-add .capture-inbox header input[type=search] { border:0; background:none; padding:4px; min-height:30px; }
+.capture-inbox p { color:var(--muted); font-size:14px; line-height:1.5; }
+.capture-row { border-top:1px solid var(--border); padding:5px; }
+.capture-row>button:first-child { flex:1; min-width:0; text-align:left; min-height:40px; gap:10px; }
+.capture-row span:first-child { display:grid; min-width:0; flex:1; }
+.capture-row strong { font-size:14px; color:var(--text); font-weight:550; }
+.capture-row strong,.capture-row small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.capture-row time { white-space:nowrap; font-size:12px; }
+.capture-row svg { flex:none; }
+.bookmark-line { display:flex; align-items:center; gap:14px; padding-block:12px; border-bottom:1px solid var(--border); }
+.bookmark-line span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
+.bookmark-line button { flex:none; }
+.bookmark-line button:first-of-type { min-width:0; max-width:45%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media(max-width:520px) { .capture-row time,.bookmark-line span { display:none; } }

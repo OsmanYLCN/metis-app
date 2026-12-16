@@ -29,7 +29,7 @@ pub fn candidates(path:&Path,o:&TaskOwner,p:&Preferences,now:jiff::Timestamp)->R
  let local=now.to_zoned(planning::zone(&p.time_zone)?);let today=local.date().to_string();let tomorrow=local.date().checked_add(jiff::Span::new().days(1)).map_err(|_|bad())?.to_string();let minutes=local.hour()as i16*60+local.minute()as i16;
  let start=db.query("SELECT offset FROM desktop_scan WHERE project_ref=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?.first().map(|r|r[0].parse::<u32>().unwrap_or(0)).unwrap_or(0);
  for offset in (start..start.saturating_add(500)).step_by(50){let page=super::notifications::page_zone(path,o,&today,&tomorrow,"","all","new",offset,&p.time_zone)?;let more=page.has_more;
- for r in page.items{if r.kind!="event"&&r.due>today{continue}let day_offset=if r.due>today{1440}else{0};let due=day_offset+if r.kind=="event"&&!r.time.is_empty(){minute(&r.time)?-p.lead_minutes as i16}else{minute(&p.daily_at)?};if minutes<due{continue}let id=key(&format!("{}:{}:{}:{}",r.kind,r.id,r.due,r.snoozed_until.as_deref().unwrap_or("")));if eligible_db(&db,o,&id,seconds)?{out.push(Notice{id,kind:r.kind,source:r.id,title:r.title,body:format!("Plan tarihi: {} {}. Metis'te Bildirimler bölümünü aç.",r.due,r.time)});if out.len()==3{break}}}db.query("INSERT INTO desktop_scan VALUES(?1,?2,?3) ON CONFLICT(project_ref,user_id) DO UPDATE SET offset=excluded.offset",&[&o.project_ref,&o.user_id,&if !more{0}else if out.len()==3{offset}else{offset+50}.to_string()])?;if out.len()==3||!more{break}}
+ for r in page.items{if r.kind!="event"&&r.due>today{continue}let day_offset=if r.due>today{1440}else{0};let due=day_offset+if r.kind=="event"&&!r.time.is_empty(){minute(&r.time)?-if r.exact_time{0}else{p.lead_minutes as i16}}else{minute(&p.daily_at)?};if minutes<due{continue}let id=key(&format!("{}:{}:{}:{}",r.kind,r.id,r.due,r.snoozed_until.as_deref().unwrap_or("")));if eligible_db(&db,o,&id,seconds)?{out.push(Notice{id,kind:r.kind,source:r.id,title:r.title,body:format!("Plan tarihi: {} {}. Metis'te Bildirimler bölümünü aç.",r.due,r.time)});if out.len()==3{break}}}db.query("INSERT INTO desktop_scan VALUES(?1,?2,?3) ON CONFLICT(project_ref,user_id) DO UPDATE SET offset=excluded.offset",&[&o.project_ref,&o.user_id,&if !more{0}else if out.len()==3{offset}else{offset+50}.to_string()])?;if out.len()==3||!more{break}}
  }Ok(out)
 }
 pub fn deliver(path:&Path,o:&TaskOwner,n:&Notice,now:jiff::Timestamp,send:impl FnOnce()->Result<(),()>)->Result<bool,TaskError>{
@@ -66,6 +66,21 @@ pub(super) fn validate_storage(db:&super::sqlite::Connection,o:&TaskOwner)->Resu
   let c=config(&path,&o,None,None).unwrap();let mut p=Preferences::default();p.notifications=true;p.close_to_tray=true;config(&path,&o,Some(p.clone()),c["digest"].as_str()).unwrap();assert!(config(&path,&o,Some(p),c["digest"].as_str()).is_err());
   let snapshot=super::super::backup::collect(&db,&o).unwrap();let tx=Transaction::begin(&db).unwrap();super::super::backup::install(&db,&o,&snapshot).unwrap();tx.commit().unwrap();assert!(!preferences(&path,&o).unwrap().notifications);assert!(!preferences(&path,&o).unwrap().close_to_tray);assert!(!eligible(&path,&o,&n.id,now.as_second()+9999).unwrap());validate_storage(&db,&o).unwrap();
   let mut legacy=snapshot;legacy.schema=22;legacy.tables.truncate(27);super::super::backup::normalize(&mut legacy);assert_eq!(legacy.schema,26);assert_eq!(legacy.tables.len(),32);
+ }
+ #[test]
+ fn capture_reminder_uses_its_own_time() {
+    let t = Temp::new();
+    let path = t.db();
+    let o = owner();
+    let p = Preferences { notifications: true, time_zone: "UTC".into(), lead_minutes: 15, ..Preferences::default() };
+    let mut plan = planning::empty("event");
+    plan["category"] = serde_json::json!("reminder");
+    let id = "d".repeat(32);
+    let save = |at| super::super::calendar::commit(&path,&o,&id,0,"Test","","2026-12-02",at,None,&plan);
+    assert!(save(None).is_err());
+    save(Some("09:30")).unwrap();
+    assert!(candidates(&path,&o,&p,when("2026-12-02T09:15:00Z")).unwrap().is_empty());
+    assert_eq!(candidates(&path,&o,&p,when("2026-12-02T09:30:00Z")).unwrap().len(),1);
  }
  #[test]fn reminders_opt_in_read_snooze_owner_and_paging(){
   let t=Temp::new();let path=t.db();let o=owner();let id="c".repeat(32);super::super::tasks::create(&path,&o,&id,"Fixture").unwrap();super::super::tasks::set_planning(&path,&o,&id,None,Some("2026-12-02"),0).unwrap();let now=when("2026-12-02T09:00:00Z");let mut p=Preferences{time_zone:"UTC".into(),..Preferences::default()};assert!(candidates(&path,&o,&p,now).unwrap().is_empty());p.notifications=true;
