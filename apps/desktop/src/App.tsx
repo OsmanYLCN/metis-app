@@ -1,3 +1,4 @@
+import {FocusView} from './workspace/FocusView';
 import {LibraryBig} from 'lucide-react';
 import {visit} from './search/library';
 import {InteractionHost,notifyError,notify,openMenu,confirmAction} from './ui/Interactions';
@@ -183,7 +184,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const pageTitle = useRef<HTMLHeadingElement>(null);
   const current = modules.find((module) => module.name === root)!;
 
-  useEffect(()=>{const handler=(event:Event)=>{const d=(event as CustomEvent).detail;if(!d||typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id))return;const target:Record<string,string>={task:'Tasks:record:',project:'Projects:record:',note:'Notes:record:',goal:'Goals:record:',practice:'Habits:record:',event:'Calendar:record:',file:'Files:record:',finance:'Finance:record:'};if(target[d.kind])navigate(target[d.kind]+d.id)};window.addEventListener('metis-open-record',handler);return()=>window.removeEventListener('metis-open-record',handler)});
+  useEffect(()=>{const handler=(event:Event)=>{const d=(event as CustomEvent).detail;if(!d||typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id))return;const target:Record<string,string>={focus:'Tasks:focus:',task:'Tasks:record:',project:'Projects:record:',note:'Notes:record:',goal:'Goals:record:',practice:'Habits:record:',event:'Calendar:record:',file:'Files:record:',finance:'Finance:record:'};if(target[d.kind])navigate(target[d.kind]+d.id)};window.addEventListener('metis-open-record',handler);return()=>window.removeEventListener('metis-open-record',handler)});
   async function refresh() {
     request.current?.abort();
     const controller = new AbortController();
@@ -383,6 +384,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           </> : active==='Tasks:stats'||active==='Habits:stats'||active==='Finance:reports' ?
             <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}
               defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>
+          : active==='Tasks:focus' ? owner?null:<p>Süre takibi için oturum aç.</p>
           : selected === 'Tasks' ?
             <TasksView key={taskIntent} intent={taskIntent} onList={()=>navigate('Tasks')} onAccount={()=>navigate('Settings:account')}/>
           : selected === 'Calendar' ?
@@ -402,6 +404,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
               kind={selected==='Notes'?'note':'project'} onAccount={()=>navigate('Settings:account')}
               onTasks={projectId=>navigate('Tasks:project:'+projectId)} onOpenTask={id=>navigate('Tasks:record:'+id)}/>}
           </Suspense>
+          {owner&&<FocusView key={scope} owner={owner} visible={active==='Tasks:focus'} project={active==='Tasks:focus'?record||'':''} open={()=>navigate('Tasks:focus')}/>}
         </main>
       </div>
     </div>

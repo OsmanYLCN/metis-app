@@ -1,3 +1,4 @@
+import {ProjectHub} from './ProjectHub';
 import {remember} from '../search/library';
 import {confirmAction} from '../ui/Interactions';
 import {NotesBoard} from '../notes/NotesBoard';
@@ -31,6 +32,7 @@ export function WorkspaceView({ noteView, kind, onAccount, onTasks, onOpenTask, 
 
 function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: { kind: EntryKind; owner: TaskOwner; startNew: boolean; initialId: string; onOpenTask: (taskId:string)=>void; onTasks: (projectId: string) => void }) {
   const notes = kind === 'note';
+  const [revision,setRevision]=useState(0);
   const [portfolio,setPortfolio]=useState(false);
   const [items, setItems] = useState<Entry[]>([]);
   const [search, setSearch] = useState('');
@@ -109,6 +111,8 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
     const templates: Record<string, EntryDraft> = {
       daily: { ...blank(), title: 'Günlük plan', body: '# Bugün\n- [ ] Öncelikli iş\n- [ ] İkinci iş\n\n## Günün notları\n\n## Gün sonunda\n' },
       meeting: { ...blank(), title: 'Toplantı notu', body: '# Gündem\n- \n\n## Kararlar\n- \n\n## Yapılacaklar\n- [ ] \n' },
+      study:{...blank(),title:'Öğrenme planı',body:'# Hedef\n\n## Kaynaklar\n\n## Haftalık plan\n- [ ] Konuları seç\n- [ ] Alıştırma yap\n- [ ] Tekrar et'},
+      event:{...blank(),title:'Etkinlik',body:'# Yer ve tarih\n\n## Katılımcılar\n\n## Hazırlık\n- [ ] Bütçe belirle\n- [ ] Davet gönder\n- [ ] Rezervasyon yap'},
       project: { ...blank(), title: 'Yeni proje planı', body: '# Amaç\n\n## Kapsam\n\n## Aşamalar\n- [ ] Hazırlık\n- [ ] Uygulama\n- [ ] Değerlendirme\n' },
     };
     setDraft(templates[name]);
@@ -150,7 +154,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
     <div className="library-actions">
       <button className="primary-button" disabled={busy} onClick={() => {open('new');setPortfolio(false)}}><Plus size={16} /> {notes ? 'Yeni not' : 'Yeni proje'}</button>
       {notes ? <><button className="text-button" disabled={busy} onClick={()=>template('daily')}>Günlük plan</button><button className="text-button" disabled={busy} onClick={()=>template('meeting')}>Toplantı</button></>
-       : <button className="text-button" disabled={busy} onClick={()=>{template('project');setPortfolio(false)}}>Şablonla başla</button>}
+       : <select aria-label="Proje şablonu" value="" disabled={busy} onChange={e=>{template(e.target.value);setPortfolio(false)}}><option value="" disabled>Şablonla başla</option><option value="project">Proje planı</option><option value="event">Etkinlik</option><option value="study">Öğrenme planı</option></select>}
     </div>
     {targetError&&<p className="workspace-error" role="alert">{targetError}</p>}
     {notice && <p className="workspace-notice" role="status">{notice}</p>}
@@ -192,7 +196,7 @@ function EntryBoard({ kind, owner, onTasks, onOpenTask, startNew, initialId }: {
             {!notes&&editing!=='new'&&<ProjectTasks key={editing.id} owner={owner} projectId={editing.id} onTasks={()=>onTasks(editing.id)} onOpenTask={onOpenTask}/>}
             {confirmDelete && editing !== 'new' && <div className="workspace-confirm"><p><strong>{editing.title}</strong> {notes?'kalıcı olarak silinsin mi?':'çöp kutusuna taşınsın mı? Bağlı görevler korunur.'}</p><div><button type="button" className="secondary-button" disabled={busy} onClick={() => setConfirmDelete(false)}>İptal</button><button type="button" className="primary-button" disabled={busy} onClick={() => void remove()}>Evet, sil</button></div></div>}
           </form>}
-        {!notes&&editing&&editing!=='new'&&<WorkEditor key={editing.id} owner={owner} kind="project" id={editing.id} onSaved={()=>void load()}/>}
+        {!notes&&editing&&editing!=='new'&&<><ProjectHub key={editing.id} owner={owner} id={editing.id} blocked={dirty||busy} refresh={()=>setRevision(n=>n+1)}/><WorkEditor key={editing.id+revision} owner={owner} kind="project" id={editing.id} onSaved={()=>void load()}/></>}
       </div>
     </div>}
   </section>;

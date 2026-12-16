@@ -16,6 +16,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
  const expenses:any[]=[],projects:any[]=[];
  let failArchive=false;
  const details=new Map<string,any>();
+ const times=new Map<string,any>();
  const changedTasks=new Map<string,any>();
  const created:any[]=[];
  const goals:any[]=[];
@@ -88,6 +89,10 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
        const next={...saved,completed:args.completed,updatedAt:new Date().toISOString()};
        changedTasks.set(args.id,next);return next;
      }
+     case 'time_entries':
+       if(args.entry)times.set(args.entry.id,args.entry);
+       if(args.remove)times.delete(args.remove);
+       return [...times.values()];
      case 'tasks_list':{
        const f=args.filters;
        if(f?.date==='all'||f?.date==='range'){
@@ -826,4 +831,21 @@ test('C1 task planning and saved visual filters',async({page})=>{
  await root.getByLabel('Görev şablonu').selectOption('Randevuyu teyit et');
  await expect(root.locator('#task-title')).toHaveValue('Randevuyu teyit et');
  expect(state.errors).toEqual([]);
+});
+
+test('C2 focus logs manual time and keeps a running stopwatch across tabs',async({page})=>{
+ await workspace(page);
+ const button=(name:string)=>page.getByRole('button',{name,exact:true});
+ await page.locator('.sidebar').getByRole('button',{name:'Görevler',exact:true}).click();
+ await button('Odak').click();
+ await button('Elle ekle').click();
+ await page.getByLabel('Süre (dk)').fill('17');
+ await button('Süreyi kaydet').click();
+ await expect(page.locator('.c2-line b')).toHaveText('00:17:00');
+ await button('Kronometre').click();
+ await button('Başlat').click();
+ await button('Görevlerim').click();
+ await page.locator('.clock-return').click();
+ await button('Bitir ve kaydet').click();
+ await expect(page.locator('.c2-line b')).toHaveCount(2);
 });

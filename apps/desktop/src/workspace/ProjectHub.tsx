@@ -1,0 +1,116 @@
+import {useEffect,useState} from 'react';
+import type {TaskOwner,Task} from '../tasks/client';
+import {freshId,getWork,openRecord,saveWork,type Work} from '../work/client';
+import {connections,keyOf,preferences,type Row} from '../search/library';
+import {connectRecords} from '../search/operations';
+import {call,money,type RecordItem} from '../finance/money';
+import {day,duration,logs,tasksFor,total} from './time';
+import {localCommit} from '../storage/localCommit';
+
+const tabs={overview:'Özet',timeline:'Gantt',note:'Notlar',file:'Dosyalar',event:'Takvim',finance:'Masraflar',time:'Süreler'};
+type Tab=keyof typeof tabs;
+const deadline=(w:Work)=>w.fields.find(f=>f.kind==='date'&&f.label==='Teslim tarihi');
+const display=(iso:string)=>iso?iso.split('-').reverse().join('.'):'Tarihsiz';
+async function read(owner:TaskOwner,id:string){
+ const [detail,tasks,entries,result]=await Promise.all([
+  getWork(owner,'project',id),tasksFor(owner,id),logs(owner),
+  window.__TAURI__!.core.invoke('workspace_search',{owner,kind:'all',query:'',offset:0,filters:{library:true}}) as Promise<{items:Row[]}>
+ ]);
+ const rows=result.items.filter(r=>r.lifecycle==='active');
+ const linked=connections(rows,preferences(owner).links).get('project:'+id)??new Set<string>();
+ const amounts=new Map<string,number>();
+ for(const row of rows.filter(r=>r.kind==='finance'&&linked.has(keyOf(r)))){
+  try{
+   const {payload:p}=await call<RecordItem>('money_get',owner,{kind:'finance',id:row.id});
+   if('direction' in p)amounts.set(row.id,p.direction==='expense'&&!p.book.voided?p.amountCents:0);
+  }catch{/* An unreadable amount must never be treated as zero. */}
+ }
+ return {detail,tasks,rows,linked,amounts,times:entries.filter(l=>l.projectId===id)};
+}
+export function ProjectHub({owner,id,blocked,refresh}:{owner:TaskOwner;id:string;blocked:boolean;refresh:()=>void}){
+ const [data,setData]=useState<Awaited<ReturnType<typeof read>>>();
+ const [tab,setTab]=useState<Tab>('overview'),[query,setQuery]=useState('');
+ const [error,setError]=useState(''),[saving,setSaving]=useState(false),[version,reload]=useState(0);
+ useEffect(()=>{
+  let live=true;
+  const update=()=>reload(n=>n+1);
+  read(owner,id).then(d=>{if(live)setData(d)}).catch(()=>{if(live)setError('Proje özeti okunamadı.')});
+  window.addEventListener(localCommit,update);window.addEventListener('metis-time-changed',update);
+  return()=>{live=false;window.removeEventListener(localCommit,update);window.removeEventListener('metis-time-changed',update)};
+ },[owner.userId,owner.projectRef,id,version]);
+ async function commit(action:()=>Promise<void>){
+  if(blocked||document.querySelector('.work-editor[data-workspace-dirty="true"]')){setError('Önce proje değişikliklerini kaydet.');return}
+  setSaving(true);setError('');
+  try{await action();setQuery('');refresh();reload(n=>n+1)}
+  catch{setError('Değişiklik kaydedilemedi. Projeyi yenileyip tekrar dene.')}
+  finally{setSaving(false)}
+ }
+ const retry=<button className="text-button" onClick={()=>{setError('');reload(n=>n+1)}}>Yenile</button>;
+ if(!data)return <p>{error||'Proje yükleniyor…'} {error&&retry}</p>;
+ const {tasks,rows,linked,detail:{work,digest},times,amounts}=data;
+ const project=rows.find(r=>r.kind==='project'&&r.id===id);
+ const due=deadline(work);
+ const costs=rows.some(r=>r.kind==='finance'&&linked.has(keyOf(r))&&!amounts.has(r.id))?'Eksik tutar':money([...amounts.values()].reduce((a,b)=>a+b,0));
+ const selected=rows.filter(r=>r.kind===tab&&linked.has(keyOf(r))).sort((a,b)=>a.date.localeCompare(b.date));
+ const matches=rows.filter(r=>r.kind===tab&&!linked.has(keyOf(r))&&r.title.toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')));
+ const done=tasks.filter(t=>t.completed).length;
+ const milestones=work.milestones;
+ const estimate=tasks.reduce((sum,t)=>sum+(t.planning?.minutes||0),0);
+ return <section className="productivity">
+ <div className="c2-row">{(Object.keys(tabs) as Tab[]).map(t=><button key={t} className="text-button" aria-pressed={tab===t} onClick={()=>{setTab(t);setQuery('')}}>{tabs[t]}</button>)}</div>
+ {error&&<p role="alert">{error} {retry}</p>}
+ {tab==='overview'?<>
+ <div className="c2-line"><span>{done}/{tasks.length} görev</span><progress max={tasks.length||1} value={done}/><span>{milestones.filter(m=>m.completed).length}/{milestones.length} kilometre taşı</span></div>
+ <div className="c2-line"><button className="text-button" onClick={()=>setTab('time')}>{duration(total(times))} çalışıldı{estimate?' / '+duration(estimate*60)+' tahmin':''}</button><button className="text-button" onClick={()=>setTab('finance')}>{costs} masraf</button></div>
+ <form key={digest} className="c2-row" onSubmit={e=>{
+  e.preventDefault();
+  const value=String(new FormData(e.currentTarget).get('date')||'');
+  const fields=work.fields.filter(f=>f!==due);
+  if(value)fields.push({id:due?.id||freshId(),label:'Teslim tarihi',kind:'date',value});
+  void commit(()=>saveWork(owner,'project',id,digest,{...work,fields}));
+ }}>
+ <label>Teslim tarihi<input name="date" type="date" defaultValue={due?.value}/></label>
+ <button disabled={saving||blocked} className="secondary-button">Tarihi kaydet</button>
+ {due&&due.value<day()&&<span>Teslim tarihi geçti</span>}
+ </form></>:tab==='timeline'?<Gantt tasks={tasks} milestones={milestones} due={due?.value}/>:
+ tab==='time'?<>
+ <div className="c2-line">Toplam {duration(total(times))}<button className="secondary-button" onClick={()=>openRecord({kind:'focus',id})}>Odaklan</button></div>
+ {tasks.map(t=>{const actual=total(times.filter(l=>l.taskId===t.id));return <div className="c2-line" key={t.id}><button className="text-button" onClick={()=>openRecord({kind:'task',id:t.id})}>{t.title}</button>{duration(actual)} {t.planning?.minutes?' / '+duration(t.planning.minutes*60)+' tahmin':''}</div>})}
+ <h4>Çalışma geçmişi</h4>
+ {times.map(t=><div key={t.id} className="c2-line">{display(t.day)} · {t.label}<b>{duration(t.seconds)}</b></div>)}</>:
+ <>
+ {tab==='finance'&&<p>Masraf toplamı · {costs}　Gelir ve iptaller hariç.</p>}
+ {selected.length===0&&<p>Bu projeye bağlı kayıt yok.</p>}
+ {selected.map(r=><div className="c2-line" key={r.id}>
+ <button className="text-button" onClick={()=>openRecord(r)}>{r.title}</button>
+ {r.date&&display(r.date)} {tab==='finance'&&(amounts.get(r.id)?money(amounts.get(r.id)!):amounts.has(r.id)?'Toplam dışı':'Okunamadı')}
+ <button className="text-button" disabled={!project||blocked||saving} onClick={()=>void commit(()=>connectRecords(owner,project!,r,true))}>Bağı kaldır</button></div>)}
+ <details key={tab}><summary>Mevcut kayıt bağla</summary>
+ <input aria-label="Kayıt ara" placeholder="Başlığa göre ara" value={query} onChange={e=>setQuery(e.target.value)}/>
+ {!matches.length&&<p>Uygun kayıt yok.</p>}
+ {matches.slice(0,30).map(r=><div key={r.id} className="c2-line">{r.title} {r.date&&display(r.date)}<button className="text-button" disabled={!project||blocked||saving} onClick={()=>void commit(()=>connectRecords(owner,project!,r,false))}>Bağla</button></div>)}
+ {matches.length>30&&<small>İlk 30 sonuç gösteriliyor. Arayarak daraltabilirsin.</small>}
+ </details></>}
+ </section>
+}
+
+function Gantt({tasks,milestones,due}:{tasks:Task[];milestones:Work['milestones'];due?:string}){
+ const rows=[
+  ...tasks.map(t=>({...t,start:t.planning?.startDate||t.dueDate,end:t.dueDate||t.planning?.startDate,task:true})),
+  ...milestones.map(m=>({...m,start:m.dueDate,end:m.dueDate,task:false})),
+  ...due?[{id:'delivery',title:'Teslim',start:due,end:due,task:false,completed:false}]:[]
+ ].sort((a,b)=>(a.start||'z').localeCompare(b.start||'z'));
+ if(!rows.length)return <p>Görev veya kilometre taşı ekleyerek başla.</p>;
+ const dates=rows.flatMap(r=>[r.start||'',r.end||'']).filter(Boolean).sort();
+ const first=dates[0],last=dates[dates.length-1];
+ const unit=100/((Date.parse(last)-Date.parse(first))/86400000+1);
+ const left=(date:string)=>unit*(Date.parse(date)-Date.parse(first))/86400000;
+ return <div>
+ {first&&<div className="c2-line">{display(first)}<span>{display(last)}</span></div>}
+ {rows.map(r=><div className="gantt-row" key={r.id}>
+ <button className="text-button" disabled={!r.task} onClick={()=>openRecord({kind:'task',id:r.id})}>{r.completed?'✓ ':r.task?'':'◆ '}{r.title}</button>
+ <div>{first<=day()&&last>=day()&&<span title="Bugün" style={{position:"absolute",left:left(day())+"%",height:"150%",top:"-25%",borderLeft:"1px dashed currentColor"}}/>}{r.start&&r.end&&<i data-done={r.completed} style={{left:left(r.start)+'%',width:Math.max(unit,left(r.end)-left(r.start)+unit)+'%'}}/>}</div>
+ <small>{r.start&&r.start!==r.end&&display(r.start)+' – '}{display(r.end||'')}</small>
+ </div>)}
+ </div>
+}

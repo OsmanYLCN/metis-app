@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.75.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.76.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -75,6 +75,13 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 - Arama Türkçe karakterleri sadeleştirir. En az dört harfli sözcüklerde başlıkta bir harf eksik, fazla, farklı veya yan yana iki harf yer değiştirmiş olabilir. Doğrudan eşleşmeler önce gelir.
 
 **Cihazda kalan tercihler** arasında favoriler, son 100 görüntüleme, en fazla 30 kaydedilmiş arama ve kaydın kendi alanlarına sığmayan düzenleme bilgileri bulunur. Bunlar hesabına özeldir ve SQLite yedeğine dahil değildir. Görev, proje ve not etiketleri, not sabitleri ve desteklenen görev veya proje bağlantıları ise ilgili kayıtla saklanır.
+
+### Projeler ve odak
+
+- **Görevler → Projeler** altında boş bir proje aç veya proje planı, etkinlik ve öğrenme şablonlarından biriyle başla. Kaydettikten sonra **Özet** bölümünde teslim tarihini ayarla. **Gantt** görev başlangıç ve bitişlerini, kilometre taşlarını ve teslimi aynı çizelgede gösterir.
+- **Notlar**, **Dosyalar**, **Takvim** ve **Masraflar** sekmelerinde mevcut kayıtları projeye bağla. Bağı kaldırmak kaynak kaydı silmez. Masraf toplamına yalnızca iptal edilmemiş giderler girer. Dosya bağlantıları cihazda tutulur.
+- **Görevler → Odak** bölümünde proje ve görev seçerek veya serbest çalışarak Pomodoro, geri sayım ve kronometreyi kullan. Sayaç sekme değiştirince devam eder. Pomodoro ve geri sayım süre dolunca kaydolur. Mola çalışma süresine eklenmez. Kronometrede **Bitir ve kaydet** seçeneğini kullan.
+- **Elle ekle** ile geçmiş çalışmaları girebilirsin. Süreler başlangıç gününe yazılır. Günlük grafiği yedişer gün geri alabilir, görev ve proje toplamlarını görebilirsin. Kaydedilen süreler bu cihazdaki hesaba ve yerel yedeğe aittir. Buluta gönderilmez.
 
 ### Görevlerini planla
 

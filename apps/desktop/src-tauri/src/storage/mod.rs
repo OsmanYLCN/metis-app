@@ -34,7 +34,9 @@ use sqlite::{Connection, Transaction};
 use std::{fs, path::Path};
 
 pub mod finance_plan;
-const VERSION: u32 = 26;
+pub mod time_entries;
+const VERSION: u32 = 27;
+const TIME_MIGRATION:&str=include_str!("../../migrations/0027_time_entries.sql");
 const PLAN_MIGRATION:&str=include_str!("../../migrations/0026_finance_plans.sql");
 const ASSISTANT_ACTIONS_MIGRATION:&str=include_str!("../../migrations/0025_assistant_actions.sql");
 const ASSISTANT_MIGRATION:&str=include_str!("../../migrations/0024_assistant.sql");
@@ -256,6 +258,9 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     let plan_checksum=format!("{:x}",Sha256::digest(PLAN_MIGRATION.replace("\r\n","\n").as_bytes()));
     if old_version<26{connection.execute(PLAN_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(26,'finance_plans','{plan_checksum}'); PRAGMA user_version=26;")).map_err(|_|StorageError::MigrationFailed)?;}
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=26 AND name='finance_plans'")?!=plan_checksum{return Err(StorageError::InvalidSchema)}
+    let time_checksum=format!("{:x}",Sha256::digest(TIME_MIGRATION.replace("\r\n","\n").as_bytes()));
+    if old_version<27{connection.execute(TIME_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(27,'time_entries','{time_checksum}'); PRAGMA user_version=27;")).map_err(|_|StorageError::MigrationFailed)?;}
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=27 AND name='time_entries'")?!=time_checksum{return Err(StorageError::InvalidSchema)}
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

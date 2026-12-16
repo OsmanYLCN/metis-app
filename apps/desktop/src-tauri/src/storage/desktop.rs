@@ -65,7 +65,7 @@ pub(super) fn validate_storage(db:&super::sqlite::Connection,o:&TaskOwner)->Resu
   let(db,_)=connect(&path).unwrap();db.query("UPDATE notification_deliveries SET status='attempting'",&[]).unwrap();assert!(!deliver(&path,&o,&n,now,||panic!("uncertain attempt duplicated")).unwrap());retry(&path,&o,&n.id).unwrap();assert!(deliver(&path,&o,&n,now,||Ok(())).unwrap());assert!(!deliver(&path,&o,&n,now,||panic!("queued attempt duplicated")).unwrap());
   let c=config(&path,&o,None,None).unwrap();let mut p=Preferences::default();p.notifications=true;p.close_to_tray=true;config(&path,&o,Some(p.clone()),c["digest"].as_str()).unwrap();assert!(config(&path,&o,Some(p),c["digest"].as_str()).is_err());
   let snapshot=super::super::backup::collect(&db,&o).unwrap();let tx=Transaction::begin(&db).unwrap();super::super::backup::install(&db,&o,&snapshot).unwrap();tx.commit().unwrap();assert!(!preferences(&path,&o).unwrap().notifications);assert!(!preferences(&path,&o).unwrap().close_to_tray);assert!(!eligible(&path,&o,&n.id,now.as_second()+9999).unwrap());validate_storage(&db,&o).unwrap();
-  let mut legacy=snapshot;legacy.schema=22;legacy.tables.truncate(27);super::super::backup::normalize(&mut legacy);assert_eq!(legacy.schema,26);assert_eq!(legacy.tables.len(),32);
+  let mut legacy=snapshot;legacy.schema=22;legacy.tables.truncate(27);super::super::backup::normalize(&mut legacy);assert_eq!(legacy.schema,27);assert_eq!(legacy.tables.len(),33);
  }
  #[test]
  fn capture_reminder_uses_its_own_time() {

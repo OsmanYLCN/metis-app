@@ -1,0 +1,22 @@
+.productivity {margin-block:1.25rem;min-width:0;border-top:1px solid var(--border);padding-block:1rem}
+.productivity :is(details,h3){margin-block:1rem}
+.productivity summary {cursor:pointer;padding-block:.5rem}
+.c2-row,.c2-line {display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;padding-block:.65rem;overflow-wrap:anywhere}
+.c2-line {justify-content:space-between;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.c2-row label {display:grid;gap:.45rem;font-size:.88rem;color:var(--muted);max-width:100%}
+.productivity form .c2-row,.productivity form.c2-row {align-items:end}
+.productivity :is(select,input){background:var(--page);color:var(--text);border:1px solid var(--border);padding:.6rem;border-radius:7px;min-width:0;max-width:min(15rem,100%);font:inherit}
+.productivity button[aria-pressed=true]{color:var(--text);box-shadow:0 2px currentColor;border-radius:0}
+.clock-stage {display:grid;justify-items:center;align-content:center;gap:.85rem;padding:1rem 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.clock-stage .c2-row {justify-content:center}
+.clock-stage.immersive {position:fixed;inset:42px 0 0;z-index:30;background:var(--page);overflow:auto;align-content:safe center}
+.clock-stage output {font-size:clamp(2rem,6vw,5rem);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.clock-return {position:fixed;bottom:2rem;right:1.5rem;background:var(--surface);z-index:5;box-shadow:0 4px 20px #0002;font-variant-numeric:tabular-nums}
+.clock-week {display:grid;grid-template-columns:repeat(7,minmax(64px,1fr));align-items:end;text-align:center;overflow:auto;font-size:.8rem;color:var(--muted)}
+.clock-week i {display:block;width:35%;margin:.5rem auto;border-radius:4px;background:var(--text)}
+.gantt-row {display:grid;grid-template-columns:minmax(0,1fr) 2fr minmax(6rem,1fr);align-items:center;gap:1rem;padding:.6rem 0;border-bottom:1px solid var(--border)}
+.gantt-row button {overflow-wrap:anywhere;white-space:normal;text-align:left}
+.gantt-row button:disabled {opacity:1;cursor:default}
+.gantt-row div {position:relative;height:.8rem;background:repeating-linear-gradient(to right,var(--border) 0 1px,transparent 1px 10%)}
+.gantt-row i {position:absolute;min-width:3px;height:100%;border-radius:4px;background:var(--text)}
+.gantt-row i[data-done=true]{opacity:.4}
