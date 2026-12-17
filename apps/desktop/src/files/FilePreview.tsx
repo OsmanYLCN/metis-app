@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo, Folder} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
 import {call,type FileRecord,type FileInfo} from './client';
@@ -59,4 +59,22 @@ export function FilePreview({owner,id,file}:{owner:TaskOwner;id:string;file:File
   if(result.text)return <div><pre className="library-text" tabIndex={0}>{result.text}</pre>
     {result.truncated&&<small>Yalnızca metnin başlangıcı gösteriliyor.</small>}</div>;
   return null;
+}
+
+export function Thumbnail({owner,record}:{owner:TaskOwner;record:FileRecord}){
+  const holder=useRef<HTMLSpanElement>(null);
+  const [url,set]=useState('');
+  useEffect(()=>{
+    const controller=new AbortController();
+    const observer=new IntersectionObserver(entries=>{
+      if(!entries.some(e=>e.isIntersecting))return;
+      observer.disconnect();
+      preview(owner,record.id,record.payload as FileInfo,controller.signal).then(p=>{
+        if(!controller.signal.aborted&&p.image)set(p.image);
+      }).catch(()=>{});
+    });
+    observer.observe(holder.current!);
+    return ()=>{observer.disconnect();controller.abort()};
+  },[owner.projectRef,owner.userId,record.id]);
+  return <span ref={holder} className="file-thumb">{url?<img alt="" src={url} onError={()=>set('')}/>:<FileGlyph record={record}/>}</span>
 }

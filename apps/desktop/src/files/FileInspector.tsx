@@ -1,3 +1,4 @@
+import {DocumentTools} from './DocumentTools';
 import {confirmAction} from '../ui/Interactions';
 import {isPreview} from '../distribution';
 import {useEffect,useRef,type ReactNode} from 'react';
@@ -7,12 +8,12 @@ import {FilePreview,FileGlyph} from './FilePreview';
 import {size,type FileRecord,type FileInfo,type Folder} from './client';
 
 type Props={
-  owner:TaskOwner; record:FileRecord; draft:FileInfo|Folder; update:(p:Folder|FileInfo)=>void;
+  openVersion:(id:string)=>void;owner:TaskOwner; record:FileRecord; draft:FileInfo|Folder; update:(p:Folder|FileInfo)=>void;
   busy:boolean;dirty:boolean; close:()=>void; save:(value:FileInfo|Folder)=>void;
   locations:ReactNode; feedback:ReactNode; openNote?:(id:string)=>void;
   exportCopy:()=>void; transfer:(direction:'up'|'down')=>void; resetUpload:()=>void;
 };
-export function FileInspector({owner,record,draft,update,busy,dirty,close,save,locations,feedback,openNote,exportCopy,transfer,resetUpload}:Props){
+export function FileInspector({openVersion,owner,record,draft,update,busy,dirty,close,save,locations,feedback,openNote,exportCopy,transfer,resetUpload}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
   const file='chunks' in record.payload?record.payload:null;
   const creating=!record.digest;
@@ -25,15 +26,20 @@ export function FileInspector({owner,record,draft,update,busy,dirty,close,save,l
     if(creating)node.querySelector('input')?.focus();
     return ()=>node.close();
   },[creating]);
+  async function dismiss(){
+    if(busy)return;
+    if(dialog.current?.querySelector('[data-workspace-dirty=true]')&&!await confirmAction('Kaydedilmemiş belge bilgileri silinsin mi?','Kaydetmeden kapat'))return;
+    close();
+  }
   async function toggleTrash(){
     if(!trash&&!await confirmAction('“'+record.payload.title+'” çöp kutusuna taşınsın mı?'+(file?'':' İçindekiler silinmez.'),'Çöp kutusuna taşı'))return;
     save({...draft,lifecycle:trash?'active':'trashed'});
   }
-  return <dialog className="library-dialog" ref={dialog} aria-labelledby="library-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+  return <dialog className="library-dialog" ref={dialog} aria-labelledby="library-title" onCancel={e=>{e.preventDefault();void dismiss()}}>
     <header>
       <FileGlyph record={record}/>
       <h2 id="library-title">{creating?'Yeni klasör':record.payload.title}</h2>
-      <button className="icon-button" disabled={busy} aria-label="Kapat" onClick={close}><X size={18}/></button>
+      <button className="icon-button" disabled={busy} aria-label="Kapat" onClick={dismiss}><X size={18}/></button>
     </header>
     {file&&<>
       <div className="library-info"><span>{size(file.bytes)} · {local?'Bu cihazda':'İndirilmedi'}{trash?' · Çöp kutusu':''}</span>
@@ -41,7 +47,8 @@ export function FileInspector({owner,record,draft,update,busy,dirty,close,save,l
         <button className="secondary-button" disabled={busy||dirty||(isPreview&&!local)} onClick={()=>local?exportCopy():transfer('down')}>
           <Download size={15}/>{local?'Dışa aktar':'Cihaza indir'}</button>
       </div>
-      {local&&<FilePreview owner={owner} id={record.id} file={file}/>}
+      {local&&!/\.pdf$/i.test(file.title)&&<FilePreview owner={owner} id={record.id} file={file}/>}
+      <DocumentTools owner={owner} file={file} id={record.id} local={!!local} disabled={busy||dirty} open={openVersion}/>
     </>}
     <form className="file-editor" onSubmit={e=>{e.preventDefault();if(dirty&&draft.title.trim())save(draft)}}>
       <fieldset disabled={busy}>
@@ -56,7 +63,7 @@ export function FileInspector({owner,record,draft,update,busy,dirty,close,save,l
         {!creating&&<button type="button" className="text-button" disabled={busy||dirty} onClick={toggleTrash}>
           {trash?<RotateCcw size={15}/>:<Trash2 size={15}/>}{trash?'Geri yükle':'Çöp kutusuna taşı'}
         </button>}
-        <button type="button" className="text-button" disabled={busy} onClick={close}>{dirty?'Vazgeç':'Kapat'}</button>
+        <button type="button" className="text-button" disabled={busy} onClick={dismiss}>{dirty?'Vazgeç':'Kapat'}</button>
         <button className="primary-button" disabled={busy||!dirty||!draft.title.trim()}>Kaydet</button>
       </footer>
     </form>

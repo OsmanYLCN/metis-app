@@ -46,7 +46,7 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 ## F · 0.89.0 · Dosyalar, kişiler ve takip
 
-- [ ] **F1** Dosya ve PDF ön izleme, galeri, klasör, sürükleyerek yükleme, toplu işlemler, sürümler, belge süreleri, OCR arama, bulut, çevrimdışı erişim ve kayıt bağlantıları. Rehber, iletişim bilgileri, doğum günü, not ve hatırlatma, kişiyle ilişkili kayıtlar. Bağlantılar, okuma listeleri, kategoriler, favoriler ve ön izlemeler.
+- [x] **F1 · Pre 0.87.0** Dosya ve PDF ön izleme, galeri, klasör, sürükleyerek yükleme, toplu işlemler, sürümler, belge süreleri, OCR arama, bulut, çevrimdışı erişim ve kayıt bağlantıları. Rehber, iletişim bilgileri, doğum günü, not ve hatırlatma, kişiyle ilişkili kayıtlar. Bağlantılar, okuma listeleri, kategoriler, favoriler ve ön izlemeler.
 - [ ] **F2** Sayısal alışkanlıklar, günlük ve haftalık hedefler, seriler, ısı haritaları, rutinler, özel ölçümler, hedef adımları ve ilerleme grafikleri. Günlük ve haftalık değerlendirme, aylık ve yıllık raporlar, özelleştirilebilir modüller arası analizler.
 
 ## G · 0.92.0 · Asistan, otomasyonlar ve bağlantılar

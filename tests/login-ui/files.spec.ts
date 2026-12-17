@@ -68,7 +68,7 @@ test('file library, note attachment, metadata editing and interrupted upload res
  await expect(page.locator('.file-row')).toHaveCount(5);
  await library.getByRole('button',{name:'Okuma listem.txt · Favori'}).click();
  await page.screenshot({path:'test-results/files-list.png',animations:'disabled'});
- await open('Simgeler');
+ await open('Galeri');
  await page.screenshot({path:'test-results/files-grid.png',animations:'disabled'});
  await open('Tatil fotoğrafı.png');
  await expect(dialog.getByRole('img',{name:'Tatil fotoğrafı.png'})).toHaveJSProperty('naturalWidth',2);
@@ -86,7 +86,7 @@ test('file library, note attachment, metadata editing and interrupted upload res
  await page.setViewportSize({width:1140,height:740});
  await page.locator('.section-tabs').getByText('Favoriler').click();
  await expect(library.locator('.file-row')).toHaveCount(1);
- await expect(library.getByRole('button',{name:'Simgeler'})).toHaveAttribute('aria-pressed','true');
+ await expect(library.getByRole('button',{name:'Galeri'})).toHaveAttribute('aria-pressed','true');
  await library.getByRole('button',{name:'Okuma listem.txt · Favori'}).click();
  await expect(library.getByText('Henüz favori yok')).toBeVisible();
  await page.evaluate(async(owner)=>{await import('/src/styles.css');document.documentElement.dataset.theme='dark';document.getElementById('root')!.style.display='none';const host=document.createElement('div');host.style.padding='32px';document.body.append(host);const rm=await import('/node_modules/.vite/deps/react.js'),React=rm.default??rm,dm=await import('/node_modules/.vite/deps/react-dom_client.js'),createRoot=(dm.default??dm).createRoot;const {loginStore}=await import('/src/identity/login.ts');loginStore.fileRequest=async(_o:any,path:string)=>(window as any).fileNetwork(path);loginStore.sendWorkspace=async()=>1;const {FileBoard}=await import('/src/files/FilesView.tsx');(window as any).fileTestRoot=createRoot(host);(window as any).fileTestRender=(noteId='')=>(window as any).fileTestRoot.render(React.createElement(FileBoard,{key:noteId,owner,noteId}));(window as any).fileTestRender('d'.repeat(32));},owner);

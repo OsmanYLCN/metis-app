@@ -12,6 +12,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
    }
  }
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const directory=new Map<string,any>();
  const captures=new Map<string,any>();
  const expenses:any[]=[],projects:any[]=[];
  let failArchive=false;
@@ -148,6 +149,13 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      case 'budgets_list':return [];
      case 'automations_list':return {rules:[],projects:[],history:[],hasMore:false};
      case 'automations_messages':return {items:[],total:0,hasMore:false};
+     case 'directory_items':{
+       if(args.id){
+         if(args.payload)directory.set(args.id,{...args.payload,digest:'test'});
+         else directory.delete(args.id);
+       }
+       return Array.from(directory.values());
+     }
      case 'files_list':{
        const file={kind:'file',id:'b'.repeat(32),payload:{title:'Örnek belge',bytes:0,chunks:[],lifecycle:'active'},parts:[],uploaded:[]};
        const items=args.trashed||args.orderedIds&&!args.orderedIds.includes(file.id)?[]:[file];
@@ -883,5 +891,27 @@ test('E2 finance comparison, report and spreadsheet preview',async({page})=>{
  await expect(page.getByText(/1 yeni kayıt · 0/)).toBeVisible();
  await page.getByText('Onayla ve ekle').click();
  await expect(page.getByText('1 hareket kaydedildi.')).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+test('F1 contacts and reading list',async({page})=>{
+ const {errors}=await workspace(page);
+ await page.locator('.sidebar').getByText('Dosyalar',{exact:true}).click();
+ const tabs=page.locator('.section-tabs');
+ await tabs.getByText('Rehber').click();
+ await page.getByText('Kişi ekle',{exact:true}).click();
+ const form=page.locator('form.dir-form');
+ await form.getByLabel('Ad soyad').fill('Test');
+ await form.getByText('Kaydet').click();
+ await expect(page.locator('.dir-row')).toContainText('Test');
+ await tabs.getByText('Okuma listesi').click();
+ await page.getByText('Bağlantı ekle',{exact:true}).click();
+ await form.getByLabel('Başlık').fill('Kitap');
+ await form.getByLabel('Web adresi').fill('example.org');
+ await form.locator('select').selectOption({label:'Test'});
+ await form.getByText('Kaydet').click();
+ await expect(page.locator('.dir-row')).toContainText('example.org');
+ await page.getByText('Okundu işaretle').click();
+ await expect(page.getByText('Okundu ✓')).toBeVisible();
  expect(errors).toEqual([]);
 });

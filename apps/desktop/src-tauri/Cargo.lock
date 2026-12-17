@@ -2552,9 +2552,10 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "personal-os-desktop"
-version = "0.86.0"
+version = "0.87.0"
 dependencies = [
  "aes-gcm",
+ "base64 0.23.1",
  "jiff",
  "pbkdf2",
  "rfd",
@@ -2564,6 +2565,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-notification",
+ "windows",
  "zeroize",
 ]
 

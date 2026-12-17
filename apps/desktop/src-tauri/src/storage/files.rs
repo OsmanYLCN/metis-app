@@ -72,7 +72,7 @@ pub fn list(path:&Path,o:&TaskOwner,folder:&str,note:&str,query:&str,trashed:boo
     let mut items=vec![];
     let mut folders=vec![];
     let query=folded(query.trim());
-    for r in db.query("SELECT kind,id,payload FROM file_records WHERE project_ref=?1 AND user_id=?2 ORDER BY kind DESC,json_extract(payload,'$.title'),id",&[&o.project_ref,&o.user_id])? {
+    for r in db.query("SELECT f.kind,f.id,f.payload,coalesce(json_extract(d.payload,'$.ocr'),'') FROM file_records f LEFT JOIN directory_items d ON f.project_ref=d.project_ref AND f.user_id=d.user_id AND d.id=f.id AND f.kind='file' WHERE f.project_ref=?1 AND f.user_id=?2 ORDER BY f.kind DESC,json_extract(f.payload,'$.title'),f.id",&[&o.project_ref,&o.user_id])? {
         let p:Value=serde_json::from_str(&r[2]).map_err(|_|bad())?;
         let is_folder=r[0]=="folder";
         if is_folder { folders.push(json!({"id":r[1],"payload":p})); }
@@ -84,7 +84,7 @@ pub fn list(path:&Path,o:&TaskOwner,folder:&str,note:&str,query:&str,trashed:boo
         let title=p["title"].as_str().ok_or_else(bad)?;
         let name=folded(title);
         let category=if is_folder{"folder"}else{category(title)};
-        if !name.contains(&query) || !matches!(options.category.as_str(),""|"all")
+        if (!name.contains(&query) && !folded(&r[3]).contains(&query)) || !matches!(options.category.as_str(),""|"all")
             && options.category!=category && options.category!=r[0] {continue}
         items.push(Item{kind:r[0].clone(),id:r[1].clone(),name,bytes:p["bytes"].as_u64().unwrap_or(0),category});
     }

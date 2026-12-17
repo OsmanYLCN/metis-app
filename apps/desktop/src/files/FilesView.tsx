@@ -1,3 +1,5 @@
+import {DirectoryView} from './DirectoryView';
+import {BatchTools,DropZone} from './BatchTools';
 import {fileKey,readLists,remember} from '../search/library';
 import {confirmAction,openMenu,notifyError,notify} from '../ui/Interactions';
 import {isPreview} from '../distribution';
@@ -5,7 +7,7 @@ import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Star,FolderPlus,Plus,Download,Cloud,Search,SlidersHorizontal,List,LayoutGrid,Ellipsis,
   ChevronRight,ChevronLeft,RefreshCw,Paperclip,ArrowUpDown,X,FolderOpen} from 'lucide-react';
 import {FileInspector} from './FileInspector';
-import {FileGlyph} from './FilePreview';
+import {FileGlyph,Thumbnail} from './FilePreview';
 import './files.css';
 import {loginStore} from '../identity/login';import {loginSettings} from '../identity/config';import type {TaskOwner} from '../tasks/client';
 import {call,transfer,size,type FileInfo,type FileRecord,type FilePage,type Folder} from './client';
@@ -18,12 +20,16 @@ export function FilesView({view,onAccount,onOpenNote,initialId="",initialKind="f
  const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
  if(!window.__TAURI__)return <section className="empty-state"><h2>Dosyalar Windows uygulamasında.</h2></section>;
  if(s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><h2>Dosyalarını görmek için giriş yap.</h2><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
- const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <FileBoard view={view} key={owner.projectRef+owner.userId} owner={owner} initialId={initialId} initialKind={initialKind} onOpenNote={onOpenNote}/>;
+ const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};
+ if(view==='people'||view==='links')return <DirectoryView key={owner.projectRef+owner.userId+view+initialId} people={view==='people'} initialId={initialId} owner={owner}/>;
+ return <FileBoard view={view} key={owner.projectRef+owner.userId} owner={owner} initialId={initialId} initialKind={initialKind} onOpenNote={onOpenNote}/>;
 }
 export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialKind='file'}:{view?:string;initialId?:string;initialKind?:string;owner:TaskOwner;noteId?:string;onOpenNote?:(id:string)=>void}){
  const [folder,setFolder]=useState('all'),[query,setQuery]=useState(''),[trashed,setTrashed]=useState(view==="trash"),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[data,setData]=useState<FilePage|null>(null);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState(''),[error,setError]=useState(''),[editing,setEditing]=useState<FileRecord|null>(null),[draft,setDraft]=useState<FileInfo|Folder|null>(null);
  const [options,setOptions]=useState(defaults),[filters,setFilters]=useState(false);
+ const [choosing,choose]=useState(false),[checked,check]=useState<string[]>([]);
+ useEffect(()=>check([]),[folder,query,offset,options,trashed]);
  const [showCloud,setShowCloud]=useState(false);
  const [grid,setGrid]=useState(()=>!noteId&&readGrid());
  const [cloud,setCloud]=useState('Bulut bağlantısı henüz kontrol edilmedi.'),[progress,setProgress]=useState<{title:string;n:number;total:number}|null>(null);
@@ -169,13 +175,13 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
  return <section className={'files-board'+(noteId?' note-attachments':'')} data-workspace-dirty={dirty} aria-label={noteId?'Not ekleri':'Dosya kütüphanesi'}>
    <div className="library-tools">
      {!noteId&&<div className="library-layout" role="group" aria-label="Dosya görünümü">
-       {[false,true].map(isGrid=><button key={String(isGrid)} aria-label={isGrid?'Simgeler':'Liste'} title={isGrid?'Simgeler':'Liste'} aria-pressed={grid===isGrid}
+       {[false,true].map(isGrid=><button key={String(isGrid)} aria-label={isGrid?'Galeri':'Liste'} title={isGrid?'Galeri':'Liste'} aria-pressed={grid===isGrid}
          onClick={()=>{setGrid(isGrid);try{localStorage.setItem('metis.files.layout',isGrid?'grid':'list')}catch{/* session only */}}}>
-         {isGrid?<LayoutGrid size={16}/>:<List size={17}/>}<span>{isGrid?'Simgeler':'Liste'}</span>
+         {isGrid?<LayoutGrid size={16}/>:<List size={17}/>}<span>{isGrid?'Galeri':'Liste'}</span>
        </button>)}
      </div>}
      <label className="search-field"><Search size={16}/><input type="search" aria-label="Dosyalarda ara" maxLength={100} value={query}
-       placeholder={noteId?'Eklerde ara':folder==='all'?'Dosyalarda ara':'Bu klasörde ara'} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label>
+       placeholder={noteId?'Eklerde ara':folder==='all'?'Ad veya metin ara':'Bu klasörde ara'} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label>
      <button className="secondary-button" aria-expanded={filters} onClick={()=>setFilters(!filters)}>
        <SlidersHorizontal size={15}/>Filtre{active>0&&' · '+active}</button>
      {canAdd&&<>
@@ -221,6 +227,8 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
      {[options.category!=='all'&&categories[options.category as keyof typeof categories],options.attached&&'Not ekleri',options.large&&'1 MB ve üzeri'].filter(Boolean).join(' · ')}
      <button className="icon-button" aria-label="Filtreleri kaldır" onClick={()=>filter({...defaults,sort:options.sort})}><X size={14}/></button>
    </div>}
+   {canAdd&&!noteId&&<DropZone owner={owner} folder={folder} disabled={busy||!!editing} run={run} change={change} message={setMessage}/>}
+   {!noteId&&data&&<BatchTools {...{owner,checked,check,choosing,choose,trashed,run,change}} busy={busy||loading} data={data} locations={locations(null,true)} message={setMessage}/>}
    {!editing&&feedback}
    <div className={'files-list'+(grid?' library-grid':'')} aria-busy={loading}>
      {!grid&&!!data?.items.length&&<div className="library-columns" aria-hidden><span>Ad</span><span>Konum</span><span>Boyut</span></div>}
@@ -238,9 +246,10 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
          ]);
        };
        return <article className="file-row" key={r.kind+r.id} onContextMenu={menu} onKeyDown={menu}>
-         <button className="library-name" title={p.title} disabled={busy||loading}
-           onClick={()=>r.kind==='folder'&&!trashed?navigate(r.id):void edit(r)}>
-           <FileGlyph record={r}/><span>{p.title}</span>
+         <button className="library-name" aria-pressed={choosing&&file?checked.includes(r.id):undefined} title={p.title} disabled={busy||loading}
+           onClick={()=>choosing&&file?check(checked.includes(r.id)?checked.filter(v=>v!==r.id):[...checked,r.id]):r.kind==='folder'&&!trashed?navigate(r.id):void edit(r)}>
+           {choosing&&file&&<span aria-hidden>{checked.includes(r.id)?'☑':'☐'}</span>}
+           {grid&&file&&local&&r.category==='image'?<Thumbnail owner={owner} record={r}/>:<FileGlyph record={r}/>}<span>{p.title}</span>
            {file?.noteId&&<Paperclip size={13} aria-label="Not eki"/>}
          </button>
          <div className="library-location" title={path(parent)}>{path(parent)}</div>
@@ -270,7 +279,7 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
      <span>{offset+1}–{offset+(data?.items.length??0)} / {data?.total}</span>
      <button className="text-button" disabled={loading||!data?.hasMore} onClick={()=>setOffset(n=>n+50)}>Sonraki<ChevronRight size={14}/></button>
    </div>}
-   {editing&&draft&&<FileInspector key={editing.id} record={editing} owner={owner} draft={draft} update={setDraft} dirty={dirty} busy={busy}
+   {editing&&draft&&<FileInspector openVersion={id=>void edit({...editing,id,kind:'file'})} key={editing.id} record={editing} owner={owner} draft={draft} update={setDraft} dirty={dirty} busy={busy}
      close={close} save={next=>void save(next)} locations={locations('parentId' in draft?draft.parentId:draft.folderId,true)}
      feedback={feedback} openNote={onOpenNote} exportCopy={()=>exportCopy(editing)} transfer={direction=>upload(editing,direction)}
      resetUpload={()=>void run(async()=>{

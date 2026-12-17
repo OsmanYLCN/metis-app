@@ -1,6 +1,6 @@
 [package]
 name = "personal-os-desktop"
-version = "0.86.0"
+version = "0.87.0"
 description = "Personal OS desktop foundation"
 edition = "2021"
 
@@ -8,6 +8,8 @@ edition = "2021"
 tauri-build = { version = "=2.7.4", features = [] }
 
 [dependencies]
+base64 = "=0.23.1"
+windows = { version = "=0.62.2", features = ["Data_Pdf","Storage_Streams","Graphics_Imaging","Media_Ocr","Globalization","Win32_System_WinRT"] }
 jiff = "=0.2.39"
 serde = { version = "1.0.229", features = ["derive"] }
 sha2 = "0.10.9"

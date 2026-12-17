@@ -35,7 +35,9 @@ use std::{fs, path::Path};
 
 pub mod finance_plan;
 pub mod time_entries;
-const VERSION: u32 = 27;
+pub mod directory;
+const VERSION: u32 = 28;
+const DIRECTORY_MIGRATION:&str=include_str!("../../migrations/0028_directory.sql");
 const TIME_MIGRATION:&str=include_str!("../../migrations/0027_time_entries.sql");
 const PLAN_MIGRATION:&str=include_str!("../../migrations/0026_finance_plans.sql");
 const ASSISTANT_ACTIONS_MIGRATION:&str=include_str!("../../migrations/0025_assistant_actions.sql");
@@ -261,6 +263,9 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     let time_checksum=format!("{:x}",Sha256::digest(TIME_MIGRATION.replace("\r\n","\n").as_bytes()));
     if old_version<27{connection.execute(TIME_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(27,'time_entries','{time_checksum}'); PRAGMA user_version=27;")).map_err(|_|StorageError::MigrationFailed)?;}
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=27 AND name='time_entries'")?!=time_checksum{return Err(StorageError::InvalidSchema)}
+    let directory_checksum=format!("{:x}",Sha256::digest(DIRECTORY_MIGRATION.replace("\r\n","\n").as_bytes()));
+    if old_version<28{connection.execute(DIRECTORY_MIGRATION).map_err(|_|StorageError::MigrationFailed)?;connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(28,'directory','{directory_checksum}'); PRAGMA user_version=28;")).map_err(|_|StorageError::MigrationFailed)?;}
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=28 AND name='directory'")?!=directory_checksum{return Err(StorageError::InvalidSchema)}
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

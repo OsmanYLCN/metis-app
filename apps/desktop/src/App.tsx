@@ -1,3 +1,4 @@
+import {DirectoryAlerts} from './files/DirectoryView';
 import {FinanceGate} from './finance/Privacy';
 import {usePlanCloud} from './finance/planCloud';
 import {FocusView} from './workspace/FocusView';
@@ -353,7 +354,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
         {panel&&<UtilityPanel key={panel} assistant={panel.startsWith('Assistant')} settings={()=>navigate('Settings:assistant')}
           close={async ()=>{if(await allowPanelClose())setPanel('')}}>
           <Suspense fallback={<p role="status">Açılıyor…</p>}>
-            {panel==='Notifications'?<NotificationsView navigate={navigate} onAccount={()=>navigate('Settings:account')}/>:
+            {panel==='Notifications'?<>{owner&&<DirectoryAlerts owner={owner} navigate={navigate}/>}<NotificationsView navigate={navigate} onAccount={()=>navigate('Settings:account')}/></>:
               <AssistantView initialId={/^Assistant:record:[a-f0-9]{32}$/.test(panel)?panel.split(':')[2]:''}
                 onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}
           </Suspense>
@@ -402,7 +403,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
             <FinanceView key={route} legacy={<AnalyticsView area="finance" defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}  view={active.split(':')[1]??'overview'} initialMonth={financeMonth||lastMonth}
               rememberMonth={setLastMonth} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/></FinanceGate>:<p>Finans için oturum aç.</p>
           : selected === 'Files' ?
-            <FilesView key={route} view={mode} initialId={entryIntent} initialKind={detail==='folder'?'folder':'file'}
+            <FilesView key={route} view={mode} initialId={['people','links'].includes(mode)?record??'':entryIntent} initialKind={detail==='folder'?'folder':'file'}
               onAccount={()=>navigate('Settings:account')} onOpenNote={id=>navigate('Notes:record:'+id)}/>
           : <WorkspaceView key={route} noteView={mode} startNew={entryIntent==='new'} initialId={entryIntent==='new'?'':entryIntent}
               kind={selected==='Notes'?'note':'project'} onAccount={()=>navigate('Settings:account')}
