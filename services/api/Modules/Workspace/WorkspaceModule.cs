@@ -18,6 +18,10 @@ public static class WorkspaceModule
     {
         endpoints.MapGroup("/api/v1/workspace").AddEndpointFilter<TaskAccountFilter>()
             .MapPost("/{kind}/{id}/operations", Apply);
+        var plans=endpoints.MapGroup("/api/v1/finance-plan").AddEndpointFilter<TaskAccountFilter>();
+        plans.MapGet("",(HttpContext context,WorkspaceWriter writer)=>writer.FinancePlan(context,null));
+        plans.MapPost("",(HttpContext context,WorkspaceWriter writer,WorkspaceWriter.PlanWrite update)=>writer.FinancePlan(context,update))
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(8388608));
         return endpoints;
     }
     public static bool Valid(string kind, WorkspaceOperation op)
@@ -78,7 +82,7 @@ public static class WorkspaceModule
     private static IResult Unavailable()=>Results.Json(new {code="workspace_store_unavailable"},statusCode:503);
 }
 
-public sealed class WorkspaceWriter : IAsyncDisposable
+public sealed partial class WorkspaceWriter : IAsyncDisposable
 {
     private readonly NpgsqlDataSource? source;
     private readonly string project;

@@ -37,6 +37,21 @@ export class LoginStore {
   private renewAt = 0;
   private diskQueue: Promise<unknown> = Promise.resolve();
   constructor(private readonly config?: LoginConfig, private readonly vault?: SessionVault) { }
+  async financePlan(owner:{projectRef:string;userId:string},signal:AbortSignal,update?:{expected:number;plan:unknown}){
+    const token=this.accessToken,generation=this.generation;
+    const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'
+      &&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config
+      &&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
+    if(!active())throw new LoginError('Oturum değişti.');
+    const response=await requestOnline(API_URL+'/api/v1/finance-plan',{method:update?'POST':'GET',
+      headers:{Authorization:'Bearer '+token,...(update?{'Content-Type':'application/json'}:{})},
+      body:JSON.stringify(update),signal:AbortSignal.any([signal,AbortSignal.timeout(16000)]),credentials:'omit',cache:'no-store',redirect:'error'});
+    if(!response.ok)throw Error('Plan eşitlenemedi.');
+    const data=await response.json();
+    if(!active()||!Number.isSafeInteger(data.revision)||data.revision<0||
+      (!update&&(data.revision===0?data.plan!==null:!isObject(data.plan))))throw Error('Geçersiz plan.');
+    return {revision:data.revision as number,plan:data.plan as unknown};
+  }
   async assistantRequest(owner:{projectRef:string;userId:string},body:unknown|null,signal:AbortSignal):Promise<unknown>{
     const token=this.accessToken,generation=this.generation;
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;

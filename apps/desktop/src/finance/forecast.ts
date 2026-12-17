@@ -6,7 +6,8 @@ export const debtKinds={card:'Kredi kartı',overdraft:'Ek hesap',loan:'Kredi',ta
 export const ruleKinds={income:'Gelir',fixed:'Sabit gider',utility:'Fatura',subscription:'Abonelik',daily:'Günlük harcama',payment:'Borç ödemesi'};
 export type Debt={id:string;startDate?:string;title:string;kind:keyof typeof debtKinds;opening:number;limit:number|null;rate:number};
 export type Rule={fx?:Fx;id:string;title:string;kind:keyof typeof ruleKinds;date:string;amount:number;count:number;target:string;memo:string;skip:string[]};
-export type Plan={tracks?:Track[];start:string;opening:number|null;payday:number;cardDay:number;autoCard:boolean;salaries:Record<string,number>;debts:Debt[];rules:Rule[]};
+export type Asset={id:string;title:string;date:string;cost:number;value:number};
+export type Plan={assets?:Asset[];limits?:Record<string,number>;tracks?:Track[];start:string;opening:number|null;payday:number;cardDay:number;autoCard:boolean;salaries:Record<string,number>;debts:Debt[];rules:Rule[]};
 export type LedgerRow=Pick<RecordItem,'kind'|'id'|'payload'>&{schedule:[string,number][]};
 export type Snapshot={plan:Plan|null;ledger:LedgerRow[];digest:string};
 export const newPlan=(start:string):Plan=>({start,opening:null,payday:1,cardDay:15,autoCard:true,salaries:{},debts:[],rules:[]});

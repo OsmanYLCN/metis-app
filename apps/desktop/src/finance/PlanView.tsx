@@ -1,3 +1,6 @@
+import {Reports,Assets,Scenarios,DailyLimit} from './Reports';
+import {ExchangePanel} from './ExchangePanel';
+import {planChanged} from './planCloud';
 import {Tracks} from './Tracks';
 import {FinanceAgenda} from './FinanceAgenda';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -46,7 +49,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
     locked.current=true;setSaving(true);setError('');
     try{
       const updated=await call<Snapshot>('finance_plan',owner,{plan:next,expected:snapshot.digest});
-      setSnapshot(updated);
+      setSnapshot(updated);planChanged();
       if(destination!==month)select(destination);
     }finally{locked.current=false;setSaving(false)}
   }
@@ -57,7 +60,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
   if(!snapshot)return error?<p role="alert">{error} <button className="text-button" onClick={()=>setReload(n=>n+1)}>Yenile</button></p>:<p role="status">Finans planı hazırlanıyor…</p>;
   const tracking=view==='people'||view==='savings';
   const settings=view==='settings';
-  const props={plan,row,data,select,edit};
+  const props={plan,row,data,select,edit,ledger:snapshot.ledger,save,busy:saving};
   return <section className="fp" aria-busy={saving}>
     <header className="fp-toolbar">
       {settings?<h2>Plan ayarları</h2>:<div className="fp-tools">
@@ -73,7 +76,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
       </div>}
       <div className="fp-tools">
         <button aria-label="Planı yenile" title="Yenile" className="text-button" disabled={saving} onClick={()=>{setSnapshot(undefined);setReload(n=>n+1)}}><RotateCw size={15}/></button>
-        {tracking?null:view==='sources'?<button className="primary-button" onClick={()=>edit({type:'rule',income:true})}>Gelir ekle</button>:settings?<button className="secondary-button" onClick={()=>edit({type:'settings'})}>Ayarları düzenle</button>:
+        {tracking||['reports','invest','scenario','exchange'].includes(view)?null:view==='sources'?<button className="primary-button" onClick={()=>edit({type:'rule',income:true})}>Gelir ekle</button>:settings?<button className="secondary-button" onClick={()=>edit({type:'settings'})}>Ayarları düzenle</button>:
          view==='salaries'?<button className="primary-button" onClick={()=>edit({type:'salary',month})}><Plus size={16}/> Net maaş gir</button>:
          view==='debts'?<button className="primary-button" onClick={()=>edit({type:'debt'})}><Plus size={16}/> Borç ekle</button>:
          <button className="primary-button" onClick={()=>edit({type:'rule'})}><Plus size={16}/> Hareket planla</button>}
@@ -92,7 +95,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
       <p>Önce hesaplarını ekle. Devir ayından önceki kayıtlara da ulaşabilirsin. Devir tutarı girersen o ayın banka açılışında önceki bakiyenin yerini alır.</p>
       <p>Maaşlar bölümünde net maaşı, Borçlar bölümünde başlangıç borçlarını tanımla. Hesaplarındaki kartları tekrar ekleme.</p>
       <p>İşlemler → Planlananlar bölümünde kira, fatura ve borç ödemesi gibi tekrarları oluştur. Ödeme tahmini kalan borç ve faizle sınırlıdır.</p>
-      <p>Planlar bu cihazda saklanır ve yerel yedeğe eklenir. Gerçek ödeme veya banka bağlantısı oluşturulmaz.</p>
+      <p>Planlar yerel yedeğe eklenir. İstersen Gizlilik ve plan eşitleme bölümünden bulutu açabilirsin. Gerçek ödeme veya banka bağlantısı oluşturulmaz.</p>
     </section>:
     <>
       {(view==='overview'||view==='timeline')&&<details className="fp-help">
@@ -102,9 +105,12 @@ export function PlanView({owner,view,month,select,overview}:Props){
         <p>Kart alışverişi borcu artırır. Otomatik tahmin açıksa hesaba bağlı kartlarda kesim ve ödeme günleri, diğer kartlarda sonraki ayın ödeme günü kullanılır. Banka ekstresinden farklı olabilir.</p>
         <p>Bugünkü tahmin vadesi gelmiş planları içerir. Maaş dışındaki planları ayrıca kaydedersen İşlemler → Planlananlar bölümünden o ayı atla.</p>
       </details>}
-      {tracking?<Tracks key={view} plan={plan} savings={view==='savings'} month={month} busy={saving} save={save}/>:
+      {view==='overview'&&<DailyLimit {...props}/>}
+      {view==='reports'&&!message?<Reports {...props}/>:view==='scenario'&&!message?<Scenarios {...props}/>:
+       view==='invest'?<Assets {...props}/>:view==='exchange'?<ExchangePanel owner={owner} ledger={snapshot.ledger} month={month} refresh={()=>setReload(n=>n+1)}/>:
+       tracking?<Tracks key={view} plan={plan} savings={view==='savings'} month={month} busy={saving} save={save}/>:
        view==='agenda'?!message&&<FinanceAgenda ledger={snapshot.ledger} plan={plan} row={row} edit={edit}/>:
-       view==='rules'||view==='sources'?<Rules {...props} incomeOnly={view==='sources'} busy={saving} toggle={toggle}/>:view==='debts'?<Debts {...props}/>:
+       view==='rules'||view==='sources'?<Rules {...props} incomeOnly={view==='sources'} toggle={toggle}/>:view==='debts'?<Debts {...props}/>:
        view==='salaries'?<Salaries {...props}/>:!message&&(view==='timeline'?
         <Timeline {...props} select={m=>{select(m);overview()}}/>:<Summary {...props}/>)}
     </>}

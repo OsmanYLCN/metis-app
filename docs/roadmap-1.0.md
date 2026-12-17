@@ -42,7 +42,7 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 ## E · 0.86.0 · Finans
 
 - [x] **E1 · Pre 0.84.0** Gelir kaynakları, maaş değişimleri, düzenli ödeme, abonelik, fatura, kişiye bağlı borç ve alacak. Krediler, taksitler, erken ödeme, kart kesim ve ödeme günleri, banka ve nakit, geçmiş dönemler, plan ve takiplerde çoklu para birimi, birikim hedefleri ve finans takvimi.
-- [ ] **E2** Aylık ve yıllık karşılaştırma, gelir, gider ve harcama grafikleri, net varlık, yatırım, borç bitişi ve birikim tahminleri, senaryolar, bütçe uyarıları, kategori ve günlük limitler. Excel ve CSV içe ve dışa aktarma, PDF rapor, tutar gizleme, ek kilit. Planlar için bulut ve yedekleme.
+- [x] **E2 · Pre 0.86.0** Aylık ve yıllık karşılaştırma, gelir, gider ve harcama grafikleri, net varlık, yatırım, borç bitişi ve birikim tahminleri, senaryolar, bütçe uyarıları, kategori ve günlük limitler. Excel ve CSV içe ve dışa aktarma, PDF rapor, tutar gizleme, ek kilit. Planlar için isteğe bağlı bulut ve yerel yedekleme. Canlı bulut doğrulaması 0021 kurulumu sonrasında yapılacak.
 
 ## F · 0.89.0 · Dosyalar, kişiler ve takip
 

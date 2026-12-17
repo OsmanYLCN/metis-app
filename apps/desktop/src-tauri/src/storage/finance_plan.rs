@@ -10,6 +10,15 @@ struct Plan {
     salaries: HashMap<String,u64>, debts: Vec<Debt>, rules: Vec<Rule>,
     #[serde(default)]
     tracks: Vec<Track>,
+    #[serde(default)]
+    limits: HashMap<String,u64>,
+    #[serde(default)]
+    assets: Vec<Asset>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Asset {
+    id:String, title:String, date:String, cost:u64, value:u64,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +60,14 @@ fn validate(value:&Value)->Result<(),TaskError>{
         ||p.opening.is_some_and(|n|n.unsigned_abs()>LIMIT)||p.debts.len()>100||p.rules.len()>5000
         ||p.salaries.len()>1200||p.salaries.iter().any(|(m,n)|!month(m)||*n>LIMIT){return Err(bad())}
     let mut ids=HashSet::new();
+    if p.limits.len()>1200||p.limits.iter().any(|(m,n)|!month(m)||*n==0||*n>LIMIT)
+        ||p.assets.len()>2000{return Err(bad())}
+    let mut marks=HashSet::new();
+    for a in &p.assets {
+        if !planning::id(&a.id)||!ids.insert(&a.id)||!name(&a.title)||a.cost>LIMIT||a.value>LIMIT
+            ||!inbox::valid_day(&a.date)||a.date.as_str()<"1900-01-01"||a.date.as_str()>"9996-12-31"
+            ||!marks.insert((a.title.trim().to_lowercase(),&a.date)){return Err(bad())}
+    }
     for d in &p.debts {
         if !planning::id(&d.id)||!ids.insert(&d.id)||!name(&d.title)||d.opening>LIMIT
             ||d.start_date.as_deref().is_some_and(|s|!inbox::valid_day(s)||s<"1900-01-01"||s>"9996-12-31")
@@ -143,6 +160,8 @@ fn plan_scope_conflict_and_backup(){
     assert!(validate(&backdated).is_ok());
     let mut p=p;
     p["tracks"]=json!([{"id":"11111111111111111111111111111111","title":"Test","kind":"claim","person":"Test","start":"2026-01-01","due":"2026-01-02","currency":"EUR","amount":100,"entries":[{"date":"2026-01-01","amount":50}]}]);
+    p["limits"]=json!({"2026-01":2500});
+    p["assets"]=json!([{"id":"22222222222222222222222222222222","title":"Test","date":"2026-01-01","cost":10,"value":12}]);
     let mut invalid=p.clone();
     invalid["tracks"][0]["entries"][0]["amount"]=json!(101);
     assert!(validate(&invalid).is_err());

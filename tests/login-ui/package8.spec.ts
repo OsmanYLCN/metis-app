@@ -867,3 +867,21 @@ test('C2 focus logs manual time and keeps a running stopwatch across tabs',async
  await button('Bitir ve kaydet').click();
  await expect(page.locator('.c2-line b')).toHaveCount(2);
 });
+
+test('E2 finance comparison, report and spreadsheet preview',async({page})=>{
+ const {errors}=await workspace(page);
+ await page.locator('.sidebar').getByText('Finans',{exact:true}).click();
+ await page.locator('.section-tabs').getByText('Raporlar').click();
+ await page.getByText('Yıllık',{exact:true}).click();
+ await page.getByText('PDF raporu',{exact:true}).click();
+ await expect(page.locator('.fp-print')).toBeVisible();
+ await page.locator('.fp-print').getByText('Kapat').click();
+ await page.getByText('Dosya aktarımı',{exact:true}).click();
+ const {workbook,columns}=await import('../../apps/desktop/src/finance/exchange');
+ const file=workbook([columns,['2026-01-01','Gider','Test','Deneme','12.50']]);
+ await page.getByLabel('Excel veya CSV seç').setInputFiles({name:'test.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(file)});
+ await expect(page.getByText(/1 yeni kayıt · 0/)).toBeVisible();
+ await page.getByText('Onayla ve ekle').click();
+ await expect(page.getByText('1 hareket kaydedildi.')).toBeVisible();
+ expect(errors).toEqual([]);
+});

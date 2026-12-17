@@ -49,4 +49,21 @@ Taksit planını değiştirmek için borcun altındaki tarih ve tutara tıkla. E
 
 **Hesaplar** bölümündeki kartlar hesaba zaten dahildir. Hesaplanan ekstre ve tahminler yalnızca girdiğin bilgilere dayanır. Gerçek ekstre, bordro ve asgari ödeme tutarlarını ilgili kurumdan kontrol et.
 
-Finans planın bu cihazda hesabına özel saklanır ve yerel yedeğe girer. Desteklenen hesap hareketleri eşitlenebilir. Finans planı buluta gönderilmez.
+Finans planın bu cihazda hesabına özel saklanır ve yerel yedeğe girer. Desteklenen hesap hareketleri eşitlenebilir. Plan eşitlemesi başlangıçta kapalıdır.
+
+## Raporlar ve sınırlar
+
+**Finans → Raporlar** altında aylık ve yıllık grafikler seçili dönemdeki tüm geçerli kayıtları önceki dönemle karşılaştırır. Yıllık görünüm, yılın tamamına girilmiş kayıtları kapsar. Taksitli alışverişler alışveriş gününde sayılır. Transferler gider değildir. **PDF raporu** ile önizlemeyi açıp yazdırma penceresinden PDF olarak kaydet.
+
+- **Yatırımlar** altında her varlığın toplam maliyetini ve son değerini TL olarak gir. Aynı adın seçili ay sonuna kadarki en son değeri kullanılır. Banka bakiyene zaten dahil bir tutarı ayrıca ekleme.
+- **Tahminler** aylık net değişim ile tek seferlik gideri 36 aylık banka tahminine uygular. Mevcut borç bitişleri ve birikim hedefleri ayrı gösterilir. Bu deneme kayıt oluşturmaz.
+- **Özet → Günlük harcama sınırı** ile o ay için kişisel bir sınır belirle. Önerilen günlük limitten bağımsızdır. Bu ayın bugünkü kayıtları ve **Bütçeler** bölümündeki kategori kullanımları %80 ve %100 eşiklerinde ekran içinde uyarı verir.
+- **Dosya aktarımı** ile aylık veya tüm TL gelir ve gider kayıtlarını Excel ya da CSV olarak indir. Yüklemeden önce örnek dosyayı kullan. İlk çalışma sayfasında beş sütun, en fazla 500 hareket ve 2 MB dosya desteklenir. Formülleri önce değere çevir. UTF-8 CSV için noktalı virgül veya virgül kullan. Tarihi, türü, başlığı, kategorisi ve tutarı aynı olan satırlar atlanır. Onaydan sonra hesap atanmadan eklenir. Aktarım yarıda kalırsa başarılı kayıtlar korunur. Bu dosyalar tam yedek değildir.
+
+## Gizlilik ve bulut
+
+**Finans → Plan ayarları → Gizlilik ve plan eşitleme** içinde 6–12 basamaklı bir ekran PIN’i belirleyebilirsin. PIN ve gizleme tercihi bu cihaz ve hesaba özeldir. PIN veritabanını, dışa aktarılan dosyaları veya diğer bölümlerin arama sonuçlarını şifrelemez. Tutarları gizleme Finans içeriğini perdeler ve genel bakışta finans özetini gizler.
+
+1. Önceki geçişlerin ardından Supabase SQL Editor’da [0021_finance_plans.sql](../services/api/Database/Migrations/0021_finance_plans.sql) dosyasının tamamını bir kez çalıştır.
+2. Güncel API ile Metis’i yeniden aç. Plan ayarlarında **Finans planımı hesabımla eşitle** seçeneğini kullanacağın her cihazda etkinleştir.
+3. Metis açıkken plan kaydında, bağlantı gelince ve 90 saniyede bir kontrol yapılır. Farklı iki kopya varsa yerel yedek aldıktan sonra aynı ayarda korunacak kopyayı seç. Tercih planın tamamı içindir. Kapatmak bulut kaydını silmez. Bulut son sürümü saklar, sürüm geçmişi için yerel yedek al.

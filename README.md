@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.84.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.86.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -168,7 +168,7 @@ Metis değişikliklerini önce bu cihazdaki SQLite veritabanına kaydeder. **Ben
 
 Uygulama açıkken bağlantı geri geldiğinde, yapılandırılmış bulut hizmetleriyle desteklenen kayıtlar ve silmeler otomatik eşitlenir. Çakışmaları **Ayarlar → Veri ve yedekler** bölümünde inceleyebilirsin. Uygulamayı tamamen kapatırsan eşitleme ve otomasyonlar sonraki açılışa kadar durur.
 
-- **Finans planları** bu cihazda kalır ve yerel yedeğe girer. Hesap hareketlerinin eşitlemesi ayrıdır.
+- **Finans planları** yerel yedeğe girer. Hesap hareketlerinden ayrı olarak Plan ayarları bölümünde isteğe bağlı bulut eşitlemesini açabilirsin.
 - **Dosya bilgileri** eşitlenebilir. İçeriği Dosyalar ekranından ayrıca yükler veya indirirsin. Canlı R2 bağlantısı varsayılan olarak kapalıdır.
 - **Asistan geçmişi** paylaşım izni vermedikçe yerel kalır. Görünüm tercihleri ve Windows bildirim ayarları da cihaza özeldir.
 
@@ -245,6 +245,7 @@ Giriş ayarları kullanıcı kimliğini doğrular. Ortak veri deposu için Postg
 | 0017–0018 | [Otomasyonlar](docs/package-6.md) ve [asistan](docs/package-7.md) |
 | 0019 | [Takvim hatırlatmalarını bulutta eşitleme](services/api/Database/Migrations/0019_calendar_reminders.sql) |
 | 0020 | [Görev planları, kontrol listeleri ve dosya bağlantıları](services/api/Database/Migrations/0020_task_plans.sql) |
+| 0021 | [Finans planlarını hesaplar arasında yalıtılmış olarak eşitleme](services/api/Database/Migrations/0021_finance_plans.sql) |
 
 </details>
 

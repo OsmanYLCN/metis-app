@@ -1,3 +1,4 @@
+import {financeKey} from '../finance/planCloud';
 import {AgendaPreview,FinancePreview,FilesPreview,NotesPreview,TrackingPreview,offsetDay} from './Previews';
 import {call as fileCall,type FilePage} from '../files/client';
 import {TaskCompletion,WeekProgress} from './ProgressCharts';
@@ -40,7 +41,7 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
   const [agenda,setAgenda]=useState<CalendarEvent[]|null>(null);
   const showRecent=!layout.hidden.includes('recentNotes');
   const [recentNotes,setRecentNotes]=useState<Entry[]>([]);
-  const showFinance=!layout.hidden.includes('finance');
+  const showFinance=!localStorage.getItem(financeKey(owner)+'.pin')&&localStorage.getItem(financeKey(owner)+'.mask')!=='on'&&!layout.hidden.includes('finance');
   useEffect(()=>{
     const update=()=>setToday(summaryDates().today);
     const timer=window.setInterval(update,60000);
@@ -113,7 +114,7 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
       {overdue.length?<ul className="overview-list">{overdue.slice(0,5).map(t=><li key={t.id}><span>{new Date(t.dueDate+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><button className="text-button" onClick={()=>navigate('Tasks:record:'+t.id)}>{t.title}</button></li>)}</ul>:<p className="section-description">Geciken görev yok.</p>}</article>,
     projects:<article className="panel"><div className="section-heading"><h2>Aktif projeler</h2><button className="text-button" onClick={()=>navigate('Projects')}>Tümü →</button></div>
       {projects.length?<ul className="overview-list projects">{projects.slice(0,5).map(p=><li key={p.id}><button className="text-button" onClick={()=>navigate('Projects:record:'+p.id)}>{p.title}</button><span>{new Date(p.updatedAt).toLocaleDateString('tr-TR')}</span></li>)}</ul>:<p className="section-description">Aktif proje yok.</p>}</article>,
-    finance:money?<FinancePreview money={money} open={()=>navigate('Finance:month:'+today.slice(0,7))}/>:<p role="status">Finans özeti alınamadı. Yeniden dene.</p>,
+    finance:!showFinance?<button className="text-button" onClick={()=>navigate('Finance')}>Finans özeti gizli · Finansı aç</button>:money?<FinancePreview money={money} open={()=>navigate('Finance:month:'+today.slice(0,7))}/>:<p role="status">Finans özeti alınamadı. Yeniden dene.</p>,
   };
   const empty:Partial<Record<Widget,boolean>>={
     favorites:!layout.favorites.length,

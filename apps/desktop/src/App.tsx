@@ -1,3 +1,5 @@
+import {FinanceGate} from './finance/Privacy';
+import {usePlanCloud} from './finance/planCloud';
 import {FocusView} from './workspace/FocusView';
 import {LibraryBig} from 'lucide-react';
 import {visit} from './search/library';
@@ -110,6 +112,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
   const session=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
   const owner=window.__TAURI__&&session.phase==='signedIn'&&session.expiresAt>Date.now()&&loginSettings.kind==='ready'
     ?{projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()}:null;
+  usePlanCloud(owner);
   const scope=session.phase==='signedIn'&&loginSettings.kind==='ready'
     ?loginSettings.config.url+':'+session.userId.toLowerCase():'guest';
   const {layout,change,volatile}=useLayout(sidebar.map(m=>m.name),scope);
@@ -381,7 +384,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
               <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
           </SettingsView> : selected==='Library' ? owner?<LibraryView key={scope} owner={owner} layout={layout} change={change} navigate={navigate}/>:<p>Kayıtların için oturum aç.</p> : selected === 'Dashboard' ? <>
             <ProductOverview navigate={target=>target==='Calendar:new'?setQuick('event'):navigate(target)} layout={layout} change={change}/>
-          </> : active==='Tasks:stats'||active==='Habits:stats'||active==='Finance:reports' ?
+          </> : active==='Tasks:stats'||active==='Habits:stats' ?
             <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}
               defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>
           : active==='Tasks:focus' ? owner?null:<p>Süre takibi için oturum aç.</p>
@@ -395,8 +398,9 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           : selected === 'Goals' ?
             <GoalsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/>
           : selected === 'Finance' ?
-            <FinanceView key={route} view={active.split(':')[1]??'overview'} initialMonth={financeMonth||lastMonth}
-              rememberMonth={setLastMonth} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/>
+            owner?<FinanceGate key={scope} owner={owner} settings={active==='Finance:settings'}>
+            <FinanceView key={route} legacy={<AnalyticsView area="finance" defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}  view={active.split(':')[1]??'overview'} initialMonth={financeMonth||lastMonth}
+              rememberMonth={setLastMonth} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/></FinanceGate>:<p>Finans için oturum aç.</p>
           : selected === 'Files' ?
             <FilesView key={route} view={mode} initialId={entryIntent} initialKind={detail==='folder'?'folder':'file'}
               onAccount={()=>navigate('Settings:account')} onOpenNote={id=>navigate('Notes:record:'+id)}/>
