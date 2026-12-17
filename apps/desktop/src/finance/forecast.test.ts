@@ -1,5 +1,6 @@
+import {checkTrack,converted,progress,type Track} from './tracking';
 import {expect,it} from 'vitest';
-import {forecast,newPlan,type Rule,type LedgerRow} from './forecast';
+import {changeSeries,forecast,newPlan,type Rule,type LedgerRow} from './forecast';
 
 const expense:Rule={kind:'daily',amount:2500,count:0,date:'2026-01-31',id:'test',title:'Test',skip:[],memo:'',target:''};
 const card:LedgerRow={id:'demo',kind:'account',schedule:[],payload:{kind:'credit',title:'Kart',openingCents:0,openingDate:'2025-12-01',currency:'TRY',archived:false}};
@@ -73,4 +74,39 @@ it('keeps historical account transactions and backdated salary changes visible b
   expect(data.rows[1].income).toBe(1000);
   expect(data.present.bank).toBe(3600);
   expect(data.calculatedOpening).toBe(3600);
+});
+
+it('uses the card closing day, short months and partial transfers once',()=>{
+  const plan=newPlan('2026-01');
+  const linked:LedgerRow={...card,payload:{title:'Kart',kind:'credit',openingDate:'2025-12-01',openingCents:0,currency:'TRY',archived:false,card:{limitCents:50000,closingDay:20,dueDays:12}}};
+  plan.rules=[{...expense,kind:'subscription',count:1,date:'2026-01-20',target:'card:demo'},
+    {...expense,id:'later',kind:'utility',count:1,date:'2026-01-21',target:'card:demo'},
+    {...expense,id:'pay',kind:'payment',date:'2026-02-01',target:'card:demo',count:1,amount:500}];
+  const {rows}=forecast(plan,[linked],'2026-02-01');
+  expect(rows[1].events.find(e=>e.source==='auto')).toMatchObject({amount:2000,date:'2026-02-01'});
+  expect(rows[2].events.find(e=>e.source==='auto')).toMatchObject({amount:2500,date:'2026-03-04'});
+  expect(rows[2]).toMatchObject({bank:-5000,debt:0});
+});
+it('limits later installments after an early payment',()=>{
+  const p=newPlan('2026-01');
+  p.debts=[{kind:'loan',title:'Test',id:'d',rate:0,limit:null,opening:9000}];
+  p.rules=[{...expense,kind:'payment',target:'d'},{...expense,kind:'payment',id:'extra',target:'d',amount:5000,date:'2026-02-02',count:1}];
+  expect(forecast(p,[],'2026-02-03').rows.slice(0,3).map(r=>r.paid)).toEqual([2500,6500,0]);
+});
+it('rounds currency once and preserves dated savings history',()=>{
+  expect(converted(101,'EUR','40,5000').amount).toBe(4091);
+  expect(()=>converted(100,'USD','0')).toThrow();
+  const t:Track={kind:'saving',title:'Test',id:'t',person:'',start:'2026-01-01',due:'2026-03-01',amount:1000,currency:'GBP',
+    entries:[{date:'2026-01-15',amount:500},{date:'2026-02-01',amount:-200}]};
+  checkTrack(t);
+  expect(progress(t,'2026-01-31')).toBe(500);
+  expect(progress(t,'2026-02-01')).toBe(300);
+  expect(()=>checkTrack({...t,entries:t.entries.slice(1)})).toThrow();
+});
+
+it('changes recurring costs prospectively without extending their term',()=>{
+  const p=newPlan('2026-01');
+  const rule={...expense,count:4,skip:['2026-03']};
+  p.rules=changeSeries(rule,{...rule,date:'2026-02-28',amount:1000},'2026-02','new');
+  expect(forecast(p,[],'2026-02-01').rows.slice(0,5).map(r=>r.daily)).toEqual([2500,1000,0,1000,0]);
 });

@@ -1,12 +1,13 @@
+import {currencies,converted,type Currency} from './tracking';
 import {TemporalField} from '../ui/TemporalField';
 import {confirmAction} from '../ui/Interactions';
 import {adjacentMonth} from './MonthComparison';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {X} from 'lucide-react';
 import {amountText,cents,today} from './money';
-import {debtKinds,debtStart,monthTitle,ruleKinds,type Debt,type Plan,type Rule} from './forecast';
+import {occurs,dateOf,changeSeries,debtKinds,debtStart,monthTitle,ruleKinds,type Debt,type Plan,type Rule} from './forecast';
 
-export type Edit={type:'debt';debt?:Debt}|{type:'rule';rule?:Rule;target?:string}|{type:'salary';month:string}|{type:'settings'};
+export type Edit={type:'debt';debt?:Debt}|{type:'rule';rule?:Rule;target?:string;early?:boolean;income?:boolean}|{type:'salary';month:string}|{type:'settings'};
 type Props={plan:Plan;month:string;debts:Debt[];edit:Edit;close:()=>void;save:(next:Plan)=>Promise<void>};
 const newId=()=>crypto.randomUUID().replaceAll('-','');
 const amount=(n?:number|null)=>n==null?'':amountText(n).replace('.',',');
@@ -22,14 +23,18 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
   const lastDay=new Date(Number(dueMonth.slice(0,4)),Number(dueMonth.slice(5)),0).getDate();
   const firstDue=dueMonth+'-'+String(Math.min(+startDate.slice(8)||1,lastDay)).padStart(2,'0');
   const rule=edit.type==='rule'?edit.rule:undefined;
+  const canSplit=!!rule&&rule.date.slice(0,7)<month&&occurs(rule,month);
+  const [split,setSplit]=useState(canSplit);
+  const [currency,setCurrency]=useState<Currency>(rule?.fx?.currency??'TRY');
+  const early=edit.type==='rule'&&edit.early;
   const target=edit.type==='rule'?rule?.target??edit.target:'';
-  const [kind,setKind]=useState<Rule['kind']>(rule?.kind??(target?'payment':'fixed'));
+  const [kind,setKind]=useState<Rule['kind']>(rule?.kind??(target?'payment':edit.type==='rule'&&edit.income?'income':'fixed'));
   const [repeat,setRepeat]=useState(!rule||rule.count===1?'once':rule.count?'times':'always');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[dirty,setDirty]=useState(false);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close()},[]);
   const salary=edit.type==='salary'?edit.month:'';
   const title=salary?'Net maaş · '+monthTitle(salary):edit.type==='settings'?'Plan ayarları':
-    edit.type==='debt'?debt?'Borcu düzenle':'Borç ekle':rule?'Planı düzenle':'Hareket planla';
+    edit.type==='debt'?debt?'Borcu düzenle':'Borç ekle':rule?'Planı düzenle':early?'Erken ödeme':'Hareket planla';
   const assigned=debt&&plan.rules.some(r=>r.target===debt.id);
   const defaultDate=month===today().slice(0,7)?today():month+'-01';
   const earliest=debts.find(d=>d.id===target)?.startDate??'';
@@ -82,9 +87,10 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
           const linked=plan.debts.find(d=>d.id===value('target'));
           if(linked&&value('date')<debtStart(linked,plan))
             throw new Error('İlk tarih borcun başlangıcından önce olamaz.');
-          next.rules=replace(plan.rules,{id:rule?.id??newId(),kind,title,date:value('date'),amount:cents(value('amount')),
+          const updated:Rule={id:rule?.id??newId(),kind,title,date:value('date'),...converted(cents(value('amount')),currency,value('rate')),
             memo:value('memo'),count:repeat==='always'?0:repeat==='once'?1:num('count'),
-            target:value('target'),skip:rule?.skip??[]});
+            target:value('target'),skip:rule?.skip??[]};
+          next.rules=split&&rule?[...plan.rules.filter(r=>r.id!==rule.id),...changeSeries(rule,updated,month,newId())]:replace(plan.rules,updated);
         }
       }
       setBusy(true);await save(next);close();
@@ -130,17 +136,25 @@ export function PlanEditor({plan,month,debts,edit,close,save}:Props){
         </>}
         {assigned&&<small>Silmek için önce bağlı hareket planlarını kaldır.</small>}
       </>:<>
-        <label>Hareket adı<input name="title" autoFocus required maxLength={150} defaultValue={rule?.title??(target?debts.find(d=>d.id===target)?.title+' ödemesi':'')}/></label>
-        <label>Tür<select value={kind} onChange={e=>setKind(e.target.value as Rule['kind'])}>{Object.entries(ruleKinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-        <label>İlk tarih<TemporalField required name="date" type="date" min="1900-01-01" max="9996-12-31" defaultValue={rule?.date??(earliest>defaultDate?earliest:defaultDate)}/></label>
-        <label>Tutar (₺)<input name="amount" inputMode="decimal" required defaultValue={amount(rule?.amount)}/></label>
+        {canSplit&&<label className="fp-check"><input type="checkbox" checked={split} onChange={e=>setSplit(e.target.checked)}/> {monthTitle(month)} ve sonrasını değiştir</label>}
+        <label>Hareket adı<input name="title" autoFocus required maxLength={150} defaultValue={rule?.title??(target?debts.find(d=>d.id===target)?.title+(early?' erken ödeme':' ödemesi'):'')}/></label>
+        <label>Tür<select value={kind} onChange={e=>{
+          setKind(e.target.value as Rule['kind']);
+          if(!rule&&['utility','subscription'].includes(e.target.value))setRepeat('always');
+        }}>{Object.entries(ruleKinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+        <label>{split?'Yeni ilk tarih':'İlk tarih'}<TemporalField key={String(split)} required name="date" type="date" min="1900-01-01" max="9996-12-31" defaultValue={split&&rule?dateOf(month,+rule.date.slice(8)):rule?.date??(earliest>defaultDate?earliest:defaultDate)}/></label>
+        <label>Tutar ({currency==='TRY'?'₺':currency})<input name="amount" inputMode="decimal" required defaultValue={amount(rule?.fx?.units??rule?.amount)}/></label>
+        <label>Para birimi<select value={currency} onChange={e=>setCurrency(e.target.value as Currency)}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
+        {currency!=='TRY'&&<><label>1 {currency} kaç TL?<input key={currency} required inputMode="decimal" name="rate" defaultValue={rule?.fx?.currency===currency?rule.fx.rate/10000:''}/></label>
+        <small>Bu kur tüm tekrarlarda sabit kalır. Canlı kur alınmaz.</small></>}
+        {early&&<small>Ek ödeme kalan borcu azaltır. Sonraki taksitler kalan tutarla sınırlanır. Banka masrafları dahil değildir.</small>}
         {kind!=='income'&&<label className="fp-wide">{kind==='payment'?'Ödenecek borç':'Ödeme kaynağı'}
           <select key={kind} name="target" required={kind==='payment'} defaultValue={target??''}>
             <option value="">{kind==='payment'?choices.length?'Borç seç':'Önce Borçlar sekmesinden borç ekle':'Banka / nakit'}</option>
             {choices.map(d=><option value={d.id} key={d.id}>{d.title} · {debtKinds[d.kind]}</option>)}
           </select></label>}
-        <label>Tekrar<select value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="once">Bir kez</option><option value="times">Belirli süre</option><option value="always">Her ay</option></select></label>
-        {repeat==='times'&&<label>Kaç ay?<input name="count" required type="number" min="2" max="600" defaultValue={rule&&rule.count>1?rule.count:2}/></label>}
+        {split?<small>Önceki aylar korunur. Yeni gün ve tutar kalan tekrarlara uygulanır.</small>:<><label>Tekrar<select value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="once">Bir kez</option><option value="times">Belirli süre</option><option value="always">Her ay</option></select></label>
+        {repeat==='times'&&<label>Kaç ay?<input name="count" required type="number" min="2" max="600" defaultValue={rule&&rule.count>1?rule.count:2}/></label>}</>}
         <label className="fp-wide">Not<input name="memo" maxLength={500} defaultValue={rule?.memo}/></label>
         <small>Yalnızca tahmine eklenir. İşlemi kaydedince Planlananlar sekmesinden o ayı atlayabilirsin.</small>
       </>}

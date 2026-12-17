@@ -1,18 +1,19 @@
+import type {Fx,Track} from './tracking';
 import {adjacentMonth} from './MonthComparison';
 import type {RecordItem} from './money';
 
 export const debtKinds={card:'Kredi kartı',overdraft:'Ek hesap',loan:'Kredi',tax:'Vergi',other:'Diğer'};
-export const ruleKinds={income:'Gelir',fixed:'Sabit gider',daily:'Günlük harcama',payment:'Borç ödemesi'};
+export const ruleKinds={income:'Gelir',fixed:'Sabit gider',utility:'Fatura',subscription:'Abonelik',daily:'Günlük harcama',payment:'Borç ödemesi'};
 export type Debt={id:string;startDate?:string;title:string;kind:keyof typeof debtKinds;opening:number;limit:number|null;rate:number};
-export type Rule={id:string;title:string;kind:keyof typeof ruleKinds;date:string;amount:number;count:number;target:string;memo:string;skip:string[]};
-export type Plan={start:string;opening:number|null;payday:number;cardDay:number;autoCard:boolean;salaries:Record<string,number>;debts:Debt[];rules:Rule[]};
+export type Rule={fx?:Fx;id:string;title:string;kind:keyof typeof ruleKinds;date:string;amount:number;count:number;target:string;memo:string;skip:string[]};
+export type Plan={tracks?:Track[];start:string;opening:number|null;payday:number;cardDay:number;autoCard:boolean;salaries:Record<string,number>;debts:Debt[];rules:Rule[]};
 export type LedgerRow=Pick<RecordItem,'kind'|'id'|'payload'>&{schedule:[string,number][]};
 export type Snapshot={plan:Plan|null;ledger:LedgerRow[];digest:string};
 export const newPlan=(start:string):Plan=>({start,opening:null,payday:1,cardDay:15,autoCard:true,salaries:{},debts:[],rules:[]});
 export const monthTitle=(month:string)=>new Date(month+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
 const index=(month:string)=>Number(month.slice(0,4))*12+Number(month.slice(5,7));
 const days=(month:string)=>new Date(+month.slice(0,4),+month.slice(5,7),0).getDate();
-const dateOf=(m:string,d:number)=>m+'-'+String(Math.min(days(m),d)).padStart(2,'0');
+export const dateOf=(m:string,d:number)=>m+'-'+String(Math.min(days(m),d)).padStart(2,'0');
 const total=(values:number[])=>values.reduce((a,b)=>a+b,0);
 const sumDebt=(values:Record<string,number>)=>total(Object.values(values).map(n=>Math.max(0,n)));
 const cardId=(id:string)=>'card:'+id;
@@ -23,14 +24,26 @@ export function occurs(rule:Rule,month:string){
   return delta>=0&&(!rule.count||delta<rule.count);
 }
 
+export function changeSeries(original:Rule,next:Rule,month:string,newId:string):Rule[]{
+  const elapsed=index(month)-index(original.date);
+  if(!occurs(original,month)||elapsed<1||elapsed>600)throw Error('Bu ay için seri ayrılamıyor.');
+  const past={...original,count:elapsed,skip:original.skip.filter(m=>m<month)};
+  if(!next.date.startsWith(month))throw Error('Yeni başlangıç tarihi seçili ay içinde olmalı.');
+  const future={...next,id:newId,count:original.count?original.count-elapsed:0,
+    skip:original.skip.filter(m=>m>=month)};
+  return [past,future];
+}
+
 // Cash and credit are separate. A purchase increases the card balance once,
 // while each installment contributes only its scheduled share to the next statement.
 function ledgerFlows(ledger:LedgerRow[]){
+  const cycles=new Map<string,{closingDay:number;dueDays:number}>();
   const accounts=new Set<string>(),cards:Debt[]=[],flows:Flow[]=[];
   let missing=false;
   for(const {payload:p,id} of ledger){
     if(!('openingCents' in p))continue;
     accounts.add(id);
+    if(p.kind==='credit'&&p.card)cycles.set(cardId(id),p.card);
     if(p.kind==='credit')cards.push({id:cardId(id),title:p.title,kind:'card',opening:0,rate:0,limit:p.card?.limitCents??null});
   }
   const credit=new Set(cards.map(d=>d.id));
@@ -62,12 +75,12 @@ function ledgerFlows(ledger:LedgerRow[]){
       if(to)push(p.entryDate,'payment',p.amountCents,to);
     }
   }
-  return {cards,flows,missing};
+  return {cards,flows,missing,cycles};
 }
 
 export const debtStart=(debt:Debt,plan:Plan)=>debt.startDate??plan.start+'-01';
 export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.start){
-  const {cards,flows,missing}=ledgerFlows(ledger);
+  const {cards,flows,missing,cycles}=ledgerFlows(ledger);
   const debts=[...plan.debts,...cards];
   // Changing the visible month must never move an opening balance or restart a series.
   const currentMonth=today.slice(0,7);
@@ -105,6 +118,21 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.st
     if(f.target&&f.date.startsWith(previous)&&['daily','fixed','bill','refund'].includes(f.kind))
       due[f.target]=(due[f.target]??0)+(f.kind==='refund'?-f.amount:f.amount);
   }
+  // Statement dates belong to individual cards. Payments are applied oldest first.
+  const statements=new Map<string,Map<string,number>>();
+  for(const id of cycles.keys())statements.set(id,new Map());
+  function scheduleCard(f:Flow){
+    const cycle=cycles.get(f.target);
+    if(!cycle||!['daily','fixed','bill','refund'].includes(f.kind))return;
+    const m=f.date.slice(0,7);
+    const close=dateOf(+f.date.slice(8)>cycle.closingDay?adjacentMonth(m,1):m,cycle.closingDay);
+    const dueDate=new Date(close+'T00:00:00Z');
+    dueDate.setUTCDate(dueDate.getUTCDate()+cycle.dueDays);
+    const key=dueDate.toISOString().slice(0,10);
+    const queue=statements.get(f.target)!;
+    queue.set(key,(queue.get(key)??0)+(f.kind==='refund'?-f.amount:f.amount));
+  }
+  for(const f of flows)if(f.date.slice(0,7)<start&&f.date.slice(0,7)>=adjacentMonth(start,-4))scheduleCard(f);
   let salary=0;
   const months=Array.from({length:index(end)-index(start)+1},(_,i)=>{
     const month=adjacentMonth(start,i);
@@ -127,8 +155,9 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.st
       if(!occurs(rule,month)||rule.skip.includes(month)||(rule.target&&!(rule.target in balances)))continue;
       const date=dateOf(month,+rule.date.slice(8));
       if(date<(debtDates.get(rule.target)??''))continue;
-      events.push({date,kind:rule.kind,amount:rule.amount,title:rule.title,target:rule.target,source:'plan',rule:rule.id});
+      events.push({date,kind:rule.kind==='utility'||rule.kind==='subscription'?'fixed':rule.kind,amount:rule.amount,title:rule.title,target:rule.target,source:'plan',rule:rule.id});
     }
+    for(const event of events)scheduleCard(event);
     const startBank=bank,opening={...balances},billed:Record<string,number>={};
     const interest:Record<string,number>={},payments:Record<string,number>={};
     for(const d of debts){
@@ -136,6 +165,21 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.st
       interest[d.id]=Math.floor(base/10000)*d.rate+Math.round((base%10000)*d.rate/10000);
       payments[d.id]=0;
       const paid=total(events.filter(e=>e.target===d.id&&e.kind==='payment').map(e=>e.amount));
+      const queue=statements.get(d.id);
+      if(queue){
+        let credit=paid;
+        for(const date of [...queue.keys()].sort()){
+          if(date.slice(0,7)<month){queue.delete(date);continue}
+          const outstanding=queue.get(date)!-credit;
+          credit=Math.max(0,-outstanding);
+          if(date.startsWith(month)){
+            queue.delete(date);
+            if(plan.autoCard&&month>=plan.start&&outstanding>0)
+              events.push({date,kind:'payment',amount:outstanding,title:d.title+' · ekstre',target:d.id,source:'auto'});
+          }else queue.set(date,Math.max(0,outstanding));
+        }
+        continue;
+      }
       const auto=Math.max(0,Math.min(due[d.id]||0,opening[d.id])-paid);
       if(plan.autoCard&&auto>0&&(month>=plan.start||debtDates.has(d.id)))events.push({date:dateOf(month,plan.cardDay),kind:'payment',amount:auto,
         title:d.title+' · önceki ay',target:d.id,source:'auto'});

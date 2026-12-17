@@ -1,3 +1,5 @@
+import {Tracks} from './Tracks';
+import {FinanceAgenda} from './FinanceAgenda';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,Plus,RotateCw} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -53,6 +55,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
     save({...plan,rules:plan.rules.map(r=>r.id===rule.id?{...r,skip}:r)}).catch(e=>setError(e.message));
   }
   if(!snapshot)return error?<p role="alert">{error} <button className="text-button" onClick={()=>setReload(n=>n+1)}>Yenile</button></p>:<p role="status">Finans planı hazırlanıyor…</p>;
+  const tracking=view==='people'||view==='savings';
   const settings=view==='settings';
   const props={plan,row,data,select,edit};
   return <section className="fp" aria-busy={saving}>
@@ -70,7 +73,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
       </div>}
       <div className="fp-tools">
         <button aria-label="Planı yenile" title="Yenile" className="text-button" disabled={saving} onClick={()=>{setSnapshot(undefined);setReload(n=>n+1)}}><RotateCw size={15}/></button>
-        {settings?<button className="secondary-button" onClick={()=>edit({type:'settings'})}>Ayarları düzenle</button>:
+        {tracking?null:view==='sources'?<button className="primary-button" onClick={()=>edit({type:'rule',income:true})}>Gelir ekle</button>:settings?<button className="secondary-button" onClick={()=>edit({type:'settings'})}>Ayarları düzenle</button>:
          view==='salaries'?<button className="primary-button" onClick={()=>edit({type:'salary',month})}><Plus size={16}/> Net maaş gir</button>:
          view==='debts'?<button className="primary-button" onClick={()=>edit({type:'debt'})}><Plus size={16}/> Borç ekle</button>:
          <button className="primary-button" onClick={()=>edit({type:'rule'})}><Plus size={16}/> Hareket planla</button>}
@@ -83,7 +86,7 @@ export function PlanView({owner,view,month,select,overview}:Props){
         <div><dt>Devir ayı</dt><dd>{monthTitle(plan.start)}</dd></div>
         <div><dt>Banka devri</dt><dd>{plan.opening===null?'Otomatik · ':''}{money(plan.opening??data.calculatedOpening)}</dd></div>
         <div><dt>Maaş günü</dt><dd>{plan.payday}</dd></div>
-        <div><dt>Kart harcamaları</dt><dd>{plan.autoCard?'Sonraki ayın '+plan.cardDay+'. günü':'Otomatik ödeme tahmini kapalı'}</dd></div>
+        <div><dt>Kart harcamaları</dt><dd>{plan.autoCard?'Hesap kartlarında kesim tarihine göre, diğerlerinde sonraki ayın '+plan.cardDay+'. günü':'Otomatik ödeme tahmini kapalı'}</dd></div>
       </dl>
       <h3>Nasıl kullanılır?</h3>
       <p>Önce hesaplarını ekle. Devir ayından önceki kayıtlara da ulaşabilirsin. Devir tutarı girersen o ayın banka açılışında önceki bakiyenin yerini alır.</p>
@@ -96,10 +99,12 @@ export function PlanView({owner,view,month,select,overview}:Props){
         <summary>{month<current?'Geçmiş ay · kayıtlar ve planlar':month>current?'Gelecek ay · tahmin':'Bu ay · kayıtlar ve planlar'}</summary>
         <p>Geçmişteki planlar da hesaba katılır. Sadece gerçekleşen işlemler için Yalnızca kayıtlar sekmesini aç.</p>
         <p>Banka, nakit ve hesaba bağlanmamış hareketleri içerir. “Kira”, “Fatura” ve “Sabit gider” dışındaki harcamalar günlük gider sayılır. Günlük limit, aylık gelirden banka giderleri ve borç ödemeleri çıktıktan sonra kalanın bugünden itibaren kalan günlere bölünmesiyle hesaplanır.</p>
-        <p>Kart alışverişi borcu artırır. Otomatik tahmin açıksa önceki ayın kart harcamaları ve o aya düşen taksitler, bu ayki kart ödemeleri düşülerek plana alınır. Banka ekstresinden farklı olabilir.</p>
+        <p>Kart alışverişi borcu artırır. Otomatik tahmin açıksa hesaba bağlı kartlarda kesim ve ödeme günleri, diğer kartlarda sonraki ayın ödeme günü kullanılır. Banka ekstresinden farklı olabilir.</p>
         <p>Bugünkü tahmin vadesi gelmiş planları içerir. Maaş dışındaki planları ayrıca kaydedersen İşlemler → Planlananlar bölümünden o ayı atla.</p>
       </details>}
-      {view==='rules'?<Rules {...props} busy={saving} toggle={toggle}/>:view==='debts'?<Debts {...props}/>:
+      {tracking?<Tracks key={view} plan={plan} savings={view==='savings'} month={month} busy={saving} save={save}/>:
+       view==='agenda'?!message&&<FinanceAgenda ledger={snapshot.ledger} plan={plan} row={row} edit={edit}/>:
+       view==='rules'||view==='sources'?<Rules {...props} incomeOnly={view==='sources'} busy={saving} toggle={toggle}/>:view==='debts'?<Debts {...props}/>:
        view==='salaries'?<Salaries {...props}/>:!message&&(view==='timeline'?
         <Timeline {...props} select={m=>{select(m);overview()}}/>:<Summary {...props}/>)}
     </>}

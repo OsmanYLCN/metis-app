@@ -1,3 +1,4 @@
+import {display} from './tracking';
 import {useState} from 'react';
 import {ArrowUpRight,ChevronLeft,ChevronRight,Pencil} from 'lucide-react';
 import {adjacentMonth} from './MonthComparison';
@@ -100,6 +101,7 @@ export function Debts({data,row,edit,plan,select}:Page){
       return <section className="fp-debt-row" key={id}>
         <header><div><h3>{d.title}</h3><small>{debtKinds[d.kind]} · {start&&<><button className="text-button" onClick={()=>select(start.slice(0,7))}>{day(start)}</button> · </>}{linked?'Hesaplardan geldi':'Aylık %'+(d.rate/100).toLocaleString('tr-TR')}</small></div>
           <div className="fp-tools"><button className="text-button" onClick={()=>edit({type:'rule',target:id})}>Ödeme planla</button>
+          {d.kind==='loan'&&<button className="text-button" onClick={()=>edit({type:'rule',target:id,early:true})}>Erken ödeme</button>}
           {!linked&&<button className="text-button" onClick={()=>edit({type:'debt',debt:d})}><Pencil size={14}/> Düzenle</button>}</div>
         </header>
         <dl>{now&&<div><dt>Bugün</dt><dd>{money(now.now[id])}</dd></div>}
@@ -127,18 +129,19 @@ export function Debts({data,row,edit,plan,select}:Page){
   </>
 }
 
-export function Rules({plan,data,row,edit,toggle,busy}:Page&{toggle:(r:Rule)=>void;busy:boolean}){
+export function Rules({plan,data,row,edit,toggle,busy,incomeOnly}:Page&{incomeOnly:boolean;toggle:(r:Rule)=>void;busy:boolean}){
   const [query,setQuery]=useState(''),[kind,setKind]=useState(''),[all,setAll]=useState(true);
   const targets=new Map(data.debts.map(d=>[d.id,d.title]));
-  const rules=plan.rules.filter(r=>(all||occurs(r,row.month))&&(!kind||kind===r.kind)&&
+  const rules=plan.rules.filter(r=>(!incomeOnly||r.kind==='income')&&(all||occurs(r,row.month))&&(!kind||kind===r.kind)&&
     [r.title,r.memo,targets.get(r.target)].join(' ').toLocaleLowerCase('tr-TR').includes(query.trim().toLocaleLowerCase('tr-TR')))
     .sort((a,b)=>a.date.localeCompare(b.date));
   return <>
     <div className="fp-tools"><input type="search" aria-label="Planlarda ara" placeholder="Planlarda ara" value={query} onChange={e=>setQuery(e.target.value)}/>
-      <select aria-label="Hareket türü" value={kind} onChange={e=>setKind(e.target.value)}><option value="">Tüm türler</option>
-        {Object.entries(ruleKinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+      {!incomeOnly&&<select aria-label="Hareket türü" value={kind} onChange={e=>setKind(e.target.value)}><option value="">Tüm türler</option>
+        {Object.entries(ruleKinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>}
       <label><input type="checkbox" checked={!all} onChange={()=>setAll(!all)}/> Yalnızca seçili ay</label>
     </div>
+    {incomeOnly&&<p>Maaş dışındaki gelirlerini buraya ekle. Net maaşını Maaş değişimleri bölümünden yönet.</p>}
     <p>Hesaba ayrıca kaydettiğin hareket için o ayı atla. Diğer aylardaki tekrarlar devam eder.</p>
     {!rules.length&&<p>{plan.rules.length?'Eşleşen plan yok.':'Kira, fatura veya düzenli gelir gibi hareketleri planlayabilirsin.'}</p>}
     {rules.map(r=>{
@@ -146,6 +149,7 @@ export function Rules({plan,data,row,edit,toggle,busy}:Page&{toggle:(r:Rule)=>vo
       return <section className="fp-rule" key={r.id}>
         <div><strong>{r.title}</strong><small>{ruleKinds[r.kind]} · {r.target?targets.get(r.target)??'Hesap bulunamadı':'Banka / nakit'}</small>
         <small>{day(r.date)} · {r.count===0?'Her ay':r.count===1?'Bir kez':r.count+' ay'}{skip?' · Bu ay atlandı':''}</small>
+        {r.fx&&<small>{display(r.fx.units,r.fx.currency)} · kur {r.fx.rate/10000}</small>}
         {r.memo&&<p>{r.memo}</p>}</div><b>{money(r.amount)}</b>
         <div className="fp-tools">{active&&<button className="text-button" disabled={busy} onClick={()=>toggle(r)}>{skip?'Bu aya geri al':'Bu ayı atla'}</button>}
           <button className="text-button" disabled={busy} onClick={()=>edit({type:'rule',rule:r})}><Pencil size={14}/> Düzenle</button></div>

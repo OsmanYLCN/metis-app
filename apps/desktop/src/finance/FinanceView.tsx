@@ -11,7 +11,9 @@ export function FinanceView({view,rememberMonth,onAccount,initialMonth='',initia
  const session=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
  if(!window.__TAURI__||session.phase!=='signedIn'||session.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><h2>Finans alanın için giriş yap.</h2><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
  const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()};
- const tabs=view==='overview'?[['main','Aylık özet'],['timeline','36 aylık tablo'],['actual','Yalnızca kayıtlar']]:
+ const tabs=view==='overview'?[['main','Aylık özet'],['agenda','Finans takvimi'],['savings','Birikim'],['timeline','36 aylık tablo'],['actual','Yalnızca kayıtlar']]:
+    view==='debts'?[['main','Krediler ve kartlar'],['people','Kişisel borç ve alacak']]:
+    view==='salaries'?[['main','Maaş değişimleri'],['sources','Gelir kaynakları']]:
     view==='transactions'?[['main','Hesap hareketleri'],['rules','Planlananlar']]:[];
  const planner=mode==='rules'||(view==='overview'&&mode!=='actual')||['debts','salaries','settings'].includes(view);
  return <div className="finance-space" key={owner.projectRef+':'+owner.userId}>

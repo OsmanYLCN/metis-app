@@ -4,6 +4,15 @@
 
 **Finans → Özet** ekranı, girdiğin hesap hareketlerini ve planlarını birlikte gösterir. **Yalnızca kayıtlar** seçeneğiyle tahminleri dışarıda bırakabilirsin. Metis banka hesabına bağlanmaz ve ödeme başlatmaz.
 
+## Günlük takip
+
+- **Özet → Finans takvimi** içinde ayın hareketlerini, kart kesimlerini, ödemeleri ve hedef tarihlerini süzebilirsin. Bir planın adına tıklayarak düzenleyebilirsin.
+- **Maaşlar → Gelir kaynakları** bölümüne maaşın dışındaki gelirlerini ekle. **İşlemler → Planlananlar** içinde fatura ve abonelikler başlangıçta aylık tekrarlanır. Tekrarı değiştirebilirsin.
+- Düzenli bir tutar değiştiğinde değişikliğin başladığı ayı seç ve planı düzenle. Seçili aydan itibaren değiştirme seçeneği önceki ayları korur. Kısa bir ayda yeni ilk tarihi kontrol et. Bu gün sonraki tekrarlarda da kullanılır.
+- **Borçlar → Kişisel borç ve alacak** altında kişi, vade ve tutarı gir. Parça parça ödeme veya tahsilat ekle. **Özet → Birikim** içinde hedef oluştur, para ekle veya çek. Hareket geçmişinden hatalı girişi silebilirsin. Bu iki takip hesap bakiyesini ve net durum tahminini değiştirmez. Gerçek para hareketini hesaplarında ayrıca kaydet.
+- Takiplerde TRY, USD, EUR, GBP, CHF, CAD ve AUD kullanabilirsin. Dövizli bir hareket planında bir birimin TL karşılığını elle gir. Plan bu kurla TL'ye çevrilir. Hesap defteri TL olarak kalır.
+- Kredide **Erken ödeme** ek bir ödeme planlar. Kalan taksitler borçla sınırlıdır. Bankanın kapama komisyonu veya günlük faiz hesabı modellenmez.
+
 ## Geçmişe ve geleceğe bak
 
 - Ayı ve yılı ayrı seçebilir veya oklarla aylar arasında gezinebilirsin. **Bu ay** seni bugüne getirir.
@@ -36,7 +45,7 @@ Taksit planını değiştirmek için borcun altındaki tarih ve tutara tıkla. E
 | Net durum | Banka bakiyesine varsa alacak bakiyesi eklenir ve toplam borç çıkarılır. |
 | Günlük limit | Aylık gelirden sabit giderler, borç ödemeleri ve günlük harcamalar çıkarılır. Pozitif kalan tutar içinde bulunduğun ay için bugün dahil kalan gün sayısına, gelecek aylar için ayın toplam gün sayısına bölünür. Geçmiş aylarda limit sıfırdır. |
 | Borç faizi | Ay başındaki pozitif borç üzerinden hesaplanıp ay sonunda eklenir. Ay içinde başlayan borçta ilk kısmi ay için faiz eklenmez. |
-| Kart ödemesi | Kart alışverişi borcu hemen artırır. Ödeme tahmini açıksa önceki ayın harcamaları ve ilgili taksitlerden bu ay kaydettiğin kart ödemeleri düşülür. |
+| Kart ödemesi | Kart alışverişi borcu hemen artırır. Hesaba bağlı kartlarda harcama ve taksitler kesim gününe kadar o ekstreye, sonrasında bir sonraki ekstreye girer. Tahmini ödeme kesime kartın ödeme süresi eklenerek bulunur. Kayıtlı ödemeler düşülür. Elle eklenen kart borçlarında genel ödeme günü kullanılır. |
 
 **Hesaplar** bölümündeki kartlar hesaba zaten dahildir. Hesaplanan ekstre ve tahminler yalnızca girdiğin bilgilere dayanır. Gerçek ekstre, bordro ve asgari ödeme tutarlarını ilgili kurumdan kontrol et.
 

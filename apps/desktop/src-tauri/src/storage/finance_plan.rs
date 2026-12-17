@@ -8,6 +8,24 @@ use std::{collections::{HashMap,HashSet},path::Path};
 struct Plan {
     start: String, opening: Option<i64>, payday: u8, card_day: u8, #[serde(rename="autoCard")] _auto_card: bool,
     salaries: HashMap<String,u64>, debts: Vec<Debt>, rules: Vec<Rule>,
+    #[serde(default)]
+    tracks: Vec<Track>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Track {
+    id:String, kind:String, title:String, person:String, currency:String,
+    start:String, due:String, amount:u64, entries:Vec<Movement>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Movement {
+    date:String, amount:i64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fx {
+    currency:String, units:u64, rate:u64,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,13 +37,14 @@ struct Debt {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rule {
-    id:String,title:String,kind:String,date:String,amount:u64,count:u16,target:String,memo:String,skip:Vec<String>,
+    id:String,title:String,kind:String,date:String,amount:u64,count:u16,target:String,memo:String,skip:Vec<String>, fx:Option<Fx>,
 }
 const LIMIT:u64=999_999_999_999;
 fn bad()->TaskError{TaskError::InvalidInput}
 fn month(s:&str)->bool{s.len()==7 && inbox::valid_day(&format!("{s}-01"))}
 fn name(s:&str)->bool{!s.trim().is_empty()&&s.chars().count()<=150&&!s.chars().any(char::is_control)}
 
+fn foreign(code:&str)->bool{matches!(code,"USD"|"EUR"|"GBP"|"CHF"|"CAD"|"AUD")}
 fn validate(value:&Value)->Result<(),TaskError>{
     let p:Plan=serde_json::from_value(value.clone()).map_err(|_|bad())?;
     if !(1..=31).contains(&p.payday)||!(1..=31).contains(&p.card_day)||!month(&p.start)
@@ -38,11 +57,33 @@ fn validate(value:&Value)->Result<(),TaskError>{
             ||d.limit.is_some_and(|n|n>LIMIT)||d.rate>10000
             ||!matches!(d.kind.as_str(),"card"|"loan"|"overdraft"|"tax"|"other"){return Err(bad())}
     }
+    if p.tracks.len()>500{return Err(bad())}
+    for t in &p.tracks {
+        if !planning::id(&t.id)||!ids.insert(&t.id)||!name(&t.title)
+            ||!matches!(t.kind.as_str(),"owe"|"claim"|"saving")
+            ||if t.kind=="saving"{!t.person.is_empty()}else{!name(&t.person)}
+            ||(t.currency!="TRY"&&!foreign(&t.currency))||t.amount==0||t.amount>LIMIT
+            ||!inbox::valid_day(&t.start)||!inbox::valid_day(&t.due)||t.start>t.due
+            ||t.start.as_str()<"1900-01-01"||t.due.as_str()>"9996-12-31"||t.entries.len()>2000{return Err(bad())}
+        let mut balance=0i64;
+        let mut previous=&t.start;
+        for e in &t.entries {
+            if &e.date<previous||!inbox::valid_day(&e.date)||e.date.as_str()>"9996-12-31"
+                ||e.amount==0||e.amount.unsigned_abs()>LIMIT||(e.amount<0&&t.kind!="saving"){return Err(bad())}
+            previous=&e.date;
+            balance+=e.amount;
+            if balance<0||balance>t.amount as i64{return Err(bad())}
+        }
+    }
     for r in &p.rules {
+        if let Some(f)=&r.fx {
+            if !foreign(&f.currency)||f.units==0||f.units>LIMIT||f.rate==0||f.rate>1_000_000_000
+                ||(f.units as u128*f.rate as u128+5000)/10000!=r.amount as u128{return Err(bad())}
+        }
         if !planning::id(&r.id)||!ids.insert(&r.id)||!name(&r.title)||r.memo.chars().count()>500
             ||!inbox::valid_day(&r.date)||r.amount==0||r.amount>LIMIT||r.count>600
             ||r.skip.len()>600||r.skip.iter().any(|m|!month(m))
-            ||!matches!(r.kind.as_str(),"income"|"fixed"|"daily"|"payment"){return Err(bad())}
+            ||!matches!(r.kind.as_str(),"income"|"fixed"|"subscription"|"utility"|"daily"|"payment"){return Err(bad())}
         if r.target.is_empty() {
             if r.kind=="payment"{return Err(bad())}
         } else if r.kind=="income"||!(r.target.strip_prefix("card:").is_some_and(planning::id)
@@ -100,6 +141,11 @@ fn plan_scope_conflict_and_backup(){
     assert!(validate(&backdated).is_err());
     backdated["debts"][0].as_object_mut().unwrap().remove("startDate");
     assert!(validate(&backdated).is_ok());
+    let mut p=p;
+    p["tracks"]=json!([{"id":"11111111111111111111111111111111","title":"Test","kind":"claim","person":"Test","start":"2026-01-01","due":"2026-01-02","currency":"EUR","amount":100,"entries":[{"date":"2026-01-01","amount":50}]}]);
+    let mut invalid=p.clone();
+    invalid["tracks"][0]["entries"][0]["amount"]=json!(101);
+    assert!(validate(&invalid).is_err());
     run(&path,&owner,Some(p.clone()),expected).unwrap();
     assert!(run(&path,&owner,Some(p.clone()),expected).is_err());
     assert!(run(&path,&other,None,None).unwrap()["plan"].is_null());
