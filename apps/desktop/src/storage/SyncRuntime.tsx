@@ -4,13 +4,14 @@ import {loginStore} from '../identity/login';
 import {loginSettings} from '../identity/config';
 import {checkHealth} from '../api/health';
 import {localCommit} from './localCommit';
-import {native,syncNow,type SyncStatus} from './sync';
+import {startFileSync} from '../files/fileSync';
+import {native,syncNow,resetSweep,type SyncStatus} from './sync';
 import type {TaskOwner} from '../tasks/client';
 
 type Phase='local'|'syncing'|'offline'|'waiting'|'service'|'session'|'paused'|'conflict'|'checked';
 const labels:Record<Phase,string>={
   local:'Cihaza kaydedildi', syncing:'Eşitleniyor', offline:'Çevrimdışı',
-  waiting:'Eşitleme bekliyor', service:'Yerel hizmete ulaşılamıyor', session:'Yerel oturum', paused:'Kurtarma bekliyor',
+  waiting:'Eşitleme bekliyor', service:'Hizmete ulaşılamıyor', session:'Yerel oturum', paused:'Kurtarma bekliyor',
   conflict:'İnceleme gerekiyor', checked:'Eşitleme etkin'
 };
 const stateEvent='metis-sync-phase';
@@ -51,6 +52,8 @@ export function SyncRuntime(){
  useEffect(()=>{
   if(!window.__TAURI__||!user||!project)return;
   const owner={projectRef:project,userId:user};
+  const files=localOnly?null:startFileSync(owner);
+  let retryAt=0;
   let stopped=false,busy=false,again=false,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
   let controller:AbortController|null=null;
   const online=()=>!localOnly&&navigator.onLine!==false;
@@ -59,7 +62,7 @@ export function SyncRuntime(){
     if(stopped)return;
     if(!online()){describe(owner,navigator.onLine===false?'offline':'session');return}
     if(busy){again=true;return}
-    timer=setTimeout(()=>void tick(),delay);
+    timer=setTimeout(()=>void tick(),Math.max(delay,retryAt-Date.now()));
   }
   async function tick(){
     if(stopped||busy||!online())return;
@@ -70,7 +73,7 @@ export function SyncRuntime(){
     try{
       const status=await native<SyncStatus>('sync_status',{owner});
       if(!valid())return;
-      if(status.paused){describe(owner,'paused');return}
+      if(status.paused){files?.stop();describe(owner,'paused');return}
       describe(owner,'syncing');
       // Upgrade both legacy switches, including accounts that only ever read the cloud.
       if(!status.receiving)await native('merge_receive',{owner,enabled:true});
@@ -84,26 +87,28 @@ export function SyncRuntime(){
         native<{pending:number;conflicts:number;uncertain:number}>('delivery_status',{owner})
       ]);
       if(!valid())return;
-      failures=0;
+      failures=0;retryAt=0;
+      if(result.more||result.sent>=100)again=true;
+      if(!result.more&&!after.paused)files?.wake();
       const conflict=after.mergeConflicts||after.rejected||result.rejected||tasks.conflicts;
       const pending=after.pending||tasks.pending||tasks.uncertain||again;
       describe(owner,after.paused?'paused':conflict?'conflict':pending?'local':'checked');
-      if(result.sent>=100)again=true;
     }catch{
       if(valid()){
-        failures=Math.min(failures+1,5);
+        failures=Math.min(failures+1,6);
+        retryAt=Date.now()+Math.min(180000,5000*2**(failures-1))+Math.floor(Math.random()*1000);
         const available=await checkHealth(request.signal).then(()=>true,()=>false);
         if(valid())describe(owner,available?'waiting':'service');
       }
     }finally{
       busy=false;controller=null;
-      schedule(again?900:failures?Math.min(180000,5000*2**failures):30000);
+      schedule(failures?0:again?900:30000);
     }
   }
   const wake=()=>schedule(100);
   const changed=()=>{describe(owner,online()?'local':'offline');schedule(850)};
-  const offline=()=>{clearTimeout(timer);controller?.abort();describe(owner,'offline')};
-  const settings=()=>{controller?.abort();wake()};
+  const offline=()=>{files?.stop();retryAt=0;clearTimeout(timer);controller?.abort();describe(owner,'offline')};
+  const settings=()=>{files?.stop();resetSweep(owner);retryAt=0;controller?.abort();wake()};
   window.addEventListener('online',wake);
   window.addEventListener('focus',wake);
   window.addEventListener('offline',offline);
@@ -112,7 +117,7 @@ export function SyncRuntime(){
   window.addEventListener('metis-sync-settings',settings);
   schedule(100);
   return()=>{
-    stopped=true;clearTimeout(timer);controller?.abort();
+    files?.dispose();resetSweep(owner);stopped=true;clearTimeout(timer);controller?.abort();
     window.removeEventListener('online',wake);
     window.removeEventListener('focus',wake);
     window.removeEventListener('offline',offline);

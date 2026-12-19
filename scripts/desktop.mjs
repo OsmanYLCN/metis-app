@@ -1,3 +1,4 @@
+import {apiOrigin,localApi} from '../apps/desktop/src/api/origin.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,10 +26,14 @@ if (env.VITE_SUPABASE_URL || env.VITE_SUPABASE_PUBLISHABLE_KEY) {
     origin = url.origin;
   } catch { throw new Error('Invalid public Supabase configuration. See apps/desktop/.env.example.'); }
 }
+const api=apiOrigin(env.VITE_METIS_API_URL,preview);
+const remote=api!==localApi;
+if(remote&&!origin)throw Error('Central API requires a Supabase project.');
 const base = JSON.parse(readFileSync(new URL('../apps/desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
 const security = {};
 for (const key of ['csp', 'devCsp']) {
   security[key] = origin ? base.app.security[key].replace("connect-src 'self'", `connect-src 'self' ${origin}`) : base.app.security[key];
+  if(remote)security[key]=security[key].replace(localApi,api);
 }
 const cli = fileURLToPath(new URL('../node_modules/@tauri-apps/cli/tauri.js', import.meta.url));
 const config = { app: { security } };
@@ -50,7 +55,10 @@ if (command === 'build') args.push('--no-bundle');
 // Only the published executable and the public issuer are embedded. Never copy
 // an API project directory, local settings or the developer's user secrets.
 const runtime = { ...process.env };
-if (preview) {
+if(remote){
+  delete runtime.METIS_API_BINARY;
+  delete runtime.METIS_API_ISSUER;
+} else if (preview) {
   delete runtime.METIS_API_BINARY;
   delete runtime.METIS_API_ISSUER;
   runtime.CARGO_TARGET_DIR = fileURLToPath(new URL('../work/preview-target', import.meta.url));

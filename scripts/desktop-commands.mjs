@@ -18,7 +18,7 @@ export function checkDesktopCommands(main = read('src/main.rs'), build = read('b
   const declared = new Set(Array.from(commands.matchAll(/"(\w+)"/g), match => match[1]));
   const allowed = new Set(capability.permissions);
   const missing = [];
-  for (const name of handlers.replace(/\/\/[^\n]*/g, '').split(',').map(s => s.trim()).filter(Boolean)) {
+  for (const name of handlers.replace(/\/\/[^\n]*/g, '').split(',').map(s => s.trim().split('::').at(-1)).filter(Boolean)) {
     if (!declared.has(name)) missing.push(name + ' in build.rs');
     const permission = 'allow-' + name.replaceAll('_', '-');
     if (!allowed.has(permission)) missing.push(permission + ' in local-storage.json');

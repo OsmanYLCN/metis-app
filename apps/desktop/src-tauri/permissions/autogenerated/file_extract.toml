@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-extract"
+description = "Enables the file_extract command without any pre-configured scope."
+commands.allow = ["file_extract"]
+
+[[permission]]
+identifier = "deny-file-extract"
+description = "Denies the file_extract command without any pre-configured scope."
+commands.deny = ["file_extract"]

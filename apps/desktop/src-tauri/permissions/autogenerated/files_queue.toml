@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-files-queue"
+description = "Enables the files_queue command without any pre-configured scope."
+commands.allow = ["files_queue"]
+
+[[permission]]
+identifier = "deny-files-queue"
+description = "Denies the files_queue command without any pre-configured scope."
+commands.deny = ["files_queue"]

@@ -2,12 +2,12 @@ import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 const mocks=vi.hoisted(()=>({send:vi.fn(),read:vi.fn(),tasks:vi.fn(),invoke:vi.fn()}));
 vi.mock('../identity/login',()=>({loginStore:{sendWorkspace:mocks.send,readChanges:mocks.read},WorkspaceConflictError:class extends Error{}}));
 vi.mock('../tasks/sync',()=>({syncPendingTasks:mocks.tasks}));
-import {syncNow,downloadCloud,deliverWorkspace} from './sync';
+import {resetSweep,syncNow,downloadCloud,deliverWorkspace} from './sync';
 import {WorkspaceConflictError} from '../identity/login';
 const owner={projectRef:'test-project',userId:'11111111-1111-4111-8111-111111111111'};
 const op={entity:'note',id:'a'.repeat(32),operationId:'b'.repeat(32),action:'update',expectedRevision:1,payload:{}};
 beforeEach(()=>{
- vi.resetAllMocks();vi.stubGlobal('window',{__TAURI__:{core:{invoke:mocks.invoke}},dispatchEvent:vi.fn()});
+ resetSweep(owner);vi.resetAllMocks();vi.stubGlobal('window',{__TAURI__:{core:{invoke:mocks.invoke}},dispatchEvent:vi.fn()});
  mocks.tasks.mockResolvedValue({sent:0,remaining:0});mocks.send.mockResolvedValue(2);
  mocks.invoke.mockImplementation(async name=>name==='sync_status'?{enabled:true,paused:false}:name==='sync_pending'?[]:name==='sync_scan'?{nextOffset:0,queued:0}:undefined);
 });
@@ -81,4 +81,30 @@ it('receive-only mode never sends or scans outgoing records',async()=>{
  mocks.invoke.mockImplementation(async (name,args)=>name==='sync_status'?{enabled:false,receiving:true,paused:false}:name==='inbox_status'?{cursor:''}:name==='inbox_stage'?{cursor:args.page.nextCursor}:name==='merge_run'?{applied:2,conflicts:1,nextOffset:0}:undefined);
  await expect(syncNow(owner,new AbortController().signal,true)).resolves.toEqual({sent:0,rejected:0,received:2,conflicts:1});
  expect(mocks.tasks).not.toHaveBeenCalled();expect(mocks.send).not.toHaveBeenCalled();
+});
+
+it('resumes large pulls from the durable cursor before sending and skips clean re-merges',async()=>{
+ let cursor='';
+ mocks.invoke.mockImplementation(async (name,args)=>{
+  if(name==='sync_status')return {enabled:true,receiving:true,paused:false};
+  if(name==='inbox_status')return {cursor};
+  if(name==='inbox_stage'){cursor=args.page.nextCursor;return {cursor}}
+  if(name==='merge_run')return {applied:1,conflicts:0,deferred:0,nextOffset:0};
+  if(name==='sync_pending')return [];
+  if(name==='sync_scan')return {nextOffset:0,queued:0};
+ });
+ mocks.read.mockImplementation(async (_,c)=>({items:[{}],nextCursor:String(Math.min(9,Number(c)+1)),hasMore:Number(c)<8}));
+ const signal=new AbortController().signal;
+ expect((await syncNow(owner,signal,true)).more).toBe(true);
+ expect(cursor).toBe('8');
+ expect(mocks.tasks).not.toHaveBeenCalled();
+ expect((await syncNow(owner,signal,true)).received).toBe(1);
+ expect((await syncNow(owner,signal,true)).received).toBe(0);
+ expect(mocks.invoke.mock.calls.filter(([name])=>name==='merge_run')).toHaveLength(1);
+});
+it('stops an unchanging continuation cursor',async()=>{
+ mocks.invoke.mockResolvedValue({cursor:'same'});
+ mocks.read.mockResolvedValue({items:[],nextCursor:'same',hasMore:true});
+ await expect(downloadCloud(owner,new AbortController().signal)).rejects.toThrow();
+ expect(mocks.read).toHaveBeenCalledTimes(1);
 });

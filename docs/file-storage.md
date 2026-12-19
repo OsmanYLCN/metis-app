@@ -1,6 +1,6 @@
 # Dosyaları kullanma ve bulut kurulumu
 
-13 Aralık 2026 · v0.63.0. Yerel dosyalar için R2 hesabı gerekmez. Bu sürümde yeni bir SQL kurulumu yok.
+Pre 0.94.0 · Yerel dosyalar için R2 hesabı gerekmez. H2 ek SQL gerektirmez.
 
 ## Dosyalar ekranı
 
@@ -54,7 +54,13 @@ Kapatmak için aynı komutu `-Disable` ile çalıştır, API'yi yeniden başlat.
 
 Anahtarlar API'nin bu Windows kullanıcısına ait .NET User Secrets alanında saklanır; Git ve masaüstü uygulamasının içine girmez. User Secrets geliştirme depolamasıdır, şifreli kasa değildir. Üretim sunucusu anahtarlarının yerleşimi Paket 9 kapsamındadır. İstemci R2'ye doğrudan erişmediği için bucket CORS veya public URL gerekmez.
 
-## Yükleme, indirme ve kesinti
+## Otomatik aktarım
+
+**Ayarlar → Veri ve yedekler → Dosya içerikleri** bölümünde otomatik yüklemeyi ve indirmeyi ayrı ayrı açabilirsin. Tercihler başlangıçta kapalıdır ve mevcut dosyaları da kapsar. Yalnızca bulut bilgileri doğrulanmış, etkin ve çakışmasız dosyalar aktarılır. Otomatik aktarım için özel R2 deposu gerekir. Uygulama açıkken eksik parçalar bağlantı geri geldiğinde tamamlanır. Bir dosyanın beklemesi görev ve not eşitlemesini durdurmaz.
+
+[Merkezi sunucu kurulumu ve kabul adımları](central-api.md)
+
+## Elle yükleme, indirme ve kesinti
 
 Önce bağlı notu normal eşitlemeyle gönder. **Bulut aktarımı → Buluta yükle**, gerekli üst klasör ve dosya bilgilerini mevcut kayıt sürümü/çakışma kurallarıyla gönderir; ardından eksik içerik parçalarını yükler. Dosya adı değişince içerik yeniden yüklenmez. İlerleme cihazda kalıcıdır. Durdur, bağlantı kesilmesi, sayfadan çıkma veya uygulamayı kapatmadan sonra aynı düğme yalnızca eksik parçaları tamamlar; uygulama kapalıyken otomatik devam etmez.
 

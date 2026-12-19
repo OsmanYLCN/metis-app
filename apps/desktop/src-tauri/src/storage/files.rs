@@ -28,6 +28,36 @@ fn valid_ack(p:&Value,v:&Value)->bool{
  parts.iter().all(|n|n.as_u64().is_some_and(|n|n<total as u64&&seen.insert(n)))
 }
 fn record(db:&Connection,o:&TaskOwner,kind:&str,id:&str)->Result<Value,TaskError>{let p=local(db,o,kind,id)?.ok_or(TaskError::NotFound)?;let parts=db.query("SELECT part,hash FROM file_chunks WHERE project_ref=?1 AND user_id=?2 AND id=?3 ORDER BY part",&[&o.project_ref,&o.user_id,id])?.iter().filter_map(|r|{let n=r[0].parse::<usize>().ok()?;if p["chunks"][n]==r[1]{Some(n)}else{None}}).collect::<Vec<_>>();let uploaded=db.query("SELECT uploaded FROM file_jobs WHERE project_ref=?1 AND user_id=?2 AND id=?3",&[&o.project_ref,&o.user_id,id])?.first().map(|r|serde_json::from_str::<Value>(&r[0]).map_err(|_|bad())).transpose()?.unwrap_or(json!([]));if !valid_ack(&p,&uploaded){return Err(bad())}Ok(json!({"kind":kind,"id":id,"payload":p,"digest":inbox::digest(&p)?,"parts":parts,"uploaded":uploaded}))}
+// Page over acknowledged manifests. Never let a transfer publish a draft or resolve a conflict.
+pub fn queue(path:&Path,o:&TaskOwner,after:&str)->Result<Value,TaskError>{
+ o.validate()?;
+ if !after.is_empty()&&!planning::id(after){return Err(bad())}
+ let cache=inbox::open(path)?;
+ let ct=Transaction::begin(&cache)?;
+ let(db,_)=connect(path)?;
+ let tx=Transaction::begin(&db)?;
+ super::backup::ensure_send_allowed(&db,o)?;
+ let rows=db.query("SELECT f.id,b.snapshot FROM file_records f
+   JOIN cloud_bindings b ON b.project_ref=f.project_ref AND b.user_id=f.user_id AND b.entity='file' AND b.id=f.id
+   WHERE f.project_ref=?1 AND f.user_id=?2 AND f.kind='file' AND f.id>?3
+   ORDER BY f.id LIMIT 51",&[&o.project_ref,&o.user_id,after])?;
+ let mut items=Vec::new();
+ for row in rows.iter().take(50){
+  let snapshot:Value=serde_json::from_str(&row[1]).map_err(|_|bad())?;
+  if !snapshot["deletedAt"].is_null(){continue}
+  let r=record(&db,o,"file",&row[0])?;
+  if r["payload"]["lifecycle"]!="active"||super::outbound::project_payload("file",&snapshot)?!=r["payload"]{continue}
+  let count=r["payload"]["chunks"].as_array().ok_or_else(bad)?.len();
+  let direction=if r["parts"].as_array().ok_or_else(bad)?.len()<count{"down"}
+    else if r["uploaded"].as_array().ok_or_else(bad)?.len()<count{"up"}else{continue};
+  let blocked=cache.query("SELECT id FROM sync_conflicts WHERE project=?1 AND user_id=?2 AND entity='file' AND id=?3
+    UNION ALL SELECT id FROM outbound WHERE project=?1 AND user_id=?2 AND entity='file' AND id=?3",
+    &[&o.project_ref,&o.user_id,&row[0]])?;
+  if blocked.is_empty(){items.push(json!({"id":row[0],"digest":r["digest"],"direction":direction}));}
+ }
+ tx.commit()?;ct.commit()?;
+ Ok(json!({"items":items,"next":if rows.len()>50{rows[49][0].as_str()}else{""}}))
+}
 pub fn get(path:&Path,o:&TaskOwner,kind:&str,id:&str)->Result<Value,TaskError>{o.validate()?;if !matches!(kind,"file"|"folder")||!planning::id(id){return Err(bad())}let(db,_)=connect(path)?;record(&db,o,kind,id)}
 pub fn save(path:&Path,o:&TaskOwner,kind:&str,id:&str,expected:&str,p:&Value)->Result<Value,TaskError>{
  o.validate()?;if !planning::id(id)||!valid(kind,p){return Err(bad())}let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let old=local(&db,o,kind,id)?;
@@ -159,6 +189,31 @@ pub(super) fn validate_storage(db:&Connection,o:&TaskOwner)->Result<(),TaskError
   chunk(&second.db(),&o,&id,0,Some(&chunk(&path,&o,&id,0,None).unwrap())).unwrap();assert_eq!(get(&second.db(),&o,"file",&id).unwrap()["parts"],json!([0]));chunk(&second.db(),&o,&id,1,Some(&chunk(&path,&o,&id,1,None).unwrap())).unwrap();assert_eq!(verify(&second.db(),&o,&id).unwrap(),data);
   let(db,_)=connect(&path).unwrap();let snapshot=backup::collect(&db,&o).unwrap();let tx=Transaction::begin(&db).unwrap();backup::install(&db,&o,&snapshot).unwrap();tx.commit().unwrap();assert_eq!(verify(&path,&o,&id).unwrap(),data);assert_eq!(get(&path,&o,"file",&id).unwrap()["uploaded"],json!([0]));
   let mut p=r["payload"].clone();p["title"]=json!("renamed.bin");let saved=save(&path,&o,"file",&id,r["digest"].as_str().unwrap(),&p).unwrap();p["sha256"]=json!("0".repeat(64));assert!(save(&path,&o,"file",&id,saved["digest"].as_str().unwrap(),&p).is_err());assert_eq!(verify(&path,&o,&id).unwrap(),data);
+ }
+ #[test]
+ fn transfer_queue_requires_current_owned_manifest(){
+  let t=Temp::new();let path=t.db();let o=owner();let id="f".repeat(32);
+  let r=ingest(&path,&o,&id,"sample.txt",b"abc",None,None).unwrap();
+  let digest=r["digest"].as_str().unwrap();
+  let op=outbound::prepare(&path,&o,"file",&id,digest,"","").unwrap();
+  assert_eq!(queue(&path,&o,"").unwrap()["items"],json!([]));
+  outbound::acknowledge(&path,&o,"file",&id,&op.operation_id,1).unwrap();
+  assert_eq!(queue(&path,&o,"").unwrap()["items"][0]["direction"],"up");
+  assert_eq!(queue(&path,&o,&id).unwrap()["items"],json!([]));
+  let cache=inbox::open(&path).unwrap();
+  cache.query("INSERT INTO sync_conflicts VALUES(?1,?2,'file',?3,'dependency')",&[&o.project_ref,&o.user_id,&id]).unwrap();
+  assert_eq!(queue(&path,&o,"").unwrap()["items"],json!([]));
+  cache.query("DELETE FROM sync_conflicts WHERE id=?1",&[&id]).unwrap();
+  let other=TaskOwner{project_ref:o.project_ref.clone(),user_id:"22222222-2222-4222-8222-222222222222".into()};
+  assert_eq!(queue(&path,&other,"").unwrap()["items"],json!([]));
+  ack(&path,&o,&id,Some(0)).unwrap();
+  assert_eq!(queue(&path,&o,"").unwrap()["items"],json!([]));
+  let(db,_)=connect(&path).unwrap();
+  db.query("DELETE FROM file_chunks WHERE id=?1",&[&id]).unwrap();
+  assert_eq!(queue(&path,&o,"").unwrap()["items"][0]["direction"],"down");
+  let mut trash=r["payload"].clone();trash["lifecycle"]=json!("trashed");
+  save(&path,&o,"file",&id,digest,&trash).unwrap();
+  assert_eq!(queue(&path,&o,"").unwrap()["items"],json!([]));
  }
  #[test]fn folders_links_ownership_and_delivery(){
   let t=Temp::new();let path=t.db();let o=owner();let a="a".repeat(32);let b="b".repeat(32);let id="c".repeat(32);let p=json!({"title":"Folder","parentId":null,"lifecycle":"active"});let root=save(&path,&o,"folder",&a,"",&p).unwrap();let mut child=p.clone();child["parentId"]=json!(a);save(&path,&o,"folder",&b,"",&child).unwrap();let mut cycle=p.clone();cycle["parentId"]=json!(b);assert!(save(&path,&o,"folder",&a,root["digest"].as_str().unwrap(),&cycle).is_err());

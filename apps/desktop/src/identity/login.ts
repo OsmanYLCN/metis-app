@@ -109,8 +109,9 @@ export class LoginStore {
     try {
       const response=await requestOnline(`${API_URL}/api/v1/workspace/${op.entity}/${op.id}/operations`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({operationId:op.operationId,action:op.action,expectedRevision:op.expectedRevision,payload:op.payload}),signal:AbortSignal.any([signal,AbortSignal.timeout(20000)]),credentials:'omit',cache:'no-store',redirect:'error'});
       if(!active())throw new LoginError('Oturum değişti. Gönderim kaydı korundu.');
-      if(response.status===409||response.status===404){
+      if(response.status===409||response.status===404||response.status===400){
         const error:unknown=await response.json();
+        if(active()&&response.status===400&&isObject(error)&&error.code==='invalid_workspace_write')throw new WorkspaceConflictError('Sunucu bu kaydı kabul etmedi. Veri ve yedekler bölümünden kaydı incele.');
         if(!active())throw new LoginError('Oturum değişti. Gönderim kaydı korundu.');
         if(isObject(error)&&((response.status===409&&error.code==='workspace_conflict')||(response.status===404&&['workspace_not_found','task_project_not_found'].includes(String(error.code)))))throw new WorkspaceConflictError('Bulut sürümü veya bağlı proje değişti; sunucu bu isteği reddetti. Reddedilen isteği kaldırıp bulut kopyasını karşılaştırabilirsin.');
         throw new LoginError('Bulut işlemiyle çatışma var. Sonuç kesinleşmedi; aynı gönderim korunuyor.');
@@ -482,7 +483,7 @@ export class LoginStore {
           const token = (saved&&'refresh_token' in saved?saved.refresh_token:this.refreshToken);
           const unreachable = offline() || error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError');
           if (unreachable && grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
-          throw new LoginError('Metis hesap servisine ulaşılamadı. Yerel API bağlantısını kontrol edip tekrar dene.');
+          throw new LoginError('Metis hesap servisine ulaşılamadı. API bağlantısını kontrol edip tekrar dene.');
         }
         if (status.status !== 'verificationConfigured' || status.issuer !== this.config.issuer)
           throw new LoginError('Uygulama ve hesap servisi aynı projeye bağlı değil. Bağlantı ayarlarını kontrol et.');

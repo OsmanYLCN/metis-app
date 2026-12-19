@@ -97,3 +97,9 @@
 .profile-form input {min-width:0;width:100%;padding:0 12px;height:40px;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:8px}
 .profile-form .primary-button {min-height:40px}
 .profile-form p {margin-top:10px}
+
+.file-sync-settings {display:grid;gap:10px;min-width:0;margin:18px 0;padding:0;border:0}
+.file-sync-settings legend {padding:0 0 6px;font-size:15px;font-weight:600}
+.file-sync-settings label {display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.file-sync-settings input[type=checkbox] {margin:0;width:16px;height:16px;accent-color:var(--text)}
+.file-sync-settings p {margin:0;font-size:14px;line-height:1.5}

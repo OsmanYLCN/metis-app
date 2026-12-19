@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.93.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.94.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -22,7 +22,7 @@ Görseller Windows arayüzünden örnek kayıtlarla alındı. Tam boyutta incele
 
 Elinde yapılandırılmış bir `Metis.exe` varsa Windows’ta **WebView2** ve **ASP.NET Core Runtime 10** kurulu olmalı. Kaynak koddan başlıyorsan [geliştirici kurulumuna](#geliştirici-kurulumu) geç.
 
-1. **Metis’i aç.** Yerel API arka planda otomatik başlar. Ayrı bir terminal açman gerekmez.
+1. **Metis’i aç.** Standart sürüm yerel hizmeti otomatik başlatır. Merkezi sürüm doğrudan sunucuya bağlanır. Ayrı bir terminal açman gerekmez.
 2. **Giriş yap** veya **Hesap oluştur** ile kaydol. İlk girişte internet gerekir. E-posta doğrulaması istenirse gelen bağlantıyı açıp Metis’e dön.
 3. **Hızlı ekle** ile bir görev oluştur ve bugünün tarihini seç. Görevin hem görev listende hem takvimde görünür.
 4. **Genel bakış → Bölümleri düzenle** ile görmek istediğin bölümleri seç ve sırala. **Ayarlar → Sol menü** ile sık kullandığın sayfaları öne al.
@@ -170,7 +170,7 @@ Metis değişikliklerini önce bu cihazdaki SQLite veritabanına kaydeder. **Ben
 Uygulama açıkken bağlantı geri geldiğinde, yapılandırılmış bulut hizmetleriyle desteklenen kayıtlar ve silmeler otomatik eşitlenir. Çakışmaları **Ayarlar → Veri ve yedekler** bölümünde inceleyebilirsin. Uygulamayı tamamen kapatırsan eşitleme ve otomasyonlar sonraki açılışa kadar durur.
 
 - **Finans planları** yerel yedeğe girer. Hesap hareketlerinden ayrı olarak Plan ayarları bölümünde isteğe bağlı bulut eşitlemesini açabilirsin.
-- **Dosya bilgileri** eşitlenebilir. İçeriği Dosyalar ekranından ayrıca yükler veya indirirsin. Canlı R2 bağlantısı varsayılan olarak kapalıdır.
+- **Dosya bilgileri** eşitlenebilir. İçerikleri Dosyalar ekranından elle aktarabilir veya **Ayarlar → Veri ve yedekler** üzerinden otomatik yükleme ve indirmeyi ayrı ayrı açabilirsin. İki seçenek de başlangıçta kapalıdır.
 - **Asistan geçmişi** paylaşım izni vermedikçe yerel kalır. Görünüm tercihleri ve Windows bildirim ayarları da cihaza özeldir.
 
 | Yedek | Ne zaman kullanılır? |
@@ -226,11 +226,13 @@ Supabase projesinde e-posta ve parola ile girişi etkinleştir. [Hesap güvenli�
 npm.cmd run desktop
 ```
 
-Bu komut masaüstü uygulamasını yerel API ile birlikte başlatır. Rust araçlarını bu çalışma alanındaki `work/rust` dizinine kurduysan aynı PowerShell oturumunda önce `. ./scripts/use-workspace-rust.ps1` çalıştır.
+Bu komut varsayılan ayarlarla masaüstü uygulamasını yerel API ile birlikte başlatır. Rust araçlarını bu çalışma alanındaki `work/rust` dizinine kurduysan aynı PowerShell oturumunda önce `. ./scripts/use-workspace-rust.ps1` çalıştır.
 
 Tarayıcıda yalnızca arayüzü geliştirmek için `npm.cmd run dev` ile [Vite önizlemesini](http://127.0.0.1:1420) açabilirsin. Yerel dosya ve SQLite işlemleri Tauri gerektirir. API’yi bağımsız çalıştırmak için `npm.cmd run dev:api` kullan. [Sağlık denetimi](http://127.0.0.1:5080/health) yalnızca API sürecinin yanıt verdiğini gösterir.
 
 ### 4. Bulut eşitlemesini bağla
+
+Birden fazla kullanıcıya dağıtım için [merkezi API rehberine](docs/central-api.md) bak. `VITE_METIS_API_URL` boşsa mevcut yerel hizmet çalışır. Merkezi pakette veritabanı ve dosya deposu parolaları yalnızca sunucuda tutulur.
 
 Giriş ayarları kullanıcı kimliğini doğrular. Ortak veri deposu için PostgreSQL şemasını ve API’nin okuma ve yazma rollerini ayrıca yapılandır. [SQL dosyalarını](services/api/Database/Migrations) numara sırasıyla incele ve yalnızca eksik geçişleri uygula.
 

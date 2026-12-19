@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
 import {downloadCloud,native,syncEvent,getSyncActivity,type SyncStatus,type SyncActivity} from './sync';
 
+import {FileSyncSettings} from '../files/FileSyncSettings';
+import {centralApi} from '../api/health';
 type Preview={digest:string;cloudRecords:number;different:number;localOnly:number};
 export function SyncPanel({owner,onChange}:{owner:TaskOwner;onChange:()=>Promise<void>}){
  const [status,setStatus]=useState<SyncStatus|null>(null),[preview,setPreview]=useState<Preview|null>(null);
@@ -23,8 +25,9 @@ export function SyncPanel({owner,onChange}:{owner:TaskOwner;onChange:()=>Promise
  return <article className="panel" aria-busy={busy}>
   <h3>Otomatik eşitleme</h3>
   <p>Değişiklikler önce bu cihaza kaydedilir. Bağlantı kurulduğunda kayıtlar ve silmeler hesabınla eşitlenir. Aynı alan iki yerde değiştiğinde hangi sürümün kalacağını sen seçersin.</p>
-  <p>Dosya içeriklerinin aktarımını Dosyalar bölümünden yönetebilirsin. Yalnızca paylaşım izni verdiğin sohbetler eşitlenir.</p>
+  <p>Bağlantı · {centralApi?'Merkezi sunucu':'Bu cihazdaki hizmet'}. Sohbetler ve finans planı için ayrıca izin vermen gerekir.</p>
   {status&&<p>{status.pending} bekleyen işlem · {status.rejected} reddedilen işlem · {status.mergeConflicts} çakışma</p>}
+  <FileSyncSettings key={owner.projectRef+':'+owner.userId} owner={owner}/>
   {status?.paused&&<div>
    <h4>Yedekten dönüşü uzlaştır</h4>
    <p>Gönderim kilitli. Önce mevcut durumun şifreli güvenlik yedeği alınır; eski görev gönderim geçmişi yeniden kurulmak üzere ayrılır. Sonra bulutun tamamı okunur. Bu işlem buluta yazmaz.</p>

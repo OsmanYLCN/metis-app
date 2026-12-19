@@ -50,13 +50,13 @@ pub fn scan(path:&Path,o:&TaskOwner,offset:u32)->Result<Scan,TaskError>{
    Ok(_)=>queued+=1,Err(TaskError::Conflict|TaskError::NotFound)=>{},Err(e)=>return Err(e)
   }
  }
- // A bounded sweep; queued deletes disappear from this list and the next sweep continues.
- for i in outbound::removed(path,o,0)?{
+ let (removed,more_bindings)=outbound::removed_page(path,o,offset)?;
+ for i in removed{
   match outbound::prepare_delete(path,o,&i.entity,&i.id,&i.digest){
    Ok(_)=>queued+=1,Err(TaskError::Conflict|TaskError::NotFound)=>{},Err(e)=>return Err(e)
   }
  }
- Ok(Scan{next_offset:if count==50{offset+50}else{0},queued})
+ Ok(Scan{next_offset:if count==50||more_bindings{offset+50}else{0},queued})
 }
 fn no_uncertain(db:&Connection,cache:&Connection,o:&TaskOwner)->Result<(),TaskError>{
  if !cache.query("SELECT id FROM outbound WHERE project=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?.is_empty()

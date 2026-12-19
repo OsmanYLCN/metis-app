@@ -60,11 +60,16 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 - [x] **G3 · Pre 0.92.0** Windows ve uygulama içi bildirimler, erteleme, sessiz saatler, tekrarlar, günlük ve haftalık özetler, ödeme ve belge hatırlatmaları. Google Calendar ve Outlook eşitlemesi, izin ve bağlantı hatalarının yönetimi.
   - [Kurulum ve kapsam](notifications-calendar.md) · Dış takvimden otomatik yenileme ve seçili tek seferlik etkinliği izinle dışarı kopyalama. Kopyalar bağımsızdır. Canlı Google ve Microsoft hesaplarıyla doğrulama bekliyor.
 
+## Son kurulumda yapılacaklar
+
+- [ ] Özel SMTP sağlayıcısını bağla. Şu anda Supabase e-posta şablonlarının düzenlenmesini kilitliyor. [Hesap güvenliği rehberindeki](account-security.md) kurtarma kodunu Reset Password şablonuna ekle. Gerçek test hesabıyla teslimi, kod girişini, parola değişimini ve TOTP ile yeni girişi doğrula. Bu adım tamamlanana kadar kodla parola kurtarma kullanıma hazır değil.
+
 ## H · 0.96.0 · Hesap, güvenlik ve bulut
 
 - [x] **H1 · Pre 0.93.0** Parola sıfırlama ve değiştirme, e-posta değişimi, doğrulamayı yeniden gönderme, hesap silme, cihaz listesi ve uzaktan çıkış. İki aşamalı doğrulama, Windows Hello, otomatik kilit ve yerel PIN.
   - [Kurulum, kapsam ve doğrulama](account-security.md) · 0024 ve kurtarma e-postası şablonu gerekir. Canlı hesaplarla ve Windows Hello destekli donanımla doğrulama bekliyor.
-- [ ] **H2** Merkezi API, bağımsız kullanıcılar, tüm desteklenen modüllerde otomatik eşitleme, çevrimdışı kuyruk, güvenli dosya aktarımı, çakışmalar, silmeler, büyük veri ve yeniden deneme.
+- [x] **H2 · Pre 0.94.0** Merkezi API, bağımsız kullanıcılar, tüm desteklenen modüllerde otomatik eşitleme, çevrimdışı kuyruk, güvenli dosya aktarımı, çakışmalar, silmeler, büyük veri ve yeniden deneme.
+  - [Merkezi hizmet ve kapsam](central-api.md) · Kod ve yerel kontroller tamamlandı. Sunucu yayını, canlı R2, iki fiziksel cihaz ve hesap ayrımı kabulü J2’de. Dosya içerikleri için yükleme ve indirme ayrı izinlerle açılır.
 - [ ] **H3** Yerel şifreleme, hesap ayrımı, anahtar saklama, sunucu erişimleri, otomatik şifreli yedek ve geri yükleme, bütünlük, hesap dışa aktarımı, kurtarma, güvenli günlükler, gizlilik ve saklama süreleri.
 
 ## I · 0.99.0 · Performans ve kullanım

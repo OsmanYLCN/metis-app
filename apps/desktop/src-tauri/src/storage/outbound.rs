@@ -89,14 +89,29 @@ pub fn acknowledge(path:&Path,o:&TaskOwner,entity:&str,id:&str,operation:&str,re
 #[serde(rename_all="camelCase")]
 pub struct Removed{pub entity:String,pub id:String,pub title:String,pub digest:String}
 pub fn removed(path:&Path,o:&TaskOwner,offset:u32)->Result<Vec<Removed>,TaskError>{
- o.validate()?;if offset>100000{return Err(TaskError::InvalidInput)}let cache=inbox::open(path)?;let ct=Transaction::begin(&cache)?;let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let mut result=Vec::new();
- let rows=db.query("SELECT entity,id,snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity<>'task' ORDER BY entity,id",&[&o.project_ref,&o.user_id])?;
+ if offset>100000{return Err(TaskError::InvalidInput)}
+ let mut result=Vec::new();
+ let mut start=0;
+ loop{
+  let (page,more)=removed_page(path,o,start)?;
+  result.extend(page);
+  if !more||result.len()>=offset as usize+50{break}
+  start+=50;
+ }
+ Ok(result.into_iter().skip(offset as usize).take(50).collect())
+}
+// Advance by examined bindings even if an earlier delete is blocked by a dependency.
+pub(super) fn removed_page(path:&Path,o:&TaskOwner,offset:u32)->Result<(Vec<Removed>,bool),TaskError>{
+ o.validate()?;
+ let cache=inbox::open(path)?;let ct=Transaction::begin(&cache)?;let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let mut result=Vec::new();
+ let rows=db.query("SELECT entity,id,snapshot FROM cloud_bindings WHERE project_ref=?1 AND user_id=?2 AND entity<>'task' ORDER BY entity,id LIMIT 50 OFFSET ?3",&[&o.project_ref,&o.user_id,&offset.to_string()])?;
+ let more=rows.len()==50;
  for r in rows{if !kind(&r[0])||r[0]=="taskPlan"{continue}let p:Value=serde_json::from_str(&r[2]).map_err(|_|TaskError::InvalidInput)?;
  if !p["deletedAt"].is_null()||inbox::local(&db,o,&r[0],&r[1],&p)?.is_some(){continue}
  if !cache.query("SELECT id FROM outbound WHERE project=?1 AND user_id=?2 AND entity=?3 AND id=?4",&[&o.project_ref,&o.user_id,&r[0],&r[1]])?.is_empty(){continue}
  result.push(Removed{entity:r[0].clone(),id:r[1].clone(),title:p.get("title").or_else(||p.get("category")).and_then(Value::as_str).unwrap_or("").into(),digest:inbox::digest(&p)?});
  }
- tx.commit()?;ct.commit()?;Ok(result.into_iter().skip(offset as usize).take(50).collect())
+ tx.commit()?;ct.commit()?;Ok((result,more))
 }
 pub fn prepare_delete(path:&Path,o:&TaskOwner,entity:&str,id:&str,digest:&str)->Result<Operation,TaskError>{
  o.validate()?;if !kind(entity)||entity=="taskPlan"{return Err(TaskError::InvalidInput)}let cache=inbox::open(path)?;let ct=Transaction::begin(&cache)?;let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;super::backup::ensure_send_allowed(&db,o)?;

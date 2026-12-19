@@ -393,6 +393,12 @@
           "markdownDescription": "Enables the device_lock command without any pre-configured scope."
         },
         {
+          "description": "Enables the directory_items command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-directory-items",
+          "markdownDescription": "Enables the directory_items command without any pre-configured scope."
+        },
+        {
           "description": "Enables the events_commit command without any pre-configured scope.",
           "type": "string",
           "const": "allow-events-commit",
@@ -441,6 +447,18 @@
           "markdownDescription": "Enables the events_save command without any pre-configured scope."
         },
         {
+          "description": "Enables the file_drop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-file-drop",
+          "markdownDescription": "Enables the file_drop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the file_extract command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-file-extract",
+          "markdownDescription": "Enables the file_extract command without any pre-configured scope."
+        },
+        {
           "description": "Enables the files_ack command without any pre-configured scope.",
           "type": "string",
           "const": "allow-files-ack",
@@ -475,6 +493,12 @@
           "type": "string",
           "const": "allow-files-list",
           "markdownDescription": "Enables the files_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the files_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-files-queue",
+          "markdownDescription": "Enables the files_queue command without any pre-configured scope."
         },
         {
           "description": "Enables the files_save command without any pre-configured scope.",
@@ -729,6 +753,12 @@
           "markdownDescription": "Enables the notifications_set command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-bookmark",
+          "markdownDescription": "Enables the open_bookmark command without any pre-configured scope."
+        },
+        {
           "description": "Enables the outbound_ack command without any pre-configured scope.",
           "type": "string",
           "const": "allow-outbound-ack",
@@ -973,6 +1003,12 @@
           "type": "string",
           "const": "allow-tasks-set-planning",
           "markdownDescription": "Enables the tasks_set_planning command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the time_entries command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-time-entries",
+          "markdownDescription": "Enables the time_entries command without any pre-configured scope."
         },
         {
           "description": "Enables the tracking_data command without any pre-configured scope.",
@@ -1263,6 +1299,12 @@
           "markdownDescription": "Denies the device_lock command without any pre-configured scope."
         },
         {
+          "description": "Denies the directory_items command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-directory-items",
+          "markdownDescription": "Denies the directory_items command without any pre-configured scope."
+        },
+        {
           "description": "Denies the events_commit command without any pre-configured scope.",
           "type": "string",
           "const": "deny-events-commit",
@@ -1311,6 +1353,18 @@
           "markdownDescription": "Denies the events_save command without any pre-configured scope."
         },
         {
+          "description": "Denies the file_drop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-file-drop",
+          "markdownDescription": "Denies the file_drop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the file_extract command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-file-extract",
+          "markdownDescription": "Denies the file_extract command without any pre-configured scope."
+        },
+        {
           "description": "Denies the files_ack command without any pre-configured scope.",
           "type": "string",
           "const": "deny-files-ack",
@@ -1345,6 +1399,12 @@
           "type": "string",
           "const": "deny-files-list",
           "markdownDescription": "Denies the files_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the files_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-files-queue",
+          "markdownDescription": "Denies the files_queue command without any pre-configured scope."
         },
         {
           "description": "Denies the files_save command without any pre-configured scope.",
@@ -1599,6 +1659,12 @@
           "markdownDescription": "Denies the notifications_set command without any pre-configured scope."
         },
         {
+          "description": "Denies the open_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-bookmark",
+          "markdownDescription": "Denies the open_bookmark command without any pre-configured scope."
+        },
+        {
           "description": "Denies the outbound_ack command without any pre-configured scope.",
           "type": "string",
           "const": "deny-outbound-ack",
@@ -1843,6 +1909,12 @@
           "type": "string",
           "const": "deny-tasks-set-planning",
           "markdownDescription": "Denies the tasks_set_planning command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the time_entries command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-time-entries",
+          "markdownDescription": "Denies the time_entries command without any pre-configured scope."
         },
         {
           "description": "Denies the tracking_data command without any pre-configured scope.",

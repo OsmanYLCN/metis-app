@@ -4,7 +4,7 @@ import type {TaskOwner} from '../tasks/client';
 
 export type SyncStatus={enabled:boolean;receiving:boolean;mergeConflicts:number;paused:boolean;pending:number;rejected:number;recovering:boolean};
 export type Operation={entity:string;id:string;operationId:string;action:string;expectedRevision:number;payload:unknown};
-export type SyncReport={sent:number;rejected:number;received:number;conflicts:number};
+export type SyncReport={more?:boolean;sent:number;rejected:number;received:number;conflicts:number};
 export const syncEvent='metis-sync-status';
 export async function native<T>(command:string,args:Record<string,unknown>):Promise<T>{
  return await window.__TAURI__!.core.invoke(command,args) as T;
@@ -30,6 +30,11 @@ export function deliverWorkspace(owner:TaskOwner,op:Operation,signal:AbortSignal
 }
 const running=new Map<string,Promise<SyncReport>>();
 const offsets=new Map<string,number>();
+const merged=new Map<string,string>();
+export function resetSweep(owner:TaskOwner){
+ const key=owner.projectRef+':'+owner.userId;
+ offsets.delete(key);merged.delete(key);
+}
 export function syncNow(owner:TaskOwner,signal:AbortSignal,automatic=false,receiveOnly=false):Promise<SyncReport>{
  const key=owner.projectRef+':'+owner.userId;
  const current=running.get(key);if(current)return current;
@@ -52,17 +57,24 @@ async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:b
  const initial=await native<SyncStatus>('sync_status',{owner});
  const pull=async()=>{
   await active('receive');
-  await downloadCloud(owner,signal);
+  const frontier=await downloadCloud(owner,signal,undefined,automatic?8:Infinity);
+  if(frontier.more)return true;
+  // Only a fully applied, conflict-free frontier can be skipped on the next poll.
+  if(automatic&&frontier.cursor&&merged.get(key)===frontier.cursor)return false;
+  merged.delete(key);
+  let deferred=0;
   const before=received;
   let offset=0;conflicts=0;
   do{
    await active('receive');
-   const r=await native<{applied:number;conflicts:number;nextOffset:number}>('merge_run',{owner,offset});
-   received+=r.applied;conflicts+=r.conflicts;offset=r.nextOffset;
+   const r=await native<{applied:number;conflicts:number;deferred:number;nextOffset:number}>('merge_run',{owner,offset});
+   deferred+=r.deferred??0;received+=r.applied;conflicts+=r.conflicts;offset=r.nextOffset;
   }while(offset!==0);
+  if(!conflicts&&!deferred&&automatic&&!signal.aborted)merged.set(key,frontier.cursor);
   if(received>before)window.dispatchEvent(new Event('metis-workspace-updated'));
+  return false;
  };
- if(initial.receiving||receiveOnly)await pull();
+ if((initial.receiving||receiveOnly)&&await pull())return {sent,rejected,received,conflicts,more:true};
  if(receiveOnly||(automatic&&!initial.enabled))return {sent,rejected,received,conflicts};
  const deliver=async()=>{
   const pending=await native<Operation[]>('sync_pending',{owner});
@@ -90,17 +102,20 @@ async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:b
   if(attempted<100){await active('send');const tasks=await syncPendingTasks(owner,signal,100-attempted);sent+=tasks.sent;attempted+=tasks.attempted??tasks.sent;}
   if(scan.nextOffset===0&&scan.queued===0)break;
  }
- if(initial.receiving&&(sent||rejected))await pull();
- return {sent,rejected,received,conflicts};
+ const catchingUp=initial.receiving&&(sent||rejected)&&await pull();
+ const more=catchingUp||attempted>=100||offsets.get(key);
+ return {sent,rejected,received,conflicts,...(more?{more:true}:{})};
 }
-export async function downloadCloud(owner:TaskOwner,signal:AbortSignal,onProgress?:(count:number)=>void){
+export async function downloadCloud(owner:TaskOwner,signal:AbortSignal,onProgress?:(count:number)=>void,maxPages=Infinity){
  let current=await native<{cursor:string}>('inbox_status',{owner});let count=0;
- for(;;){
+ for(let pages=1;;pages++){
   if(signal.aborted)throw new Error('İndirme durduruldu. Alınan sayfalar korunuyor.');
   const page=await loginStore.readChanges(owner,current.cursor,signal);
   if(signal.aborted)throw new Error('İndirme durduruldu.');
+  const previous=current.cursor;
   current=await native<{cursor:string}>('inbox_stage',{owner,expected:current.cursor,page});
   const summary=page as {items:unknown[];hasMore:boolean};count+=summary.items.length;onProgress?.(count);
-  if(!summary.hasMore)return;
+  if(summary.hasMore&&current.cursor===previous)throw new Error('Eşitleme ilerlemedi. Son kontrol noktası korunuyor.');
+  if(!summary.hasMore||pages>=maxPages)return {more:summary.hasMore,cursor:current.cursor};
  }
 }

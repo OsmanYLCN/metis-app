@@ -1,3 +1,5 @@
+import {apiOrigin,localApi} from './origin.mjs';
+import {isPreview} from '../distribution';
 import { requestOnline } from './network';
 export type Health = {
   status: 'Healthy';
@@ -5,18 +7,18 @@ export type Health = {
   scope: 'process-only';
 };
 
-export const API_URL = 'http://127.0.0.1:5080';
+export const API_URL = apiOrigin(import.meta.env.VITE_METIS_API_URL,isPreview);
+export const centralApi = API_URL !== localApi;
 
-// Foundation has one local endpoint. Remote configuration arrives with authentication.
 export async function checkHealth(signal?: AbortSignal): Promise<Health> {
   const response = await requestOnline(`${API_URL}/health`, {
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
       : AbortSignal.timeout(4000),
-    cache: 'no-store',
+    cache: 'no-store', redirect: 'error',
     credentials: 'omit',
   });
-  if (!response.ok) throw new Error('API erişilemiyor.');
+  if (!response.ok) throw new Error('Bağlantı hizmetine ulaşılamıyor.');
   const body: unknown = await response.json();
   if (
     typeof body !== 'object' || body === null ||

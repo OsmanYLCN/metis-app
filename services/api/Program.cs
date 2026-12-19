@@ -7,7 +7,26 @@ using PersonalOS.Api.Modules.Identity;
 using PersonalOS.Api.Modules.Tasks;
 
 var desktop = Environment.GetEnvironmentVariable("METIS_DESKTOP_API") == "1";
+var central = Environment.GetEnvironmentVariable("METIS_CENTRAL_API") == "1";
 var builder = WebApplication.CreateBuilder(args);
+if (central)
+{
+    var config = builder.Configuration;
+    var host = config["AllowedHosts"];
+    if (desktop || !builder.Environment.IsProduction()
+        || string.IsNullOrWhiteSpace(host) || !host.Contains('.') || Uri.CheckHostName(host) != UriHostNameType.Dns
+        || config["Identity:Provider"] != "Supabase"
+        || config["CentralTasks:Provider"] != "PostgreSql"
+        || config["CentralTaskWriter:Provider"] != "PostgreSql"
+        || config.GetValue<bool>("CentralTasks:AllowLocalDevelopment")
+        || config.GetValue<bool>("CentralTaskWriter:AllowLocalDevelopment")
+        || config["FileStorage:Provider"] is not ("Disabled" or "R2")
+        || config.GetSection("Kestrel:Endpoints").Exists())
+        throw new InvalidOperationException("Invalid central API settings. See docs/central-api.md.");
+    // TLS terminates at the same-host reverse proxy. Do not expose raw Kestrel or trust forwarded headers.
+    builder.WebHost.UseUrls("http://127.0.0.1:5080");
+    builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+}
 if (desktop)
 {
     // The desktop child runs independently of the working directory and launchSettings.
@@ -29,7 +48,7 @@ builder.Services.AddHealthChecks()
     .AddCheck("process", () => HealthCheckResult.Healthy());
 
 // The packaged desktop only needs the Windows webview origin.
-string[] origins = desktop && !builder.Environment.IsDevelopment()
+string[] origins = (central || desktop) && !builder.Environment.IsDevelopment()
     ? ["http://tauri.localhost"]
     : ["http://127.0.0.1:1420", "http://localhost:1420", "http://127.0.0.1:4173", "http://tauri.localhost"];
 builder.Services.AddCors(options => options.AddPolicy("LocalDesktop", policy =>
@@ -39,7 +58,20 @@ builder.Services.AddCors(options => options.AddPolicy("LocalDesktop", policy =>
 
 var app = builder.Build();
 app.UseExceptionHandler();
-if (desktop || app.Environment.IsDevelopment()) app.UseCors("LocalDesktop");
+if (central)
+{
+    app.Use(async (context, next) =>
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return Task.CompletedTask;
+        });
+        await next(context);
+    });
+}
+if (central || desktop || app.Environment.IsDevelopment()) app.UseCors("LocalDesktop");
 app.MapIdentityFoundation();
 app.MapTasksFoundation();
 app.MapChangeFeed();

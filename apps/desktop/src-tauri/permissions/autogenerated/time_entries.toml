@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-time-entries"
+description = "Enables the time_entries command without any pre-configured scope."
+commands.allow = ["time_entries"]
+
+[[permission]]
+identifier = "deny-time-entries"
+description = "Denies the time_entries command without any pre-configured scope."
+commands.deny = ["time_entries"]
