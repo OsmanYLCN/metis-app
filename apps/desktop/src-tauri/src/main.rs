@@ -494,13 +494,20 @@ async fn files_chunk(app:tauri::AppHandle,owner:TaskOwner,id:String,part:usize,c
 async fn files_ack(app:tauri::AppHandle,owner:TaskOwner,id:String,part:Option<usize>)->Result<(),TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::ack(&path,&owner,&id,part)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 
 #[tauri::command]
-async fn automations_list(app:tauri::AppHandle,owner:TaskOwner,offset:u32)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::automations::list(&path,&owner,offset)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn automations_list(app:tauri::AppHandle,owner:TaskOwner,offset:u32,status:Option<String>,rule:Option<String>)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::automations::filtered(&path,&owner,offset,status.as_deref().unwrap_or(""),rule.as_deref().unwrap_or(""))).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 
 #[tauri::command]
 async fn automations_save(app:tauri::AppHandle,owner:TaskOwner,id:String,digest:String,payload:serde_json::Value)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::automations::save(&path,&owner,&id,&digest,&payload)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 
 #[tauri::command]
-async fn automations_run(app:tauri::AppHandle,owner:TaskOwner,id:Option<String>,digest:Option<String>,preview:bool,automatic:bool)->Result<serde_json::Value,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::automations::run(&path,&owner,id.as_deref(),digest.as_deref(),preview,automatic)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn automations_run(app:tauri::AppHandle,owner:TaskOwner,id:Option<String>,digest:Option<String>,preview:bool,automatic:bool,draft:Option<serde_json::Value>,ticket:Option<String>)->Result<serde_json::Value,TaskError>{
+ let path=data_path(&app)?;
+ tauri::async_runtime::spawn_blocking(move||{
+  if automatic{return Err(TaskError::InvalidInput)}
+  let id=id.ok_or(TaskError::InvalidInput)?;
+  if let Some(p)=draft{if !preview{return Err(TaskError::InvalidInput)}return storage::automations::simulate(&path,&owner,&id,&p)}
+  storage::automations::reviewed(&path,&owner,&id,&digest.ok_or(TaskError::InvalidInput)?,preview,ticket.as_deref())
+ }).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 
 #[tauri::command]
 async fn automations_settings(app:tauri::AppHandle,owner:TaskOwner,enabled:bool)->Result<(),TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::automations::settings(&path,&owner,enabled)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}

@@ -1,0 +1,22 @@
+.automations-board :is(.automation-consent,.automation-editor,.automation-library,.automation-history) {padding:0;min-width:0}
+.automations-board .automation-consent {display:grid;gap:6px}
+.automations-board small {font-size:13px;color:var(--muted);line-height:1.6}
+.automations-board .automation-templates {gap:6px 18px;padding:14px 0;border-block:1px solid var(--border)}
+.automations-board .automation-layout {grid-template-columns:minmax(180px,1fr) minmax(0,2.8fr);gap:28px}
+.automations-board .automation-library {gap:8px;align-content:start}
+.automations-board .automation-library label {font-size:14px}
+.automations-board .automation-tile {gap:2px;padding:10px;border:0;border-radius:6px;font-size:14px}
+.automations-board .automation-tile:is(:hover,.selected) {background:color-mix(in srgb,var(--text) 8%,transparent)}
+.automations-board .automation-editor {border-left:1px solid var(--border);padding-left:26px;scroll-margin-top:16px}
+.automations-board .automation-editor h4,.automations-board .automation-history {border-top:1px solid var(--border);padding-top:20px;margin:0}
+.automations-board .automation-editor fieldset {gap:14px;font-size:14px}
+.automations-board .automation-preview {background:none;border:0;padding:0;overflow-wrap:anywhere}
+.automations-board .automation-preview>div {border-bottom:1px solid var(--border);padding-block:12px}
+.automations-board .automation-history select {max-width:100%;font-size:14px}
+.automations-board .automation-history article {overflow-wrap:anywhere}
+@media(max-width:1050px){
+ .automations-board .automation-layout {grid-template-columns:1fr}
+ .automations-board .automation-library {grid-template-columns:repeat(2,minmax(0,1fr));max-height:240px}
+ .automations-board .automation-editor {border:0;padding:0}
+}
+@media(max-width:650px){.automations-board :is(.automation-fields,.automation-library){grid-template-columns:1fr}}

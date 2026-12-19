@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.90.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.91.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -158,6 +158,7 @@ Kayıtlı görünümler ve şablonlar bu cihazda hesabına özel saklanır. SQLi
 | **Takip** | [Ölçümler, hedefler ve raporlar](docs/tracking.md) ile günlük ve haftalık değerleri izle, rutinlerini tamamla, hedeflerini adımlara böl ve ayları veya yılları karşılaştır. |
 | **Finans** | Gelir, gider, bütçe, kart, kredi ve taksitleri izle. Geçmiş kayıtlarla gelecek 36 ayın tahminini ayrı incele. [Finans planı rehberi](docs/finance-plan.md) |
 | **Bildirimler ve otomasyonlar** | Sessiz saatleri ayarla. Görev, not ve hatırlatma oluşturan kuralları etkinleştirmeden önce önizle. |
+| **[Otomasyonlar](docs/automations.md)** | Ayarlar’dan haftalık plan hazırla, proje ilerlemesini izle veya bütçe ve fatura uyarısı kur. Kaydetmeden önce koşulu dene. |
 | **Asistan** | Üst çubuktan tek sohbeti aç. Seçtiğin kayıtları kullanarak yanıtı görev veya not taslağına dönüştür. Kaydetmeden önce gözden geçir. |
 
 **Asistan** varsayılan olarak yerel demo modunda açılır. Demo bir yapay zekâ modeli çağırmaz. [Asistan rehberinden](docs/assistant.md) Ollama, kişisel OpenAI anahtarı veya Metis sunucusu bağlantısını seçebilir, arama ve kayıt izinlerini düzenleyebilirsin.
@@ -246,6 +247,8 @@ Giriş ayarları kullanıcı kimliğini doğrular. Ortak veri deposu için Postg
 | 0019 | [Takvim hatırlatmalarını bulutta eşitleme](services/api/Database/Migrations/0019_calendar_reminders.sql) |
 | 0020 | [Görev planları, kontrol listeleri ve dosya bağlantıları](services/api/Database/Migrations/0020_task_plans.sql) |
 | 0021 | [Finans planlarını hesaplar arasında yalıtılmış olarak eşitleme](services/api/Database/Migrations/0021_finance_plans.sql) |
+| 0022 | [Asistan modelleri](services/api/Database/Migrations/0022_assistant_models.sql) |
+| 0023 | [Otomasyon koşulları ve bitiş tarihi](services/api/Database/Migrations/0023_automation_conditions.sql) |
 
 </details>
 

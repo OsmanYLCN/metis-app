@@ -65,7 +65,11 @@ fn fields(kind:&str)->Result<&'static [&'static str],TaskError>{Ok(match kind{
 pub(super) fn canonical(kind:&str,p:&Value)->Result<Value,TaskError>{
  if !p.is_object(){return Err(bad())}
  if kind=="assistant"{let v=Value::Object(fields(kind)?.iter().map(|k|Ok(((*k).into(),p.get(*k).cloned().ok_or_else(bad)?))).collect::<Result<serde_json::Map<_,_>,TaskError>>()?);super::assistant::parse(&v)?;return Ok(v)}
- if kind=="automation"{let v=Value::Object(fields(kind)?.iter().map(|k|Ok(((*k).into(),p.get(*k).cloned().ok_or_else(bad)?))).collect::<Result<serde_json::Map<_,_>,TaskError>>()?);super::automations::parse(&v)?;return Ok(v)}
+ if kind=="automation"{
+   let mut fields=fields(kind)?.iter().map(|k|Ok(((*k).into(),p.get(*k).cloned().ok_or_else(bad)?))).collect::<Result<serde_json::Map<_,_>,TaskError>>()?;
+   for key in ["threshold","endDate"]{if let Some(value)=p.get(key){fields.insert(key.into(),value.clone());}}
+   let v=Value::Object(fields);super::automations::parse(&v)?;return Ok(v)
+ }
  if matches!(kind,"file"|"folder"){let v=Value::Object(fields(kind)?.iter().map(|k|Ok(((*k).into(),p.get(*k).cloned().ok_or_else(bad)?))).collect::<Result<serde_json::Map<_,_>,TaskError>>()?);if !super::files::valid(kind,&v){return Err(bad())}return Ok(v)}
  if matches!(kind,"account"|"transfer"|"installment"){let mut out=serde_json::Map::new();for k in fields(kind)?{out.insert((*k).into(),p.get(*k).cloned().ok_or_else(bad)?);}if kind=="account"{if let Some(c)=p.get("card"){out.insert("card".into(),c.clone());}}let v=Value::Object(out);if !super::money::valid(kind,&v){return Err(bad())}return Ok(v)}
  if matches!(kind,"practice"|"checkin"){

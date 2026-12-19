@@ -55,7 +55,8 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 [Asistan rehberi](assistant.md) yerel model, kişisel anahtar, izinler ve geçmiş seçeneklerini açıklar. Eşitlenen sohbetlerde yeni sağlayıcılar ve belge metni için [0022 geçişi](../services/api/Database/Migrations/0022_assistant_models.sql) gerekir.
 
-- [ ] **G2** Kodsuz otomasyonlar, tetikleyici, koşul, işlem, zamanlama, çalışma geçmişi ve hata yönetimi. Hedef, bütçe, fatura, haftalık plan ve proje kuralları.
+- [x] **G2 · Pre 0.91.0** Kodsuz otomasyonlar, tetikleyici, koşul, işlem, zamanlama, çalışma geçmişi ve hata yönetimi. Hedef, bütçe, fatura, haftalık plan ve proje kuralları.
+  - [Kural oluşturma ve deneme](automations.md) · Yeni koşulların eşitlenmesi için [0023](../services/api/Database/Migrations/0023_automation_conditions.sql) gerekir. Otomatik çalışma cihaz bazında açılır.
 - [ ] **G3** Windows ve uygulama içi bildirimler, erteleme, sessiz saatler, tekrarlar, günlük ve haftalık özetler, ödeme ve belge hatırlatmaları. Google Calendar ve Outlook eşitlemesi, izin ve bağlantı hatalarının yönetimi.
 
 ## H · 0.96.0 · Hesap, güvenlik ve bulut
