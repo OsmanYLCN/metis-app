@@ -1,3 +1,4 @@
+using PersonalOS.Api.Modules.Tasks;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
@@ -31,12 +32,23 @@ public sealed class SupabaseBearerOptions(
                 if (identity.Provider == "Disabled") context.NoResult();
                 return Task.CompletedTask;
             },
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
                 // Only a signed, non-anonymous Supabase user token can identify an account.
                 // Do not trust user_metadata for identity or authorization.
-                if (!IsAccount(context.Principal)) context.Fail("Invalid account token.");
-                return Task.CompletedTask;
+                if (!IsAccount(context.Principal))
+                {
+                    context.Fail("Invalid account token.");
+                    return;
+                }
+                if (context.HttpContext.RequestServices.GetService<ITaskReader>() is PostgresTaskReader reader)
+                {
+                    var principal = context.Principal!;
+                    if (!Guid.TryParse(principal.FindFirst("session_id")?.Value, out var sid)
+                        || !await reader.SessionAllowed(Guid.Parse(principal.FindFirst("sub")!.Value), sid,
+                            principal.FindFirst("aal")?.Value ?? "", context.HttpContext.RequestAborted))
+                        context.Fail("Inactive session.");
+                }
             },
         };
         if (identity.Provider != "Supabase") return;

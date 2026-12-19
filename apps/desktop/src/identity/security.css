@@ -1,0 +1,24 @@
+.account-security { margin-block: 28px; }
+.account-security fieldset { border:0; margin:0; padding:0; min-width:0; }
+.account-security details { border-bottom:1px solid var(--border); padding:15px 0; }
+.account-security summary { font-weight:600; cursor:pointer; overflow-wrap:anywhere; }
+.account-security details[open]>summary { margin-bottom:16px; }
+.account-security :is(form,form fieldset,label:not(.workspace-check)) { display:grid; gap:12px; max-width:480px; margin-block:12px; }
+.account-security label:not(.workspace-check) { gap:6px; margin:0; }
+.account-security :is(input:not([type=checkbox]),select) { border:1px solid var(--border); background:var(--surface); color:inherit; padding:10px; border-radius:7px; width:100%; }
+.account-security p,.security-device small { display:block; font-size:.91rem; line-height:1.55; margin:8px 0 15px; }
+.account-security img { padding:8px; background:white; }
+.account-security code { overflow-wrap:anywhere; }
+.security-device { display:flex; justify-content:space-between; flex-wrap:wrap; margin-top:18px; align-items:center; }
+.security-response { position:sticky; bottom:12px; background:var(--surface); padding:12px; border-left:2px solid currentColor; }
+.metis-lock { position:fixed; inset:0; margin:auto; border:0; color:#fafafa; background:#191919; border-radius:12px; padding:32px; width:min(430px,92vw); }
+.metis-lock::backdrop { background:#191919; }
+.metis-lock h1 { font-size:1.65rem; margin-bottom:25px; }
+.auth-form label>.auth-input { display:flex; margin-top:8px; }
+.auth-form>.auth-submit { margin-top:20px; }
+.auth-form .auth-cancel { display:block; margin:14px auto 0; }
+
+.metis-lock { --ink:#fafafa; --base:#191919; --line:#454545; --field:#262626; --soft:#bbb; }
+.metis-lock .auth-submit { min-height:46px; border-radius:10px; background:var(--ink); color:var(--base); font-weight:600; }
+.metis-lock .auth-cancel { background:none; border:0; color:var(--soft); }
+.metis-lock button { cursor:pointer; }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-device-lock"
+description = "Enables the device_lock command without any pre-configured scope."
+commands.allow = ["device_lock"]
+
+[[permission]]
+identifier = "deny-device-lock"
+description = "Denies the device_lock command without any pre-configured scope."
+commands.deny = ["device_lock"]

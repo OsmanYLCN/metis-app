@@ -1,3 +1,4 @@
+import {SessionEnded,AccountSecurity,assurance,verifiedFactors,challenge} from './security';
 import {profileData,readProfile,type Profile} from './profile';
 import { offline, requestOnline } from '../api/network';
 import {bindDesktopSession} from '../desktop/session';
@@ -9,8 +10,8 @@ import { nativeVault, SessionVaultBusyError, type LocalLease, type SessionVault 
 
 export type LoginView =
   | { phase: 'signedOut'; message?: string; confirmation?: boolean; retrySaved?: boolean; retryClear?: boolean }
-  | { phase: 'signingIn' | 'signingOut'; restoring?: boolean }
-  | { phase: 'signedIn'; userId: string; expiresAt: number; remembered: boolean; profile?:Profile; localOnly?: boolean; welcome?:boolean };
+  | { phase: 'signingIn' | 'signingOut'; restoring?: boolean; challenge?: boolean }
+  | { phase: 'signedIn'; fresh?:boolean; userId: string; expiresAt: number; remembered: boolean; profile?:Profile; localOnly?: boolean; welcome?:boolean };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isObject(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null; }
 class LoginError extends Error { }
@@ -63,6 +64,40 @@ export class LoginStore {
       if(!response.ok){const code=isObject(value)?value.code:'';throw new LoginError(code==='assistant_daily_limit'?'Günlük kullanım sınırına ulaşıldı. Sınırlar UTC gününde yenilenir.':code==='assistant_outcome_unknown'?'İsteğin sonucu belirsiz veya hâlâ hazırlanıyor. Otomatik yeniden gönderilmedi; biraz sonra sonucu tekrar kontrol edebilirsin.':code==='assistant_request_expired'?'Bu istek önceki güne ait. Yeniden gönderilmedi. İstersen yeni bir mesaj oluştur.':code==='assistant_not_configured'?'Gerçek sağlayıcı henüz yapılandırılmadı. Demo modunu kullanabilirsin.':code==='assistant_request_changed'?'İstek içeriği değişmiş; tekrar gönderilmedi.':'Asistan isteği tamamlanamadı. Kayıt korundu; aynı isteğin sonucunu kontrol edebilirsin.');}
       return value;
     }catch(e){throw e instanceof LoginError?e:new LoginError('Bağlantı kesildi veya istek durduruldu. Gönderim gerçekleşmiş olabilir; kayıt korundu.');}
+  }
+  security(){
+    const {config,accessToken,view,generation}=this;
+    if(!config||!accessToken||view.phase!=='signedIn'||view.localOnly)throw Error('İnternete bağlanıp giriş yap.');
+    return new AccountSecurity(config,accessToken,()=>this.accessToken===accessToken&&this.generation===generation&&view.expiresAt>Date.now());
+  }
+  private checkingSession=false;
+  checkRemote = async()=>{
+    if(isPreview||this.checkingSession||offline()||this.pending||!this.accessToken||this.view.phase!=='signedIn'||this.view.localOnly)return;
+    const generation=this.generation;
+    this.checkingSession=true;
+    try{
+      await this.security().devices();
+    }catch(e){
+      // Only a definitive rejection from the scoped RPC invalidates the local lease.
+      if(e instanceof SessionEnded&&generation===this.generation)await this.signOut();
+    }finally{this.checkingSession=false}
+  };
+  private answer?: (code:string)=>void;
+  submitCode(code:string){this.answer?.(code)}
+  private waitForCode(signal:AbortSignal){
+    return new Promise<string>((resolve,reject)=>{
+      const cancel=()=>finish('');
+      const timer=setTimeout(cancel,180000);
+      const finish=(code:string)=>{
+        clearTimeout(timer);
+        signal.removeEventListener('abort',cancel);
+        this.answer=undefined;
+        if(code)resolve(code);else reject(new LoginError('Doğrulama süresi doldu. Tekrar giriş yap.'));
+      };
+      this.answer=finish;
+      signal.addEventListener('abort',cancel,{once:true});
+      this.publish({phase:'signingIn',challenge:true});
+    });
   }
   canRemember = () => !!this.vault;
   getSnapshot = () => this.view;
@@ -473,7 +508,22 @@ export class LoginStore {
       if ([400, 401, 422].includes(response.status)) throw new LoginError(grant === 'password'
         ? 'Giriş yapılamadı. E-posta, parola ve hesabının doğrulanmış olduğunu kontrol et.' : 'Kayıtlı oturum yenilenemedi. Tekrar giriş yap.');
       if (!response.ok) throw new LoginError('Hesap sağlayıcısına ulaşılamadı. Daha sonra tekrar dene.');
-      const value: unknown = await response.json();
+      let value: unknown = await response.json();
+      if(attempt!==this.generation||controller.signal.aborted)return;
+      if(isObject(value)&&typeof value.access_token==='string'&&!assurance(value.access_token)){
+        const factor=verifiedFactors(value.user)[0];
+        if(factor){
+          issuedToken=value.access_token;
+          this.clear();
+          const code=await this.waitForCode(controller.signal);
+          if(attempt!==this.generation||controller.signal.aborted)return;
+          this.publish({phase:'signingIn'});
+          try{
+            const elevated=await challenge(this.config,issuedToken,factor.id,code,controller.signal);
+            value={...elevated,user:elevated.user??value.user};
+          }catch{throw new LoginError('İkinci adım doğrulanamadı. Giriş yapıp yeni bir kod dene.')}
+        }
+      }
       if (grant === 'signup' && isObject(value) && !value.access_token && typeof value.id === 'string' && uuid.test(value.id)) {
         if (attempt === this.generation && !controller.signal.aborted) this.publish({
           phase: 'signedOut', confirmation: true,
@@ -522,7 +572,7 @@ export class LoginStore {
       issuedToken = null;
       this.refreshToken = remember ? refresh as string : null;
       this.renewAt = remember ? expiresAt - Math.min(60000, value.expires_in * 500) : expiresAt;
-      this.publish({ phase: 'signedIn', userId: user.id, expiresAt, remembered: remember, profile, welcome });
+      this.publish({ phase: 'signedIn', fresh:grant!=='refresh_token', userId: user.id, expiresAt, remembered: remember, profile, welcome });
       this.timer = setTimeout(this.checkExpiry, Math.max(0, this.renewAt - Date.now()));
     } catch (error) {
       if (attempt === this.generation) {

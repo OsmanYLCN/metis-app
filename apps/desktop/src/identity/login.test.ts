@@ -379,3 +379,33 @@ it('does not treat an unknown task conflict or a changed session as a definitive
  const expired=await store.sendOneLocalRename(operation,new AbortController().signal).catch(e=>e);
  expect(expired).not.toBeInstanceOf(TaskConflictError);expect(expired.message).toContain('Oturum');
 });
+
+it('waits for a verified TOTP session before opening the workspace',async()=>{
+ const factor={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',status:'verified',factor_type:'totp'};
+ const elevated='test.'+btoa(JSON.stringify({aal:'aal2'}))+'.signature';
+ fetcher.mockImplementation(async (url:string)=>{
+    if(url.endsWith('/status'))return json(status);
+    if(url.includes('grant_type=password'))return json({...tokenReply,user:{id:session.user.id,factors:[factor]}});
+    if(url.endsWith('/challenge'))return json({id:'test-challenge'});
+    if(url.endsWith('/verify'))return json({...tokenReply,access_token:elevated});
+    if(url.endsWith('/session'))return json(session);
+    throw Error('Unexpected request');
+ });
+ const pending=store.signIn('a@example.test','password');
+ await vi.advanceTimersByTimeAsync(1);
+ expect(store.getSnapshot()).toMatchObject({phase:'signingIn',challenge:true});
+ expect(fetcher.mock.calls.some(([url])=>url.endsWith('/session'))).toBe(false);
+ store.submitCode('012345');await pending;
+ expect(store.getSnapshot().phase).toBe('signedIn');
+ expect(fetcher.mock.calls.at(-1)?.[1].headers.Authorization).toBe('Bearer '+elevated);
+});
+
+it('only signs out on an explicit session rejection, not a connectivity failure',async()=>{
+ await store.signIn('user@example.test','password');
+ fetcher.mockRejectedValueOnce(new TypeError('offline'));
+ await store.checkRemote();
+ expect(store.getSnapshot().phase).toBe('signedIn');
+ fetcher.mockResolvedValueOnce(json({code:'P0001',message:'reauthenticate'},400));
+ await store.checkRemote();
+ expect(store.getSnapshot().phase).toBe('signedOut');
+});

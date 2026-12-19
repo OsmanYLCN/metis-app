@@ -1,3 +1,4 @@
+import {Recovery,CodePrompt} from './Recovery';
 import {isPreview} from '../distribution';
 import {cleanName} from './profile';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -29,6 +30,7 @@ function Emblem() {
 }
 
 export function LoginScreen({session}:{session:LoginView}) {
+  const [help,setHelp]=useState(false);
   const [register, setRegister] = useState(false);
   const [email,setEmail] = useState('');
   const [visible,setVisible] = useState(false);
@@ -96,7 +98,9 @@ export function LoginScreen({session}:{session:LoginView}) {
           isPreview ? 'Ön izleme · Kayıtların yalnızca bu cihazda saklanır.' :
           signup ? 'Kişisel çalışma alanını oluştur.' : 'Kişisel çalışma alanına giriş yap.'}</p>
       </header>
-      {restoring || leaving ? <div className="auth-wait" role="status">
+      {session.phase==='signingIn'&&session.challenge?<CodePrompt/>:
+       help&&!busy?<Recovery email={email} back={value=>{setEmail(value);setHelp(false);setDismissed(session);setError('')}}/>:
+       restoring || leaving ? <div className="auth-wait" role="status">
         <LoaderCircle className="spin" size={22} aria-hidden="true"/>
         {restoring && <button type="button" onClick={() => loginStore.cancel()}>Girişi iptal et</button>}
       </div> :
@@ -145,6 +149,7 @@ export function LoginScreen({session}:{session:LoginView}) {
               <>{signup?'Hesap oluştur':'Giriş yap'}<ArrowRight size={18}/></>}
           </button>
         </fieldset>
+        {!busy&&!signup&&configured&&<button type="button" className="auth-cancel" onClick={()=>setHelp(true)}>Parolamı unuttum · Doğrulama e-postası</button>}
         {busy ? <button type="button" className="auth-cancel" onClick={()=>loginStore.cancel()}>İptal et</button> :
           <p className="auth-switch">{signup?'Zaten hesabın var mı?':'Hesabın yok mu?'} <button type="button" onClick={switchMode}>{signup?'Giriş yap':'Hesap oluştur'}</button></p>}
       </form>}

@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.92.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.93.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -218,7 +218,7 @@ Supabase projenin bağlantı ekranındaki iki değeri `apps/desktop/.env.local` 
 
 Yalnızca istemciye açık değerleri kullan. `service_role`, gizli API anahtarları, oturum belirteçleri ve veritabanı parolaları `VITE_*` alanlarına veya Git’e girmemeli. [Supabase giriş ayarları](docs/supabase-local-setup.md)
 
-Supabase projesinde e-posta ve parola ile girişi etkinleştir. Yerel API, ES256 veya RS256 ile imzalanmış oturumları doğrular. `.env.local` değiştiğinde geliştirme sürecini yeniden başlat. Hazır EXE’nin yeni ayarları kullanması için yeniden derleme gerekir.
+Supabase projesinde e-posta ve parola ile girişi etkinleştir. [Hesap güvenliği kurulumunu](docs/account-security.md) tamamla. Merkezi PostgreSQL okuyucusu etkinse 0024 geçişi oturum doğrulaması için gereklidir. Yerel API, ES256 veya RS256 ile imzalanmış oturumları doğrular. `.env.local` değiştiğinde geliştirme sürecini yeniden başlat. Hazır EXE’nin yeni ayarları kullanması için yeniden derleme gerekir.
 
 ### 3. Masaüstünü çalıştır
 
@@ -249,6 +249,7 @@ Giriş ayarları kullanıcı kimliğini doğrular. Ortak veri deposu için Postg
 | 0021 | [Finans planlarını hesaplar arasında yalıtılmış olarak eşitleme](services/api/Database/Migrations/0021_finance_plans.sql) |
 | 0022 | [Asistan modelleri](services/api/Database/Migrations/0022_assistant_models.sql) |
 | 0023 | [Otomasyon koşulları ve bitiş tarihi](services/api/Database/Migrations/0023_automation_conditions.sql) |
+| 0024 | [Oturum denetimi, cihazlar ve hesap silme](services/api/Database/Migrations/0024_account_security.sql) |
 
 </details>
 

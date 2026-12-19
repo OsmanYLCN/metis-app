@@ -387,6 +387,12 @@
           "markdownDescription": "Enables the desktop_test command without any pre-configured scope."
         },
         {
+          "description": "Enables the device_lock command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-device-lock",
+          "markdownDescription": "Enables the device_lock command without any pre-configured scope."
+        },
+        {
           "description": "Enables the events_commit command without any pre-configured scope.",
           "type": "string",
           "const": "allow-events-commit",
@@ -1249,6 +1255,12 @@
           "type": "string",
           "const": "deny-desktop-test",
           "markdownDescription": "Denies the desktop_test command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the device_lock command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-device-lock",
+          "markdownDescription": "Denies the device_lock command without any pre-configured scope."
         },
         {
           "description": "Denies the events_commit command without any pre-configured scope.",

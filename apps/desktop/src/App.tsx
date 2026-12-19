@@ -1,3 +1,4 @@
+import {DeviceGate} from './identity/DeviceLock';
 import {DirectoryAlerts} from './files/DirectoryView';
 import {FinanceGate} from './finance/Privacy';
 import {usePlanCloud} from './finance/planCloud';
@@ -90,12 +91,16 @@ export function App() {
   useLayoutEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('metis-theme', theme);setThemeError(false); } catch {setThemeError(true);} }, [theme]);
   useLayoutEffect(() => {
     loginStore.start();
+    const securityTimer=window.setInterval(loginStore.checkRemote,180000);
+    window.addEventListener('online',loginStore.checkRemote);
     const clearSession = () => loginStore.suspend();
     window.addEventListener('online', loginStore.checkExpiry);
     window.addEventListener('focus', loginStore.checkExpiry);
     document.addEventListener('visibilitychange', loginStore.checkExpiry);
     window.addEventListener('pagehide', clearSession);
     return () => {
+      window.clearInterval(securityTimer);
+      window.removeEventListener('online',loginStore.checkRemote);
       window.removeEventListener('online', loginStore.checkExpiry);
       window.removeEventListener('focus', loginStore.checkExpiry);
       document.removeEventListener('visibilitychange', loginStore.checkExpiry);
@@ -106,7 +111,9 @@ export function App() {
   if (session.phase !== 'signedIn' || session.expiresAt <= Date.now() || loginSettings.kind !== 'ready') {
     return <><InteractionHost route="login"/><WindowBar/><DesktopRuntime navigate={() => {}}/><LoginScreen session={session}/></>;
   }
-  return <Workspace key={session.userId} theme={theme} setTheme={setTheme} themeError={themeError}/>;
+  return <DeviceGate key={session.userId} restored={!session.fresh} owner={{projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()}}>
+    <Workspace theme={theme} setTheme={setTheme} themeError={themeError}/>
+  </DeviceGate>;
 }
 
 function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>void;themeError:boolean}) {

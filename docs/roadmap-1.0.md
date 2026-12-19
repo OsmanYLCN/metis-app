@@ -62,7 +62,8 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 ## H · 0.96.0 · Hesap, güvenlik ve bulut
 
-- [ ] **H1** Parola sıfırlama ve değiştirme, e-posta değişimi, doğrulamayı yeniden gönderme, hesap silme, cihaz listesi ve uzaktan çıkış. İki aşamalı doğrulama, Windows Hello, otomatik kilit ve yerel PIN.
+- [x] **H1 · Pre 0.93.0** Parola sıfırlama ve değiştirme, e-posta değişimi, doğrulamayı yeniden gönderme, hesap silme, cihaz listesi ve uzaktan çıkış. İki aşamalı doğrulama, Windows Hello, otomatik kilit ve yerel PIN.
+  - [Kurulum, kapsam ve doğrulama](account-security.md) · 0024 ve kurtarma e-postası şablonu gerekir. Canlı hesaplarla ve Windows Hello destekli donanımla doğrulama bekliyor.
 - [ ] **H2** Merkezi API, bağımsız kullanıcılar, tüm desteklenen modüllerde otomatik eşitleme, çevrimdışı kuyruk, güvenli dosya aktarımı, çakışmalar, silmeler, büyük veri ve yeniden deneme.
 - [ ] **H3** Yerel şifreleme, hesap ayrımı, anahtar saklama, sunucu erişimleri, otomatik şifreli yedek ve geri yükleme, bütünlük, hesap dışa aktarımı, kurtarma, güvenli günlükler, gizlilik ve saklama süreleri.
 

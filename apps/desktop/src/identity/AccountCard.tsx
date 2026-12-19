@@ -1,3 +1,4 @@
+import {SecuritySettings} from './AccountSecurity';
 import { useSyncExternalStore,useState,useRef,useEffect,type FormEvent } from 'react';
 import {cleanName,type Profile} from './profile';
 import { ShieldCheck } from 'lucide-react';
@@ -12,7 +13,7 @@ export function AccountCard() {
     <h3>Oturum açık</h3>
     <p>{login.localOnly ? 'Yerel oturum açık. Bağlantı kurulduğunda hesabın yeniden doğrulanacak.' : login.remembered ? 'Oturumun bu Windows hesabında şifreli saklanıyor.' : 'Uygulamayı tamamen kapattığında yeniden giriş yapman gerekir.'}</p>
     <button className="text-button" onClick={() => void loginStore.signOut()}>Bu cihazdan çıkış yap</button>
-  </article></>;
+  </article><SecuritySettings/></>;
 }
 
 function ProfileForm({profile,localOnly}:{profile?:Profile;localOnly:boolean}){
