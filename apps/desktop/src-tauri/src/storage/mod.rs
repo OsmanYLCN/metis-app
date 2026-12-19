@@ -37,7 +37,7 @@ pub mod finance_plan;
 pub mod time_entries;
 pub mod directory;
 pub mod tracking;
-const VERSION: u32 = 29;
+const VERSION: u32 = 30;
 const TRACKING_MIGRATION:&str=include_str!("../../migrations/0029_tracking.sql");
 const DIRECTORY_MIGRATION:&str=include_str!("../../migrations/0028_directory.sql");
 const TIME_MIGRATION:&str=include_str!("../../migrations/0027_time_entries.sql");
@@ -274,6 +274,13 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
         connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(29,'tracking','{tracking_checksum}'); PRAGMA user_version=29;")).map_err(|_|StorageError::MigrationFailed)?;
     }
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=29 AND name='tracking'")?!=tracking_checksum{return Err(StorageError::InvalidSchema)}
+    let reminders=include_str!("../../migrations/0030_reminders.sql");
+    let reminder_checksum=format!("{:x}",Sha256::digest(reminders.replace("\r\n","\n").as_bytes()));
+    if old_version<30 {
+        connection.execute(reminders).map_err(|_|StorageError::MigrationFailed)?;
+        connection.execute(&format!("INSERT INTO schema_migrations(version,name,checksum) VALUES(30,'reminders','{reminder_checksum}'); PRAGMA user_version=30;")).map_err(|_|StorageError::MigrationFailed)?;
+    }
+    if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=30 AND name='reminders'")?!=reminder_checksum{return Err(StorageError::InvalidSchema)}
     let status = validate(connection, &checksum, VERSION)?;
     transaction.commit()?;
     Ok(status)

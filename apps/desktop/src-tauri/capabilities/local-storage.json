@@ -146,6 +146,7 @@
     "allow-desktop-retry",
     "allow-desktop-test",
     "allow-desktop-exit",
+    "allow-linked-calendar",
     "allow-assistant-device",
     "allow-tracking-data",
     "allow-assistant-list",

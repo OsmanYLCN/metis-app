@@ -4,7 +4,7 @@ use serde_json::{Value,json};
 use sha2::{Digest,Sha256};
 use std::{path::Path,collections::HashSet};
 #[path="automation_conditions.rs"]
-mod conditions;
+pub(super) mod conditions;
 fn bad()->TaskError{TaskError::InvalidInput}
 #[derive(Clone,Deserialize,Serialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]

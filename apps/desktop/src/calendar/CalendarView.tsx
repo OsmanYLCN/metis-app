@@ -1,3 +1,4 @@
+import {LinkedCalendar} from './LinkedCalendar';
 import {CalendarTools,Year} from './CalendarTools';
 import {layerId,readSettings,writeSettings,holidays,type Settings} from './layers';
 import {confirmAction,notify,notifyError} from '../ui/Interactions';
@@ -57,6 +58,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
   const [editor,setEditor]=useState<EditorState>();
   const [loading,setLoading]=useState(true),[opening,setOpening]=useState(!!initialId),[saving,setSaving]=useState(false);
   const [error,setError]=useState(''),[openError,setOpenError]=useState(''),[refresh,setRefresh]=useState(0);
+  const [google,setGoogle]=useState<CalendarEvent[]>([]),[outlook,setOutlook]=useState<CalendarEvent[]>([]);
   const [tasks,setTasks]=useState<Task[]>([]),[events,setEvents]=useState<CalendarEvent[]>([]);
   const [projects,setProjects]=useState(new Map<string,string>());
   const picker=useRef<HTMLInputElement>(null);
@@ -65,7 +67,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
   const dates=useMemo(()=>datesFor(selected,view),[selected,view]);
   const from=dates[0],to=dates[dates.length-1];
   const layers=useMemo(()=>new Map(settings.layers.map(l=>[l.id,l])),[settings]);
-  const days=useMemo(()=>groupDays(dates,[...events,...holidays(dates)].filter(e=>!layers.get(layerId(settings,e.id))?.hidden),tasks,filters),[dates,events,tasks,filters,settings,layers]);
+  const days=useMemo(()=>groupDays(dates,[...events,...google,...outlook,...holidays(dates)].filter(e=>!layers.get(layerId(settings,e.id))?.hidden),tasks,filters),[dates,events,google,outlook,tasks,filters,settings,layers]);
   const active=days.find(d=>d.date===selected)!;
   const scoped=days.filter(d=>view!=='month'||d.date.slice(0,7)===selected.slice(0,7));
   const filtersOn=!filters.events||!filters.tasks||!filters.blocks||!filters.completed||!!filters.project;
@@ -119,7 +121,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
     if(date>='1900-01-01'&&date<='9998-12-31'&&iso(local(date))===date)setSelected(date);
   };
   async function open(occurrence:CalendarEvent){
-    if(occurrence.id.startsWith('holiday-')){select(occurrence.eventDate);notify(occurrence.title);return}
+    if(occurrence.id.startsWith('holiday-')||occurrence.id.startsWith('remote-')){select(occurrence.eventDate);notify(occurrence.title);return}
     if(busy)return;
     setOpening(true);setOpenError('');
     try{
@@ -160,6 +162,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
     }catch(e){setOpenError(failure(e))}finally{setSaving(false)}
   }
   const reschedule:Reschedule=async (event,date,start,end)=>{
+    if(event.id.startsWith('remote-'))return;
     if(busy)return;
     setSaving(true);setOpenError('');
     try{
@@ -195,7 +198,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
         </div>
       </div>
       <div className="cal-tools">
-        <button className="text-button" aria-expanded={tools} onClick={()=>setTools(!tools)}>Takvimler · ICS</button>
+        <button className="text-button" aria-expanded={tools} onClick={()=>setTools(!tools)}>Takvimler ve bağlantılar</button>
         <button className="cal-icon" aria-label="Takvimde ara" title="Takvimde ara" aria-expanded={searching}
           onClick={()=>searching?closeSearch():setSearching(true)}><Search size={17}/></button>
         <button className="cal-icon" aria-label="Takvim filtreleri" title="Filtreler ve saat dilimi" aria-expanded={filtering}
@@ -203,8 +206,11 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
         <button className="primary-button" disabled={busy} onClick={()=>add(selected)}><Plus size={16}/> Yeni etkinlik</button>
       </div>
     </div>
-    <div hidden={!tools}><CalendarTools owner={owner} settings={settings} change={change} zone={zone} reload={()=>setRefresh(n=>n+1)}
-      events={scoped.flatMap(d=>d.events.filter(e=>!e.id.startsWith('holiday-')))}
+    <div hidden={!tools}>
+      <LinkedCalendar provider="google" owner={owner} from={from} to={to} zone={zone} local={events} setRows={setGoogle}/>
+      <LinkedCalendar provider="outlook" owner={owner} from={from} to={to} zone={zone} local={events} setRows={setOutlook}/>
+      <CalendarTools owner={owner} settings={settings} change={change} zone={zone} reload={()=>setRefresh(n=>n+1)}
+      events={scoped.flatMap(d=>d.events.filter(e=>!e.id.startsWith('holiday-')&&!e.id.startsWith('remote-')))}
       birthday={()=>{
         const plan=defaultPlan();plan.timeZone='floating';plan.recurrence.frequency='yearly';
         setEditor({id:newId(),layer:'birth',draft:{title:'',details:'',eventDate:selected,startTime:null,endTime:null,plan}});

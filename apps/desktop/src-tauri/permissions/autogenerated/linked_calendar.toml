@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-linked-calendar"
+description = "Enables the linked_calendar command without any pre-configured scope."
+commands.allow = ["linked_calendar"]
+
+[[permission]]
+identifier = "deny-linked-calendar"
+description = "Denies the linked_calendar command without any pre-configured scope."
+commands.deny = ["linked_calendar"]

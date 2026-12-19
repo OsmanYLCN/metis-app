@@ -35,9 +35,12 @@ fn plus(day:Date,n:i64)->Result<Date,TaskError>{
 
 // Materialize only the deadline, never a bill's amount, account, title or category.
 fn bill_dates(plan:&Value,today:Date,until:Date)->Result<Vec<String>,TaskError>{
+    scheduled_dates(plan,today,until,&["utility"])
+}
+pub(crate) fn scheduled_dates(plan:&Value,today:Date,until:Date,kinds:&[&str])->Result<Vec<String>,TaskError>{
     let mut result=std::collections::BTreeSet::new();
     let Some(rules)=plan["rules"].as_array() else{return Ok(vec![])};
-    for item in rules.iter().filter(|r|r["kind"]=="utility"){
+    for item in rules.iter().filter(|r|kinds.contains(&r["kind"].as_str().unwrap_or(""))){
         let start:Date=item["date"].as_str().ok_or_else(bad)?.parse().map_err(|_|bad())?;
         let count=item["count"].as_i64().ok_or_else(bad)?;
         let mut month=today.first_of_month();

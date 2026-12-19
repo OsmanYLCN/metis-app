@@ -615,6 +615,12 @@
           "markdownDescription": "Enables the inbox_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the linked_calendar command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-linked-calendar",
+          "markdownDescription": "Enables the linked_calendar command without any pre-configured scope."
+        },
+        {
           "description": "Enables the local_storage_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-local-storage-status",
@@ -1471,6 +1477,12 @@
           "type": "string",
           "const": "deny-inbox-status",
           "markdownDescription": "Denies the inbox_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the linked_calendar command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-linked-calendar",
+          "markdownDescription": "Denies the linked_calendar command without any pre-configured scope."
         },
         {
           "description": "Denies the local_storage_status command without any pre-configured scope.",

@@ -137,8 +137,10 @@ fn scoped_directory_and_ocr(){
     let id="11111111111111111111111111111111";
     files::ingest(&path,&o,id,"test.txt",b"demo",None,None).unwrap();
     let (db,_)=connect(&path).unwrap();
-    let p=json!({"title":"test.txt","kind":"document","ocr":"İstanbul","links":[],"person":"","notes":"","category":"","favorite":false,"read":false,"address":"","email":"","phone":"","birthday":"","due":"","previous":""});
+    let p=json!({"title":"test.txt","kind":"document","ocr":"İstanbul","links":[],"person":"","notes":"","category":"","favorite":false,"read":false,"address":"","email":"","phone":"","birthday":"","due":"2026-12-10","previous":""});
     assert!(apply(&db,&o,id,"",Some(p.clone())).is_ok());
+    let page=super::notifications::page(&path,&o,"2026-12-07","2026-12-14","","document","new",0).unwrap();
+    assert_eq!(page.week_count,1);assert_eq!(page.items[0].id,id);
     assert!(apply(&db,&o,id,"",Some(p)).is_err());
     assert!(read(&db,&other).unwrap().is_empty());
     let snapshot=super::backup::collect(&db,&o).unwrap();

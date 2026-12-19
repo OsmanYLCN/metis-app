@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.91.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.92.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -108,7 +108,7 @@ Hatırlatmalar takvimde seçtiğin saatte devreye girer. Etkinlikler için ayarl
 - **Yıl** görünümünde koyulaşan günler daha yoğundur. Ay adına basarak ayı, gün numarasına basarak o günü aç. **Gün** ve **Hafta** içinde saatli etkinliği taşı veya alt kenarını sürükleyerek bitişini 15 dakikalık adımlarla değiştir. Saat dilimi farklıysa önce etkinliğin dilimini seç.
 - **Takvimler · ICS** içinden renk seç, takvim oluştur veya gizle. **Doğum günü** seçili tarihte her yıl tekrarlanan bir etkinlik başlatır. Kayıtlı etkinliği açarak finans kayıtlarını, alışkanlıkları ve hedefleri bağla. Takvim grupları, renkleri ve bu bağlantılar cihazda hesaba göre saklanır.
 - Türkiye katmanında [sabit tatiller](https://mevzuat.adalet.gov.tr/mevzuat/104952) ve 2025–2028 için [Diyanet](https://vakithesaplama.diyanet.gov.tr/dinigunler.php?yil=2025) ve [DHMİ](https://dhmi.gov.tr/AIPDocuments/LT_GEN_2_1_en.pdf#page=3) takvimlerindeki dinî bayramlar görünür. Bunlar kişisel etkinlik oluşturmaz.
-- Google Takvim ve Outlook için **ICS** dosya alışverişi vardır. Canlı hesap bağlantısı yoktur. Dışa aktarım, ekrandaki dönem ve filtrelerle eşleşen kişisel etkinlikleri açıklamalarıyla alır. Serileri bağımsız tarihlere dönüştürür. Görevler ve resmî tatiller dahil edilmez.
+- Google Takvim ve Outlook için [hesap bağlantısı](docs/notifications-calendar.md) veya **ICS** dosya alışverişini kullan. ICS dışa aktarımı, ekrandaki dönem ve filtrelerle eşleşen kişisel etkinlikleri açıklamalarıyla alır. Serileri bağımsız tarihlere dönüştürür. Görevler ve resmî tatiller dahil edilmez.
 - İçe aktarmadan önce önizlemeyi kontrol et. En fazla 2 MB ve 500 etkinlik kabul edilir. Tek günlük etkinlikler ve basit günlük, haftalık, aylık ve yıllık tekrarlar desteklenir. Çok günlük kayıtlar, istisnalı seriler ve desteklenmeyen kurallar atlanır. Katılımcılar, ekler ve alarmlar aktarılmaz.
 
 ### Projeler ve odak
@@ -152,12 +152,12 @@ Kayıtlı görünümler ve şablonlar bu cihazda hesabına özel saklanır. SQLi
 | --- | --- |
 | **Genel bakış** | Bugünkü programını, yaklaşan işleri, sabit notları ve haftalık ilerlemeni gör. Aylık finans özetini istersen aç. |
 | **Görevler ve projeler** | Liste, ajanda, tablo, pano, takvim, zaman çizelgesi ve Eisenhower matrisi arasında geçiş yap. Projelerine alt görev, bağımlılık, etiket ve kilometre taşı ekle. Durum, tarih ve önceliği birlikte filtrele. |
-| **Takvim** | Yıl, ay, hafta, gün ve ajanda arasında geçiş yap. Boş bir saate tıklayarak etkinlik ekle. Tekrarlayan bir etkinliğin yalnızca bir tarihini taşı veya atla. |
+| **[Takvim](docs/notifications-calendar.md)** | Google Takvim ve Outlook etkinliklerini birlikte görüntüle. Yıl, ay, hafta, gün ve ajanda arasında geçiş yap. Boş bir saate tıklayarak etkinlik ekle. Tekrarlayan bir etkinliğin yalnızca bir tarihini taşı veya atla. |
 | **Notlar** | Şablonla başla, satır başında `/` ile komut seç. Notlarını koleksiyon ve etiketlerle düzenle, Markdown dosyalarını içe veya dışa aktar. |
 | **Dosyalar** | [Dosya, rehber ve okuma listesi](docs/files-directory.md) ile belgeleri düzenle, PDF’leri önizle, taranan metinde ara ve son tarihleri izle. Dosya başına sınır 20 MiB. |
 | **Takip** | [Ölçümler, hedefler ve raporlar](docs/tracking.md) ile günlük ve haftalık değerleri izle, rutinlerini tamamla, hedeflerini adımlara böl ve ayları veya yılları karşılaştır. |
 | **Finans** | Gelir, gider, bütçe, kart, kredi ve taksitleri izle. Geçmiş kayıtlarla gelecek 36 ayın tahminini ayrı incele. [Finans planı rehberi](docs/finance-plan.md) |
-| **Bildirimler ve otomasyonlar** | Sessiz saatleri ayarla. Görev, not ve hatırlatma oluşturan kuralları etkinleştirmeden önce önizle. |
+| **[Bildirimler](docs/notifications-calendar.md)** | Günlük veya haftalık özet al. Sessiz saatleri, ödeme ve belge uyarılarını, ertelemeyi ve tekrarları ayarla. |
 | **[Otomasyonlar](docs/automations.md)** | Ayarlar’dan haftalık plan hazırla, proje ilerlemesini izle veya bütçe ve fatura uyarısı kur. Kaydetmeden önce koşulu dene. |
 | **Asistan** | Üst çubuktan tek sohbeti aç. Seçtiğin kayıtları kullanarak yanıtı görev veya not taslağına dönüştür. Kaydetmeden önce gözden geçir. |
 

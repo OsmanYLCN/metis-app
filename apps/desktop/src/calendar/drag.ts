@@ -4,7 +4,7 @@ import {minutes,toTime} from './calendarModel';
 
 export type Reschedule=(e:CalendarEvent,date:string,start:string,end:string|null)=>void;
 export function drag(e:PointerEvent<HTMLButtonElement>,event:CalendarEvent,save:Reschedule){
- if(e.button!==0||!event.startTime)return;
+ if(event.id.startsWith("remote-")||e.button!==0||!event.startTime)return;
  const el=e.currentTarget;
  const resize=(e.target as HTMLElement).closest('.cal-resize');
  const offset=e.clientY-el.getBoundingClientRect().top;

@@ -157,3 +157,12 @@
  .cal-date-picker button {font-size:16px}
  .cal-list>section {grid-template-columns:1fr;gap:2px}
 }
+
+.linked-calendar { border-bottom:1px solid var(--border); padding:14px 0; }
+.linked-calendar summary { font-weight:600; cursor:pointer; }
+.linked-calendar fieldset { margin:0; padding:12px 0; border:0; display:grid; gap:12px; min-width:0; justify-items:start; }
+.linked-calendar p { font-size:.92rem; margin:4px 0; }
+.linked-calendar [role=alert] { color:var(--danger); margin-top:12px; }
+.linked-calendar :is(label,select,input) { max-width:100%; }
+.linked-calendar label:not(.workspace-check) { display:grid; gap:6px; }
+.linked-calendar :is(select,input:not([type=checkbox])) { min-width:min(320px,100%); padding:8px; border-radius:6px; color:inherit; background:var(--surface); border:1px solid var(--border); }

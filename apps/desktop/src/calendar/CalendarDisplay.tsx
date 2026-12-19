@@ -125,7 +125,7 @@ function EventLine({event,controls,copy}:{event:CalendarEvent;controls:Controls;
       {event.details&&<span>{event.details}</span>}
       {event.adjusted&&<small>Yaz saati geçişine uyarlandı</small>}
     </button>
-    {copy&&!event.id.startsWith("holiday-")&&<button className="cal-icon" title="Kopyala" aria-label={event.title+' etkinliğini kopyala'} onClick={()=>copy(event)}><Copy size={15}/></button>}
+    {copy&&!event.id.startsWith("remote-")&&!event.id.startsWith("holiday-")&&<button className="cal-icon" title="Kopyala" aria-label={event.title+' etkinliğini kopyala'} onClick={()=>copy(event)}><Copy size={15}/></button>}
   </div>
 }
 

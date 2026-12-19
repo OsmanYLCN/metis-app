@@ -22,14 +22,19 @@ enum Target{Tags,Show,Chat,Personal}
 fn http(target:Target,body:Option<Value>,key:Option<&[u8]>)->Result<Value>{
     let personal=matches!(target,Target::Personal);
     let path=match target{Target::Tags=>"/api/tags",Target::Show=>"/api/show",Target::Chat=>"/api/chat",Target::Personal=>"/v1/chat/completions"};
-    let wide=|s:&str|s.encode_utf16().chain([0]).collect::<Vec<_>>();
-    let host=wide(if personal{"api.openai.com"}else{"127.0.0.1"});
-    let method=wide(if body.is_none(){"GET"}else{"POST"});
     let payload=body.map(|v|v.to_string()).unwrap_or_default();
-    let mut headers=Zeroizing::new("Content-Type: application/json\r\n".encode_utf16().collect::<Vec<_>>());
-    if personal{
-        let token=key.ok_or("noKey")?;
-        if !valid_key(token){return Err("invalidKey")}
+    if personal&&!valid_key(key.ok_or("noKey")?){return Err("invalidKey")}
+    request(if personal{"api.openai.com"}else{"127.0.0.1"},path,if payload.is_empty(){"GET"}else{"POST"},&payload,"application/json",key)
+}
+
+pub(crate) fn request(server:&str,path:&str,verb:&str,payload:&str,content:&str,key:Option<&[u8]>)->Result<Value>{
+    let personal=server!="127.0.0.1";
+    let wide=|s:&str|s.encode_utf16().chain([0]).collect::<Vec<_>>();
+    let host=wide(server);
+    let method=wide(verb);
+    let mut headers=Zeroizing::new(format!("Content-Type: {content}\r\n").encode_utf16().collect::<Vec<_>>());
+    if let Some(token)=key{
+        if token.is_empty()||!token.iter().all(u8::is_ascii_graphic){return Err("invalidKey")}
         headers.extend("Authorization: Bearer ".encode_utf16());
         headers.extend(token.iter().map(|b|*b as u16));
         headers.extend([13,10]);
@@ -53,7 +58,7 @@ fn http(target:Target,body:Option<Value>,key:Option<&[u8]>)->Result<Value>{
         let mut status=0u32;
         let mut size=4;
         check(WinHttpQueryHeaders(req.0,WINHTTP_QUERY_FLAG_NUMBER|WINHTTP_QUERY_STATUS_CODE,null(),(&mut status as *mut u32).cast(),&mut size,null_mut()))?;
-        match status{200=>{},401|403=>return Err("denied"),429=>return Err("limit"),404=>return Err("model"),_=>return Err("provider")}
+        match status{200|201=>{},400 if content=="application/x-www-form-urlencoded"=>return Err("auth"),409=>return Err("duplicate"),401|403=>return Err("denied"),429=>return Err("limit"),404=>return Err("model"),_=>return Err("provider")}
         let mut bytes=Vec::new();
         let mut buf=[0u8;8192];
         loop{

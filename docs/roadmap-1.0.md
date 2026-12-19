@@ -57,7 +57,8 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 - [x] **G2 · Pre 0.91.0** Kodsuz otomasyonlar, tetikleyici, koşul, işlem, zamanlama, çalışma geçmişi ve hata yönetimi. Hedef, bütçe, fatura, haftalık plan ve proje kuralları.
   - [Kural oluşturma ve deneme](automations.md) · Yeni koşulların eşitlenmesi için [0023](../services/api/Database/Migrations/0023_automation_conditions.sql) gerekir. Otomatik çalışma cihaz bazında açılır.
-- [ ] **G3** Windows ve uygulama içi bildirimler, erteleme, sessiz saatler, tekrarlar, günlük ve haftalık özetler, ödeme ve belge hatırlatmaları. Google Calendar ve Outlook eşitlemesi, izin ve bağlantı hatalarının yönetimi.
+- [x] **G3 · Pre 0.92.0** Windows ve uygulama içi bildirimler, erteleme, sessiz saatler, tekrarlar, günlük ve haftalık özetler, ödeme ve belge hatırlatmaları. Google Calendar ve Outlook eşitlemesi, izin ve bağlantı hatalarının yönetimi.
+  - [Kurulum ve kapsam](notifications-calendar.md) · Dış takvimden otomatik yenileme ve seçili tek seferlik etkinliği izinle dışarı kopyalama. Kopyalar bağımsızdır. Canlı Google ve Microsoft hesaplarıyla doğrulama bekliyor.
 
 ## H · 0.96.0 · Hesap, güvenlik ve bulut
 
