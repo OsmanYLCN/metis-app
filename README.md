@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.89.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.90.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -160,7 +160,7 @@ Kayıtlı görünümler ve şablonlar bu cihazda hesabına özel saklanır. SQLi
 | **Bildirimler ve otomasyonlar** | Sessiz saatleri ayarla. Görev, not ve hatırlatma oluşturan kuralları etkinleştirmeden önce önizle. |
 | **Asistan** | Üst çubuktan tek sohbeti aç. Seçtiğin kayıtları kullanarak yanıtı görev veya not taslağına dönüştür. Kaydetmeden önce gözden geçir. |
 
-**Asistan** varsayılan olarak yerel demo modunda açılır. Demo bir yapay zekâ modeli çağırmaz. Gerçek sağlayıcı için [API yapılandırması](docs/package-7.md) gerekir.
+**Asistan** varsayılan olarak yerel demo modunda açılır. Demo bir yapay zekâ modeli çağırmaz. [Asistan rehberinden](docs/assistant.md) Ollama, kişisel OpenAI anahtarı veya Metis sunucusu bağlantısını seçebilir, arama ve kayıt izinlerini düzenleyebilirsin.
 
 ## Veriler ve yedekler
 

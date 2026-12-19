@@ -146,6 +146,8 @@
     "allow-desktop-retry",
     "allow-desktop-test",
     "allow-desktop-exit",
+    "allow-assistant-device",
+    "allow-tracking-data",
     "allow-assistant-list",
     "allow-assistant-get",
     "allow-assistant-update",

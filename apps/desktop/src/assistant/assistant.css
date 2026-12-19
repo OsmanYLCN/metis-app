@@ -1,0 +1,21 @@
+.ai-recipes,.ai-key,.ai-access>div {display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.chat-welcome .ai-recipes {justify-content:center}
+.ai-recipes button {font:inherit;font-size:13px;padding:7px 10px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text)}
+.ai-recipes button:hover:not(:disabled) {background:color-mix(in srgb,var(--text) 7%,transparent)}
+.ai-find {display:flex;gap:6px;align-items:center;margin:4px 0 8px}
+.ai-access {border-bottom:1px solid var(--border);padding:17px 0}
+.ai-access summary {font-weight:600;cursor:pointer}
+.ai-access p {font-size:13px;color:var(--muted)}
+.ai-access label {display:flex;gap:8px;align-items:center;font-size:14px;min-width:155px;padding:5px 0}
+.ai-key input {min-width:0;flex:1 1 170px}
+.chat-options .assistant-search {margin-bottom:8px}
+.chat-options .assistant-search input {min-width:0;width:100%}
+.chat-options .assistant-results {overflow-wrap:anywhere}
+.chat-form:has(.assistant-preview) .chat-input textarea {max-height:80px}
+.chat-footer:has(.assistant-preview) {max-height:90%}
+@media(max-width:850px){.chat-options .assistant-search {grid-template-columns:minmax(0,1fr)}}
+.ai-result {display:flex;align-items:center;border-bottom:1px solid var(--border)}
+.assistant-results .ai-result button {align-items:center;background:transparent;border:0;font-size:14px}
+.ai-result button:first-child {flex:1}
+.ai-result button:hover {background:color-mix(in srgb,var(--text) 6%,transparent)}
+.ai-result svg {flex:none}

@@ -195,6 +195,12 @@
           "markdownDescription": "Enables the assistant_context command without any pre-configured scope."
         },
         {
+          "description": "Enables the assistant_device command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-assistant-device",
+          "markdownDescription": "Enables the assistant_device command without any pre-configured scope."
+        },
+        {
           "description": "Enables the assistant_finish command without any pre-configured scope.",
           "type": "string",
           "const": "allow-assistant-finish",
@@ -957,6 +963,12 @@
           "markdownDescription": "Enables the tasks_set_planning command without any pre-configured scope."
         },
         {
+          "description": "Enables the tracking_data command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-tracking-data",
+          "markdownDescription": "Enables the tracking_data command without any pre-configured scope."
+        },
+        {
           "description": "Enables the work_catalog command without any pre-configured scope.",
           "type": "string",
           "const": "allow-work-catalog",
@@ -1039,6 +1051,12 @@
           "type": "string",
           "const": "deny-assistant-context",
           "markdownDescription": "Denies the assistant_context command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the assistant_device command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-assistant-device",
+          "markdownDescription": "Denies the assistant_device command without any pre-configured scope."
         },
         {
           "description": "Denies the assistant_finish command without any pre-configured scope.",
@@ -1801,6 +1819,12 @@
           "type": "string",
           "const": "deny-tasks-set-planning",
           "markdownDescription": "Denies the tasks_set_planning command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the tracking_data command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-tracking-data",
+          "markdownDescription": "Denies the tracking_data command without any pre-configured scope."
         },
         {
           "description": "Denies the work_catalog command without any pre-configured scope.",

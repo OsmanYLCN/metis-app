@@ -16,10 +16,10 @@ pub struct Action{pub turn_id:String,pub kind:String,pub target_id:String,pub ti
 fn action_valid(a:&Action)->bool{planning::id(&a.turn_id)&&planning::id(&a.target_id)&&matches!(a.kind.as_str(),"task"|"note")&&title(&a.title,200)&&a.title==a.title.trim()&&!a.title.chars().any(char::is_control)&&a.body.chars().count()<=6000&&!a.body.chars().any(|c|c.is_control()&&!matches!(c,'\n'|'\r'|'\t'))&&a.at.parse::<jiff::Timestamp>().is_ok()}
 pub(super) fn parse(p:&Value)->Result<Thread,TaskError>{let t:Thread=serde_json::from_value(p.clone()).map_err(|_|bad())?;valid(&t)?;Ok(t)}
 fn title(s:&str,max:usize)->bool{!s.trim().is_empty()&&s.chars().count()<=max&&!s.contains('\0')}
-fn kind(s:&str)->bool{matches!(s,"task"|"note"|"project"|"goal"|"event")}
+fn kind(s:&str)->bool{matches!(s,"task"|"note"|"project"|"goal"|"event"|"file")}
 fn valid(t:&Thread)->Result<(),TaskError>{
  if !title(&t.title,120)||t.actions.len()>100||t.turns.len()>50{return Err(bad())}let mut ids=std::collections::HashSet::new();
- for r in &t.turns{if !planning::id(&r.id)||!ids.insert(&r.id)||!inbox::valid_day(&r.day)||r.at.parse::<jiff::Timestamp>().is_err()||!title(&r.prompt,4000)||r.context.len()>5||r.history.len()>6||r.reply.contains('\0')||r.input_tokens>1000000||r.output_tokens>1000000||r.reply.chars().count()>6000||r.model.len()>100||!matches!(r.provider.as_str(),"demo"|"openai")||!matches!(r.state.as_str(),"pending"|"done")||r.state=="done"&&r.reply.is_empty(){return Err(bad())}
+ for r in &t.turns{if !planning::id(&r.id)||!ids.insert(&r.id)||!inbox::valid_day(&r.day)||r.at.parse::<jiff::Timestamp>().is_err()||!title(&r.prompt,4000)||r.context.len()>5||r.history.len()>6||r.reply.contains('\0')||r.input_tokens>1000000||r.output_tokens>1000000||r.reply.chars().count()>6000||r.model.len()>100||!matches!(r.provider.as_str(),"demo"|"openai"|"personal"|"ollama")||!matches!(r.state.as_str(),"pending"|"done")||r.state=="done"&&r.reply.is_empty(){return Err(bad())}
  for c in &r.context{if !kind(&c.kind)||!planning::id(&c.id)||!title(&c.title,200)||c.text.chars().count()>3000||c.text.contains('\0'){return Err(bad())}}
  for h in &r.history{if !matches!(h.role.as_str(),"user"|"assistant")||!title(&h.content,6000){return Err(bad())}}
  }let mut actions=std::collections::HashSet::new();for a in &t.actions{if !action_valid(a)||!actions.insert((&a.turn_id,&a.kind))||!t.turns.iter().any(|r|r.id==a.turn_id&&r.state=="done"){return Err(bad())}}
@@ -38,13 +38,23 @@ pub fn preview(path:&Path,o:&TaskOwner,refs:&[Reference])->Result<Vec<Context>,T
 fn context(db:&Connection,o:&TaskOwner,refs:&[Reference])->Result<Vec<Context>,TaskError>{
  if refs.len()>5{return Err(bad())}let mut seen=std::collections::HashSet::new();let mut out=vec![];
  for r in refs{if !kind(&r.kind)||!planning::id(&r.id)||!seen.insert((&r.kind,&r.id)){return Err(bad())}
- let sql=match r.kind.as_str(){"task"=>"SELECT title,COALESCE((SELECT json_extract(payload,'$.description') FROM work_details WHERE project_ref=?1 AND user_id=?2 AND kind='task' AND id=?3),'') FROM active_tasks WHERE project_ref=?1 AND user_id=?2 AND id=?3", "note"=>"SELECT title,body FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND kind='note'", "project"=>"SELECT title,body FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND kind='project'", "goal"=>"SELECT title,description FROM goals WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND state='active'",_=>"SELECT title,details FROM calendar_events WHERE project_ref=?1 AND user_id=?2 AND id=?3"};
+ let sql=match r.kind.as_str(){
+ "file"=>"SELECT json_extract(f.payload,'$.title'),substr(json_extract(d.payload,'$.ocr'),1,3000)
+ FROM file_records f JOIN directory_items d ON d.project_ref=f.project_ref AND d.user_id=f.user_id AND d.id=f.id
+ WHERE f.project_ref=?1 AND f.user_id=?2 AND f.id=?3 AND f.kind='file' AND json_extract(f.payload,'$.lifecycle')='active'
+ AND length(trim(json_extract(d.payload,'$.ocr')))>0",
+ "task"=>"SELECT title,COALESCE((SELECT json_extract(payload,'$.description') FROM work_details WHERE project_ref=?1 AND user_id=?2 AND kind='task' AND id=?3),'') FROM active_tasks WHERE project_ref=?1 AND user_id=?2 AND id=?3", "note"=>"SELECT title,body FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND kind='note'", "project"=>"SELECT title,body FROM active_workspace_entries WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND kind='project'", "goal"=>"SELECT title,description FROM goals WHERE project_ref=?1 AND user_id=?2 AND id=?3 AND state='active'",_=>"SELECT title,details FROM calendar_events WHERE project_ref=?1 AND user_id=?2 AND id=?3"};
  let rows=db.query(sql,&[&o.project_ref,&o.user_id,&r.id])?;let row=rows.first().ok_or(TaskError::NotFound)?;out.push(Context{kind:r.kind.clone(),id:r.id.clone(),title:row[0].chars().take(200).collect(),text:row[1].chars().take(3000).collect()});
  }Ok(out)
 }
 pub fn begin(path:&Path,o:&TaskOwner,id:&str,digest:&str,request:&str,prompt:&str,refs:&[Reference],expected_context:&str,with_history:bool,provider:&str)->Result<Value,TaskError>{
  o.validate()?;
- if !planning::id(id)||!planning::id(request)||!title(prompt,4000)||!matches!(provider,"demo"|"openai"){return Err(bad())}
+ let (provider,model)=match provider.split_once(':'){
+   Some((p,m)) if crate::assistant_device::valid_model(p,m)=>(p,m),
+   None if matches!(provider,"demo"|"openai")=>(provider,""),
+   _=>return Err(bad())
+ };
+ if !planning::id(id)||!planning::id(request)||!title(prompt,4000){return Err(bad())}
  let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;
  // A fresh conversation is only persisted with its first validated message.
  let fresh=||Thread{title:"Metis".into(),archived:false,turns:vec![],actions:vec![]};
@@ -56,7 +66,7 @@ pub fn begin(path:&Path,o:&TaskOwner,id:&str,digest:&str,request:&str,prompt:&st
  if t.archived||t.turns.iter().any(|r|r.id==request){return Err(TaskError::Conflict)}
  let ctx=context(&db,o,refs)?;if inbox::digest(&serde_json::to_value(&ctx).map_err(|_|bad())?)?!=expected_context{return Err(TaskError::Conflict)}
  let history=if with_history{t.turns.iter().filter(|r|r.state=="done").rev().take(3).collect::<Vec<_>>().into_iter().rev().flat_map(|r|vec![History{role:"user".into(),content:r.prompt.clone()},History{role:"assistant".into(),content:r.reply.clone()}]).collect()}else{vec![]};
- let now=jiff::Timestamp::now();let turn=Turn{id:request.into(),day:now.to_zoned(jiff::tz::TimeZone::UTC).date().to_string(),prompt:prompt.trim().into(),context:ctx,history,provider:provider.into(),state:"pending".into(),reply:String::new(),model:String::new(),input_tokens:0,output_tokens:0,truncated:false,at:now.to_string()};
+ let now=jiff::Timestamp::now();let turn=Turn{id:request.into(),day:now.to_zoned(jiff::tz::TimeZone::UTC).date().to_string(),prompt:prompt.trim().into(),context:ctx,history,provider:provider.into(),state:"pending".into(),reply:String::new(),model:model.into(),input_tokens:0,output_tokens:0,truncated:false,at:now.to_string()};
  let body=json!({"requestId":turn.id,"day":turn.day,"prompt":turn.prompt,"context":turn.context,"history":turn.history,"consent":true});if serde_json::to_vec(&body).map_err(|_|bad())?.len()>32000{return Err(bad())}
  // Keep the wire format and reserve room for a reply and action receipts.
  // Compute history before rolling over. New storage segments are local by default.
@@ -151,7 +161,19 @@ pub fn apply_action(path:&Path,o:&TaskOwner,id:&str,digest:&str,turn:&str,kind:&
   let t=Temp::new();let path=t.db();let o=owner();let chat="a".repeat(32);let mut record=update(&path,&o,&chat,"","History",false).unwrap();let ctx=context_packet(&path,&o,&[]).unwrap();
   for n in 1..=5{let req=format!("{n:032x}");record=begin(&path,&o,&chat,record["digest"].as_str().unwrap(),&req,"Question",&[],ctx["digest"].as_str().unwrap(),n==5,"demo").unwrap();assert_eq!(record["payload"]["turns"][n-1]["history"].as_array().unwrap().len(),if n==5{6}else{0});record=finish(&path,&o,&chat,&req,"Answer","local-demo",0,0,false).unwrap();}
   record=update(&path,&o,&chat,record["digest"].as_str().unwrap(),"Archived",true).unwrap();assert!(begin(&path,&o,&chat,record["digest"].as_str().unwrap(),&"e".repeat(32),"Question",&[],ctx["digest"].as_str().unwrap(),false,"demo").is_err());assert_eq!(list(&path,&o,false,0).unwrap()["items"],json!([]));assert_eq!(list(&path,&o,true,0).unwrap()["items"].as_array().unwrap().len(),1);
-  let(db,_)=connect(&path).unwrap();let mut legacy=super::super::backup::collect(&db,&o).unwrap();legacy.schema=23;legacy.tables.truncate(28);super::super::backup::normalize(&mut legacy);assert_eq!(legacy.schema,27);assert_eq!(legacy.tables.len(),33);
+  let(db,_)=connect(&path).unwrap();let mut legacy=super::super::backup::collect(&db,&o).unwrap();let count=legacy.tables.len();legacy.schema=23;legacy.tables.truncate(28);super::super::backup::normalize(&mut legacy);assert_eq!(legacy.schema,super::super::VERSION);assert_eq!(legacy.tables.len(),count);
+ }
+ #[test]fn device_providers_round_trip(){
+  let t=Temp::new();let path=t.db();let o=owner();
+  let ctx=context_packet(&path,&o,&[]).unwrap();
+  for (i,p) in ["ollama:local:1b","personal:example"].iter().enumerate(){
+   let id=format!("{:032x}",i+1);let request="e".repeat(32);
+   let turn=begin(&path,&o,&id,"",&request,"Question",&[],ctx["digest"].as_str().unwrap(),false,p).unwrap();
+   let (provider,model)=p.split_once(':').unwrap();
+   assert_eq!(turn["payload"]["turns"][0]["model"],model);
+   assert_eq!(turn["payload"]["turns"][0]["provider"],provider);
+   finish(&path,&o,&id,&request,"Answer",model,1,2,false).unwrap();
+  }
  }
  #[test]fn approved_actions_sync_consent_receipts_and_conflicts(){
   let temp=Temp::new();let other=Temp::new();let path=temp.db();let o=owner();let chat="b".repeat(32);let turn="c".repeat(32);let ctx=context_packet(&path,&o,&[]).unwrap();

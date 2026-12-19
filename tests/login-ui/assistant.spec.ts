@@ -3,6 +3,11 @@ test('assistant demo, explicit context preview, provider consent, recovery, hist
  const threads:any[]=[],post:any[]=[];let changed=false,fail=false;
  const source={kind:'note',id:'a'.repeat(32),title:'Örnek fikir',text:'Sadece bu seçili metin paylaşılır.'};
  await page.exposeFunction('assistantBridge',(cmd:string,a:any)=>{
+  if(cmd==='assistant_device'){
+    if(a.op==='models')return ['example:1b'];
+    if(a.op==='reply'&&a.consent)return {text:'Yerel model yanıtı',model:'example:1b',inputTokens:1,outputTokens:1,truncated:false};
+    throw Error('unexpected device operation');
+  }
   if(cmd==='assistant_list')return {items:threads.filter(t=>t.payload.archived===a.archived).map(t=>({id:t.id,title:t.payload.title,turns:t.payload.turns.length,at:null})),hasMore:false};
 
   if(cmd==='assistant_get')return threads.find(t=>t.id===a.id);
@@ -13,7 +18,7 @@ test('assistant demo, explicit context preview, provider consent, recovery, hist
   if(cmd==='assistant_begin'){
     if(changed)throw new Error('conflict');
     if(!threads.length)threads.push({id:a.id,digest:'0',shared:false,payload:{title:'Metis',archived:false,turns:[],actions:[]}});
-    const t=threads.find(t=>t.id===a.id);t.payload.turns.push({id:a.request,day:'2026-12-06',prompt:a.prompt,provider:a.provider,context:a.refs.length?[source]:[],history:a.withHistory?t.payload.turns.filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.prompt},{role:'assistant',content:t.reply}]):[],state:'pending',reply:'',model:'',inputTokens:0,outputTokens:0,truncated:false,at:'2026-12-06T10:00:00Z'});t.digest=String(+t.digest+1);return t;}
+    const t=threads.find(t=>t.id===a.id);t.payload.turns.push({id:a.request,day:'2026-12-06',prompt:a.prompt,provider:a.provider.split(':')[0],context:a.refs.length?[source]:[],history:a.withHistory?t.payload.turns.filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.prompt},{role:'assistant',content:t.reply}]):[],state:'pending',reply:'',model:a.provider.split(':').slice(1).join(':'),inputTokens:0,outputTokens:0,truncated:false,at:'2026-12-06T10:00:00Z'});t.digest=String(+t.digest+1);return t;}
   if(cmd==='assistant_finish'){const t=threads.find(t=>t.id===a.id),r=t.payload.turns.find(t=>t.id===a.request);Object.assign(r,{state:'done',reply:a.reply,model:a.model,inputTokens:a.input,outputTokens:a.output,truncated:a.truncated});t.digest=String(+t.digest+1);return t;}
   if(cmd==='workspace_summary')return {total:0,completed:0,weekTotal:0,weekCompleted:0,today:0,upcoming:0,overdue:0,unscheduled:0,activeProjects:0,pausedProjects:0,doneProjects:0,todayEvents:0};
   if(cmd==='goals_summary')return {total:0,active:0,paused:0,done:0,overdue:0,averageProgress:0,upcoming:[]};
@@ -95,5 +100,23 @@ const fixtureSession={phase:"signedIn",userId:"11111111-1111-4111-8111-111111111
  await message.fill('Devam edelim');
  await message.press('Enter');
  await expect(board.locator('.assistant-preview')).toContainText('Önceki mesajlaşma');
+ expect(post).toHaveLength(2);
+ await board.getByText('Vazgeç',{exact:true}).click();
+ await message.fill('');
+ await drawer.getByRole('button',{name:'Asistan ayarları'}).click();
+ await settings.getByLabel('Yanıt kaynağı').selectOption('ollama');
+ await settings.getByLabel('Ollama modeli').selectOption('example:1b');
+ await settings.getByText(/Kayıt erişimi/).click();
+ await settings.getByRole('checkbox',{name:'Notlar',exact:true}).uncheck();
+ await page.locator('.assistant-trigger').click();
+ await message.fill('fikir notlarımı bul');
+ await board.getByText('Mesajı kayıtlarımda ara').click();
+ await expect(board.locator('.chat-options')).toContainText('izin ver');
+ await board.getByRole('button',{name:'Kayıt ekle'}).click();
+ await message.fill('Bir taslak hazırla');
+ await message.press('Enter');
+ await expect(board.locator('.assistant-preview')).toContainText('example:1b');
+ await board.getByText('Onayla ve gönder').click();
+ await expect(board.locator('.chat-answer').last()).toContainText('Yerel model yanıtı');
  expect(post).toHaveLength(2);
 });

@@ -1,14 +1,20 @@
+import type {Provider} from './device';
 import {isPreview} from '../distribution';
 import {call,type Page,type Thread} from './client';
 import type {TaskOwner} from '../tasks/client';
 
-export type Preferences={provider:'demo'|'openai';withHistory:boolean;includeArchived:boolean};
+export const permissions={task:'Görevler',note:'Notlar',project:'Projeler',event:'Takvim',goal:'Hedefler',file:'Belge metni',week:'Haftalık takip özeti',finance:'Aylık finans özeti'};
+export type Access=keyof typeof permissions;
+export type Preferences={provider:Provider;withHistory:boolean;hideHistory:boolean;includeArchived:boolean;personal:string;ollama:string;allow:Access[]};
+const defaults:Preferences={provider:'demo',hideHistory:false,withHistory:false,includeArchived:false,personal:'',ollama:'',allow:['task','note','project','event','goal']};
 export const preferencesKey=(owner:TaskOwner)=>'metis-assistant-v1:'+owner.projectRef+':'+owner.userId;
 export function preferences(owner:TaskOwner):Preferences{
   try{
     const value=JSON.parse(localStorage.getItem(preferencesKey(owner))||'{}');
-    return {provider:!isPreview&&value.provider==='openai'?'openai':'demo',withHistory:value.withHistory===true,includeArchived:value.includeArchived===true};
-  }catch{return {provider:'demo',withHistory:false,includeArchived:false}}
+    return {provider:!isPreview&&['openai','personal','ollama'].includes(value.provider)?value.provider:'demo',
+      personal:typeof value.personal==='string'?value.personal:'',ollama:typeof value.ollama==='string'?value.ollama:'',
+      allow:Array.isArray(value.allow)?(Object.keys(permissions) as Access[]).filter(k=>value.allow.includes(k)):defaults.allow,hideHistory:value.hideHistory===true,withHistory:value.hideHistory!==true&&value.withHistory===true,includeArchived:value.includeArchived===true};
+  }catch{return defaults}
 }
 
 // Storage segments are ordered newest first. Never use a search hit as the write target.

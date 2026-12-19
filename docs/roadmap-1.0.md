@@ -51,7 +51,10 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 ## G · 0.92.0 · Asistan, otomasyonlar ve bağlantılar
 
-- [ ] **G1** Sağlayıcı, yerel model ve kişisel API bağlantısı. Tek sohbet, geçmiş tercihleri, izinli kayıt erişimi, doğal dilde arama, plan ve görev hazırlama, not özetleme, belge ve finans inceleme, haftalık değerlendirme. İşlem ön izlemesi ve onay.
+- [x] **G1 · Pre 0.90.0** Sağlayıcı, yerel model ve kişisel API bağlantısı. Tek sohbet, geçmiş tercihleri, izinli kayıt erişimi, doğal dilde arama, plan ve görev hazırlama, not özetleme, belge ve finans inceleme, haftalık değerlendirme. İşlem ön izlemesi ve onay.
+
+[Asistan rehberi](assistant.md) yerel model, kişisel anahtar, izinler ve geçmiş seçeneklerini açıklar. Eşitlenen sohbetlerde yeni sağlayıcılar ve belge metni için [0022 geçişi](../services/api/Database/Migrations/0022_assistant_models.sql) gerekir.
+
 - [ ] **G2** Kodsuz otomasyonlar, tetikleyici, koşul, işlem, zamanlama, çalışma geçmişi ve hata yönetimi. Hedef, bütçe, fatura, haftalık plan ve proje kuralları.
 - [ ] **G3** Windows ve uygulama içi bildirimler, erteleme, sessiz saatler, tekrarlar, günlük ve haftalık özetler, ödeme ve belge hatırlatmaları. Google Calendar ve Outlook eşitlemesi, izin ve bağlantı hatalarının yönetimi.
 

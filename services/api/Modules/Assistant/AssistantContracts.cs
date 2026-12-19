@@ -29,7 +29,7 @@ public sealed record AssistantRequest(string RequestId,string Day,string Prompt,
  public static readonly JsonSerializerOptions WireJson=new(){Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping};
  public bool Valid() => Regex.IsMatch(RequestId??"","^[a-f0-9]{32}$") && RequestId!=new string('0',32)
   && DateOnly.TryParseExact(Day,"yyyy-MM-dd",out _) && Text(Prompt,4000) && Consent && Context is {Length:<=5} && History is {Length:<=6}
-  && Context.All(c=>c is not null && c.Kind is "task" or "note" or "project" or "goal" or "event"
+  && Context.All(c=>c is not null && c.Kind is "task" or "note" or "project" or "goal" or "event" or "file"
     && Regex.IsMatch(c.Id??"","^[a-f0-9]{32}$") && Text(c.Title,200) && c.Text is not null && c.Text.Length<=3000 && !c.Text.Contains('\0'))
   && Context.Select(c=>c.Kind+":"+c.Id).Distinct().Count()==Context.Length
   && History.All(h=>h is not null && h.Role is "user" or "assistant" && Text(h.Content,6000))
