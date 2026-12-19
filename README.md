@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.87.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.89.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -155,7 +155,7 @@ Kayıtlı görünümler ve şablonlar bu cihazda hesabına özel saklanır. SQLi
 | **Takvim** | Yıl, ay, hafta, gün ve ajanda arasında geçiş yap. Boş bir saate tıklayarak etkinlik ekle. Tekrarlayan bir etkinliğin yalnızca bir tarihini taşı veya atla. |
 | **Notlar** | Şablonla başla, satır başında `/` ile komut seç. Notlarını koleksiyon ve etiketlerle düzenle, Markdown dosyalarını içe veya dışa aktar. |
 | **Dosyalar** | [Dosya, rehber ve okuma listesi](docs/files-directory.md) ile belgeleri düzenle, PDF’leri önizle, taranan metinde ara ve son tarihleri izle. Dosya başına sınır 20 MiB. |
-| **Takip** | Günlük miktar gir, rutin adımlarını işaretle, geçmiş bir günü aç. Hedef ilerlemesini elle belirle veya bir projenin görevlerinden hesaplat. |
+| **Takip** | [Ölçümler, hedefler ve raporlar](docs/tracking.md) ile günlük ve haftalık değerleri izle, rutinlerini tamamla, hedeflerini adımlara böl ve ayları veya yılları karşılaştır. |
 | **Finans** | Gelir, gider, bütçe, kart, kredi ve taksitleri izle. Geçmiş kayıtlarla gelecek 36 ayın tahminini ayrı incele. [Finans planı rehberi](docs/finance-plan.md) |
 | **Bildirimler ve otomasyonlar** | Sessiz saatleri ayarla. Görev, not ve hatırlatma oluşturan kuralları etkinleştirmeden önce önizle. |
 | **Asistan** | Üst çubuktan tek sohbeti aç. Seçtiğin kayıtları kullanarak yanıtı görev veya not taslağına dönüştür. Kaydetmeden önce gözden geçir. |

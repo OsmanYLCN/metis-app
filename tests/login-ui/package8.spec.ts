@@ -20,6 +20,7 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
  const times=new Map<string,any>();
  const changedTasks=new Map<string,any>();
  const created:any[]=[];
+ const journal=new Map<string,any>();
  const goals:any[]=[];
  let financePlan:any=null;
  let scans=0,enabled=false,receiving=false;
@@ -149,6 +150,13 @@ async function workspace(page:import('@playwright/test').Page,calendar=false,tra
      case 'budgets_list':return [];
      case 'automations_list':return {rules:[],projects:[],history:[],hasMore:false};
      case 'automations_messages':return {items:[],total:0,hasMore:false};
+     case 'tracking_data':{
+       if(args.id){
+         if(args.payload)journal.set(args.id,{id:args.id,digest:JSON.stringify(args.payload),payload:args.payload});
+         else journal.delete(args.id);
+       }
+       return {rows:[...journal.values()],activity:{practices:[],logs:[],facts:[]}};
+     }
      case 'directory_items':{
        if(args.id){
          if(args.payload)directory.set(args.id,{...args.payload,digest:'test'});
@@ -592,7 +600,37 @@ test('tracking views, goal creation and statistics',async({page})=>{
  await page.getByText('+%10',{exact:true}).click();
  await page.getByRole('dialog').getByText('Kaydet',{exact:true}).click();
  await expect(page.locator('.tr-goal')).toContainText('%10');
+ await page.locator('.tr-goal').first().click();
+ const goal=page.getByRole('dialog');
+ await goal.getByText('Hedef adımları',{exact:true}).click();
+ await goal.getByLabel('Yeni adım',{exact:true}).fill('İlk adım');
+ await goal.getByText('Adım ekle',{exact:true}).click();
+ await goal.getByLabel('İlk adım',{exact:true}).check();
+ await expect(goal.locator('.jr-progress')).toContainText('%100');
+ await goal.getByLabel('Kapat',{exact:true}).click();
+ await tabs.getByText('Ölçümler').click();
+ await page.getByRole('button',{name:'Ölçüm ekle'}).click();
+ await page.getByLabel('Ölçüm adı').fill('Yürüyüş');
+ await page.getByLabel('Hedef dönemi').selectOption('week');
+ await page.getByLabel('Birim').fill('km');
+ await page.getByLabel('Hedef miktar').fill('2,5');
+ await page.getByRole('dialog').getByText('Kaydet',{exact:true}).click();
+ await page.getByLabel('Yürüyüş günlük değer').fill('3');
+ const journal=page.locator('.jr');
+ await journal.getByText('Kaydet',{exact:true}).click();
+ await expect(journal).toContainText('3 / 2,5 km');
+ await expect(journal.locator('.jr-heat [data-level=done]')).toHaveCount(1);
+ await tabs.getByText('Değerlendirme').click();
+ await journal.getByLabel('Neler iyi gitti?').fill('İlk adım tamamlandı');
+ await journal.getByText('Kaydet',{exact:true}).click();
+ await expect(journal.getByText('Kaydet',{exact:true})).toBeDisabled();
  await tabs.getByText('İstatistikler').click();
+ await journal.getByText('Yıllık',{exact:true}).click();
+ await expect(journal.locator('.jr-bars')).toHaveCount(8);
+ await journal.getByText('Raporu düzenle').click();
+ await journal.getByLabel('Eklenen aktif not',{exact:true}).uncheck();
+ await expect(journal.locator('.jr-bars')).toHaveCount(7);
+ await journal.getByText('Ayrıntılar',{exact:true}).click();
  await expect(page.locator('.tr-bars [role=img]')).toHaveCount(7);
  await page.getByLabel('Takip dönemi').selectOption('30');
  await expect(page.locator('.tr-bars [role=img]')).toHaveCount(30);

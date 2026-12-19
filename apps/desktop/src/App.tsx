@@ -47,6 +47,7 @@ const WorkspaceView=lazy(()=>import('./workspace/WorkspaceView').then(m=>({defau
 const CalendarView=lazy(()=>import('./calendar/CalendarView').then(m=>({default:m.CalendarView})));
 const GoalsView=lazy(()=>import('./goals/GoalsView').then(m=>({default:m.GoalsView})));
 const FinanceView=lazy(()=>import('./finance/FinanceView').then(m=>({default:m.FinanceView})));
+const JournalView=lazy(()=>import('./cadence/JournalView'));
 const AnalyticsView=lazy(()=>import('./analytics/AnalyticsView').then(m=>({default:m.AnalyticsView})));
 const NotificationsView=lazy(()=>import('./notifications/NotificationsView').then(m=>({default:m.NotificationsView})));
 
@@ -385,7 +386,10 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
               <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
           </SettingsView> : selected==='Library' ? owner?<LibraryView key={scope} owner={owner} layout={layout} change={change} navigate={navigate}/>:<p>Kayıtların için oturum aç.</p> : selected === 'Dashboard' ? <>
             <ProductOverview navigate={target=>target==='Calendar:new'?setQuick('event'):navigate(target)} layout={layout} change={change}/>
-          </> : active==='Tasks:stats'||active==='Habits:stats' ?
+          </> : selected==='Habits'&&['metrics','reviews','stats'].includes(mode) ?
+            owner?<JournalView key={scope+mode} owner={owner} mode={mode} legacy={<AnalyticsView area="tracking"
+              defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}/>:<p>Takip kayıtların için oturum aç.</p>
+          : active==='Tasks:stats' ?
             <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}
               defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>
           : active==='Tasks:focus' ? owner?null:<p>Süre takibi için oturum aç.</p>

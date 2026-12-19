@@ -45,6 +45,7 @@ const TABLES:&[Table]=&[
  Table{name:"finance_plans",columns:&["payload"],nullable:&[]},
  Table{name:"time_entries",columns:&["id","payload"],nullable:&[]},
  Table{name:"directory_items",columns:&["id","payload"],nullable:&[]},
+ Table{name:"tracking_records",columns:&["id","payload"],nullable:&[]},
 ];
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -100,6 +101,7 @@ pub(super) fn normalize(s:&mut Snapshot){
  if s.format==1&&s.schema==25&&s.tables.len()==31{s.tables.push(Vec::new());s.schema=26;}
  if s.format==1&&s.schema==26&&s.tables.len()==32{s.tables.push(Vec::new());s.schema=27;}
  if s.format==1&&s.schema==27&&s.tables.len()==33{s.tables.push(Vec::new());s.schema=28;}
+ if s.format==1&&s.schema==28&&s.tables.len()==34{s.tables.push(Vec::new());s.schema=29;}
 }
 pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.format!=1||s.schema!=VERSION||s.project!=owner.project_ref||s.user!=owner.user_id||s.tables.len()!=TABLES.len()||s.deliveries.len()>ROW_LIMIT{return Err(TaskError::InvalidInput)}
@@ -221,6 +223,7 @@ pub(super) fn install(db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<(),Ta
  super::finance_plan::read(db,owner)?;
  super::time_entries::read(db,owner)?;
  super::directory::read(db,owner)?;
+ super::tracking::read(db,owner)?;
  super::assistant::validate_storage(db,owner)?;
  for r in db.query("SELECT payload FROM note_history WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[0]).map_err(|_|err())?;if !super::inbox::import_valid("note",&p){return Err(err())}}
  for r in db.query("SELECT payload FROM note_details WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?{let p=serde_json::from_str(&r[0]).map_err(|_|err())?;if !super::notes::valid(&p){return Err(err())}}

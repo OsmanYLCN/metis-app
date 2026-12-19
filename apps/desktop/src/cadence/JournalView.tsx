@@ -1,0 +1,107 @@
+import {useMemo,useRef,useState,type ReactNode} from 'react';
+import {ChevronLeft,ChevronRight,RefreshCw} from 'lucide-react';
+import {confirmAction,notify} from '../ui/Interactions';
+import {TemporalField} from '../ui/TemporalField';
+import type {TaskOwner} from '../tasks/client';
+import {localDay} from './client';
+import {Measurements} from './Measurements';
+import {Report} from './Report';
+import {build,dateLabel,names,areas,shift,show,startOf,sum,useJournal,type Period,type Review,type Row,type Save} from './journal';
+import './journal.css';
+
+type Range=Period|'month'|'year'|'details';
+const labels={day:'Günlük',week:'Haftalık',month:'Aylık',year:'Yıllık',details:'Ayrıntılar'};
+function move(day:string,range:Range,n:number){
+  if(range==='day'||range==='week')return shift(day,n*(range==='day'?1:7));
+  const d=new Date(day.slice(0,7)+'-01T12:00:00Z');
+  if(range==='month')d.setUTCMonth(d.getUTCMonth()+n);
+  else d.setUTCFullYear(d.getUTCFullYear()+n,0);
+  return d.toISOString().slice(0,10);
+}
+export default function JournalView({owner,mode,legacy}:{owner:TaskOwner;mode:string;legacy:ReactNode}){
+  const today=localDay(),stats=mode==='stats',metrics=mode==='metrics';
+  const [day,setDay]=useState(today),[range,setRange]=useState<Range>(stats?'month':'day');
+  const root=useRef<HTMLElement>(null);
+  const through=range==='week'?shift(startOf(day,'week'),6):day;
+  const {data,error,save,busy,reload}=useJournal(owner,Number(through.slice(0,4)));
+  const model=useMemo(()=>data?build(data):null,[data]);
+  const options:Range[]=stats?['month','year','details']:metrics?[]:['day','week'];
+  const previous=move(day,range,-1),next=move(day,range,1);
+  async function proceed(){
+    return !busy&&(!root.current?.querySelector('[data-workspace-dirty="true"]')||
+      await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Vazgeç ve devam et'));
+  }
+  async function choose(d:string,r=range){
+    if(d<'1901-01-01'||d>today||d.length!==10||(day===d&&range===r)||!await proceed())return;
+    setDay(d);setRange(r);
+  }
+  return <section className="tr-stats jr" ref={root}>
+    <div className="tr-line tr-tools">
+      {!!options.length&&<div className="tr-line tr-options">{options.map(r=>
+        <button key={r} disabled={busy} aria-pressed={range===r} onClick={()=>choose(day,r)}>{labels[r]}</button>)}</div>}
+      {range!=='details'&&<div className="tr-line">
+        <button className="tr-icon" aria-label="Önceki dönem" disabled={busy||previous<'1901-01-01'} onClick={()=>choose(previous)}><ChevronLeft size={17}/></button>
+        <TemporalField aria-label="Dönemi seç" type={stats?'month':'date'} value={stats?day.slice(0,7):day}
+          disabled={busy} min={stats?'1901-01':'1901-01-01'} max={stats?today.slice(0,7):today}
+          onChange={e=>{const d=e.target.value;if(d)void choose(stats?d+'-01':d)}}/>
+        <button className="tr-icon" aria-label="Sonraki dönem" disabled={busy||next>today&&(range!=='week'||startOf(next,'week')>today)} onClick={()=>choose(next>today?today:next)}><ChevronRight size={17}/></button>
+        <button className="text-button" disabled={busy} onClick={()=>choose(today)}>Bugün</button>
+        <button className="tr-icon" aria-label="Yenile" disabled={busy} onClick={async()=>{if(await proceed())reload()}}><RefreshCw size={15}/></button>
+      </div>}
+    </div>
+    {range==='details'?legacy:<>
+      {error&&<p role="alert" className="workspace-error">{error}</p>}
+      {data&&model?metrics?<Measurements {...{day,save,busy,...data,values:model.values,select:choose}}/>:
+        range==='month'||range==='year'?<Report {...{day,range,today,save,busy,rows:data.rows,days:model.days}}/>:
+        <Reflection key={range+startOf(day,range)} {...{day,range,today,save,busy,rows:data.rows,days:model.days,choose}}/>:
+        !error&&<p role="status">Yükleniyor…</p>}
+      <p className="jr-foot">Ölçümler, adımlar ve değerlendirmeler bu cihazda saklanır ve yerel yedeğe eklenir.</p>
+    </>}
+  </section>
+}
+
+const blank:Review={kind:'review',rating:0,wins:'',challenge:'',next:''};
+function Reflection({day,today,range,days,rows,save,busy,choose}:{
+  day:string;today:string;range:Period;days:ReturnType<typeof build>['days'];rows:Row[];save:Save;busy:boolean;choose:(d:string,r:Period)=>void
+}){
+  const start=startOf(day,range),id=range+':'+start,end=range==='day'?day:[today,shift(start,6)].sort()[0];
+  const reviews=rows.filter((r):r is Row<Review>=>r.payload.kind==='review'&&r.id.startsWith(range+':')).reverse();
+  const existing=reviews.find(r=>r.id===id)?.payload;
+  const [draft,set]=useState(existing??blank),[limit,more]=useState(10);
+  const dirty=(Object.keys(blank) as (keyof Review)[]).some(k=>draft[k]!== (existing??blank)[k]);
+  const filled=!!(draft.rating||draft.wins.trim()||draft.challenge.trim()||draft.next.trim());
+  return <>
+    <div className="tr-line tr-tools"><h2>{range==='day'?'Günün':'Haftanın'} değerlendirmesi</h2>
+      <small>{dateLabel(start)}{end!==start?' – '+dateLabel(end):''}</small></div>
+    <div className="jr-totals">{areas.filter(a=>a!=='reviews').map(a=>
+      <span key={a}><strong>{show(sum(days[a],start,end))}</strong> {names[a]}</span>)}</div>
+    <form className="tr-row" data-workspace-dirty={dirty} onSubmit={async e=>{
+      e.preventDefault();if(filled&&dirty&&await save(id,draft))notify('Değerlendirme kaydedildi.');
+    }}>
+      <fieldset className="tr-fields" disabled={busy}>
+        <div className="tr-line tr-options" role="group" aria-label="Değerlendirme puanı">
+          {range==='day'?'Günün':'Haftan'} nasıl geçti?
+          {[1,2,3,4,5].map(n=><button key={n} type="button" aria-pressed={draft.rating===n}
+            onClick={()=>set({...draft,rating:draft.rating===n?0:n})}>{n}</button>)}
+          <small>1 zor · 5 çok iyi</small>
+        </div>
+        {(['wins','challenge','next'] as const).map((key,i)=><label key={key}>
+          {['Neler iyi gitti?','Seni ne zorladı?',range==='day'?'Yarın neye odaklanacaksın?':'Gelecek hafta neye odaklanacaksın?'][i]}
+          <textarea maxLength={4000} rows={2} value={draft[key]} onChange={e=>set({...draft,[key]:e.target.value})}/>
+        </label>)}
+        <div className="tr-line"><button className="primary-button" disabled={!dirty||!filled}>Kaydet</button>
+          {existing&&<button type="button" className="text-button" onClick={async()=>{
+            if(await confirmAction('Bu değerlendirme silinsin mi?','Sil')&&await save(id,null))set(blank);
+          }}>Sil</button>}
+        </div>
+      </fieldset>
+    </form>
+    <details><summary>Geçmiş değerlendirmeler · {reviews.length}</summary>
+      {reviews.slice(0,limit).map(r=><div className="tr-line tr-row" key={r.id}>
+        <button className="text-button" disabled={busy||r.id===id} onClick={()=>choose(r.id.split(':')[1],range)}>{dateLabel(r.id.split(':')[1])}</button>
+        {!!r.payload.rating&&<strong>{r.payload.rating}/5</strong>}<span>{(r.payload.next||r.payload.wins||r.payload.challenge).slice(0,100)}</span>
+      </div>)}
+      {reviews.length>limit&&<button className="text-button" onClick={()=>more(limit+10)}>Daha fazla göster</button>}
+    </details>
+  </>
+}
