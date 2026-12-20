@@ -1,9 +1,10 @@
+import {ui} from '../ui/language';
 import {TemporalField} from '../ui/TemporalField';
 import {useState} from 'react';
 import {CalendarRange,ChartGantt,Grid2X2,CalendarDays, List, Plus, RefreshCw, Search, SlidersHorizontal, Table2, X} from 'lucide-react';
 import type {Entry} from '../workspace/client';
 
-const layouts = {list: ['Liste', List], agenda: ['Ajanda', CalendarDays], table: ['Tablo', Table2], calendar:['Takvim',CalendarRange],timeline:['Zaman çizelgesi',ChartGantt],matrix:['Eisenhower',Grid2X2]} as const;
+const layouts = {list: [ui("Liste","List"), List], agenda: ['Ajanda', CalendarDays], table: [ui("Tablo","Table"), Table2], calendar:[ui("Takvim","Calendar"),CalendarRange],timeline:['Zaman çizelgesi',ChartGantt],matrix:['Eisenhower',Grid2X2]} as const;
 export type Layout = keyof typeof layouts;
 const layoutKey = 'metis.tasks.layout';
 export function readLayout(): Layout {
@@ -13,10 +14,10 @@ export function readLayout(): Layout {
   } catch { /* The selection still works without persistent storage. */ }
   return 'list';
 }
-const statuses = {all:'Tümü', open:'Açık', done:'Tamamlanan'};
-const dates = {all:'Tüm tarihler', overdue:'Geciken', today:'Bugün', week:'7 gün içinde', none:'Tarihsiz', range:'Tarih aralığı'};
-const priorities = {all:'Tüm öncelikler', critical:'Kritik', highOnly:'Yüksek', high:'Yüksek ve kritik', normal:'Normal', low:'Düşük'};
-const sorts = {due:'En yakın tarih', latestDue:'En uzak tarih', priority:'Öncelik', newest:'En yeni eklenen', oldest:'İlk eklenen'};
+const statuses = {all:ui("Tümü","All"), open:ui("Açık","Open"), done:ui("Tamamlanan","Completed")};
+const dates = {all:'Tüm tarihler', overdue:ui("Geciken","Overdue"), today:ui("Bugün","Today"), week:'7 gün içinde', none:ui("Tarihsiz","No date"), range:'Tarih aralığı'};
+const priorities = {all:'Tüm öncelikler', critical:ui("Kritik","Critical"), highOnly:ui("Yüksek","High"), high:ui("Yüksek ve kritik","High and critical"), normal:'Normal', low:ui("Düşük","Low")};
+const sorts = {due:'En yakın tarih', latestDue:'En uzak tarih', priority:ui("Öncelik","Priority"), newest:'En yeni eklenen', oldest:'İlk eklenen'};
 export type Filters = {
   status: keyof typeof statuses; date: keyof typeof dates; priority: keyof typeof priorities;
   project: string; sort: keyof typeof sorts; from: string; to: string;
@@ -37,7 +38,7 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
   const [draft,setDraft] = useState<Filters|null>(null);
   function apply(next:Filters) { setFilters(next); setDraft(null); }
   function reset() { setQuery(''); apply(clearFilters); }
-  const project = filters.project === 'none' ? 'Projesiz' : projects.find(p=>p.id===filters.project)?.title || 'Bağlı proje';
+  const project = filters.project === 'none' ? ui("Projesiz","No project") : projects.find(p=>p.id===filters.project)?.title || 'Bağlı proje';
   const date = filters.date === 'range' ? [filters.from,filters.to].map(d=>d.split('-').reverse().join('.')).join(' – ') : dates[filters.date];
   const active = ([
     ['status',statuses[filters.status]], ['date',date], ['project',project], ['priority',priorities[filters.priority]]
@@ -54,52 +55,52 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
           }}><Icon size={16}/>{label}</button>;
         })}
       </div>
-      <label className="search-field"><Search size={16}/><input aria-label="Görevlerde ara" type="search" placeholder="Görevlerde ara"
+      <label className="search-field"><Search size={16}/><input aria-label={ui("Görevlerde ara","Search tasks")} type="search" placeholder={ui("Görevlerde ara","Search tasks")}
         disabled={locked} maxLength={200} value={query} onChange={e=>setQuery(e.target.value)}/></label>
       <button className="task-filter-toggle" disabled={locked} aria-controls="task-filters" aria-expanded={!!draft}
-        onClick={()=>setDraft(draft ? null : filters)}><SlidersHorizontal size={16}/>Filtre{active.length>0&&<small>{active.length}</small>}</button>
+        onClick={()=>setDraft(draft ? null : filters)}><SlidersHorizontal size={16}/>{ui("Filtre","Filter")}{active.length>0&&<small>{active.length}</small>}</button>
       <button className="primary-button" disabled={busy||locked} onClick={onNew} aria-expanded={composing}>
-        <Plus size={17}/>Yeni görev</button>
+        <Plus size={17}/>{ui("Yeni görev","New task")}</button>
     </div>
     {draft && <form id="task-filters" aria-label="Görev filtreleri" onSubmit={e=>{e.preventDefault();if(!invalidRange)apply(draft)}}
       onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setDraft(null)}}}>
       <fieldset className="task-filters" disabled={locked}>
-        <label>Durum<select value={draft.status} onChange={e=>{
+        <label>{ui("Durum","Status")}<select value={draft.status} onChange={e=>{
           const status=e.target.value as Filters['status'];
           setDraft({...draft,status,date:status==='done'&&draft.date==='overdue'?'all':draft.date});
         }}>{options(statuses)}</select></label>
-        <label>Tarih<select value={draft.date} onChange={e=>{
+        <label>{ui("Tarih","Date")}<select value={draft.date} onChange={e=>{
           const date=e.target.value as Filters['date'];
           setDraft({...draft,date,status:date==='overdue'?'open':draft.status});
         }}>{options(dates)}</select></label>
-        <label>Proje<select value={draft.project} onChange={e=>setDraft({...draft,project:e.target.value})}>
-          <option value="all">Tüm projeler</option><option value="none">Projesiz</option>
-          {!['none','all'].includes(draft.project)&&!projects.some(p=>p.id===draft.project)&&<option value={draft.project}>Bağlı proje</option>}
+        <label>{ui("Proje","Project")}<select value={draft.project} onChange={e=>setDraft({...draft,project:e.target.value})}>
+          <option value="all">Tüm projeler</option><option value="none">{ui("Projesiz","No project")}</option>
+          {!['none','all'].includes(draft.project)&&!projects.some(p=>p.id===draft.project)&&<option value={draft.project}>{ui("Bağlı proje","Linked project")}</option>}
           {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
         </select></label>
-        <label>Öncelik<select value={draft.priority} onChange={e=>setDraft({...draft,priority:e.target.value as Filters['priority']})}>{options(priorities)}</select></label>
-        {layout!=='agenda'&&<label>Sırala<select value={draft.sort} onChange={e=>setDraft({...draft,sort:e.target.value as Filters['sort']})}>
+        <label>{ui("Öncelik","Priority")}<select value={draft.priority} onChange={e=>setDraft({...draft,priority:e.target.value as Filters['priority']})}>{options(priorities)}</select></label>
+        {layout!=='agenda'&&<label>{ui("Sırala","Sort")}<select value={draft.sort} onChange={e=>setDraft({...draft,sort:e.target.value as Filters['sort']})}>
           {options(sorts)}
         </select></label>}
         {draft.date==='range'&&<>
-          <label>Başlangıç<TemporalField type="date" required max="9999-12-31" value={draft.from} onChange={e=>setDraft({...draft,from:e.target.value})}/></label>
-          <label>Bitiş<TemporalField type="date" required max="9999-12-31" value={draft.to} onChange={e=>setDraft({...draft,to:e.target.value})}/></label>
+          <label>{ui("Başlangıç","Start")}<TemporalField type="date" required max="9999-12-31" value={draft.from} onChange={e=>setDraft({...draft,from:e.target.value})}/></label>
+          <label>{ui("Bitiş","End")}<TemporalField type="date" required max="9999-12-31" value={draft.to} onChange={e=>setDraft({...draft,to:e.target.value})}/></label>
         </>}
       </fieldset>
       <div className="task-filter-actions">
-        <button type="button" className="text-button" disabled={locked} onClick={reset}>Filtreleri temizle</button>
+        <button type="button" className="text-button" disabled={locked} onClick={reset}>{ui("Filtreleri temizle","Clear filters")}</button>
         {invalidRange&&<span role="alert">Bitiş tarihi başlangıçtan önce olamaz.</span>}
-        <button type="button" className="text-button" onClick={()=>setDraft(null)}>Vazgeç</button>
-        <button className="primary-button" disabled={locked||invalidRange}>Uygula</button>
+        <button type="button" className="text-button" onClick={()=>setDraft(null)}>{ui("Vazgeç","Cancel")}</button>
+        <button className="primary-button" disabled={locked||invalidRange}>{ui("Uygula","Apply")}</button>
       </div>
     </form>}
     <div className="task-summary">
-      <span aria-live="polite">{count}{more?'+':''} görev</span>
+      <span aria-live="polite">{count}{more?'+':''} {ui("görev","tasks")}</span>
       {active.map(([key,value])=><button disabled={locked} key={key} aria-label={value+' filtresini kaldır'} title={value}
         onClick={()=>apply({...filters,[key]:'all'})}><span>{value}</span><X size={12}/></button>)}
       {filters.sort!=='due'&&layout!=='agenda'&&<button disabled={locked} onClick={()=>apply({...filters,sort:'due'})}>{sorts[filters.sort]}<X size={12}/></button>}
       {(active.length>1||query)&&<button className="task-clear" disabled={locked} onClick={reset}>Tümünü temizle</button>}
-      <button className="task-refresh" aria-label="Listeyi yenile" title="Listeyi yenile" disabled={busy||locked} onClick={refresh}><RefreshCw size={15}/></button>
+      <button className="task-refresh" aria-label={ui("Listeyi yenile","Refresh list")} title={ui("Listeyi yenile","Refresh list")} disabled={busy||locked} onClick={refresh}><RefreshCw size={15}/></button>
     </div>
   </>;
 }

@@ -174,3 +174,76 @@ test('signup requires matching passwords and a verified session before opening t
   await expect(page.locator('.app-shell')).toHaveCount(0);
   expect(requests).toBe(1);
 });
+
+test('language, keyboard help and reading preferences work across window sizes',async ({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await fixtures(page);
+  await page.getByLabel('Dil / Language').selectOption('en');
+  await page.getByRole('button',{name:'İngilizceye geç'}).click();
+  await expect(page.locator('html')).toHaveAttribute('lang','en');
+  await page.getByLabel('Email',{exact:true}).fill('test@example.test');
+  await page.getByLabel('Password',{exact:true}).fill('fake-test-password');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.locator('main h1').first()).toContainText('Deniz');
+  await page.keyboard.press('F1');
+  const help=page.locator('.help-dialog');
+  await expect(help.getByRole('searchbox')).toBeFocused();
+  await expect(help.locator('details[open]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await page.locator('.inbox-trigger').click();
+  await page.keyboard.press('F1');
+  await expect(help.locator('details[open] summary')).toHaveText('Reminders');
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.utility-panel')).toHaveCount(0);
+  await page.locator('#main').focus();
+  await page.keyboard.press('F6');
+  await expect(page.locator('#primary-sidebar button:focus')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#primary-sidebar nav button').nth(1)).toBeFocused();
+  await page.locator('#primary-sidebar').getByRole('button',{name:'Settings',exact:true}).click();
+  const tabs=page.locator('.preferences > .pref-tabs');
+  await tabs.getByText('Appearance',{exact:true}).click();
+  for(const theme of ['dark','light','system']){
+    await page.getByLabel('Theme',{exact:true}).selectOption(theme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+  }
+  await page.getByLabel('Reduce motion',{exact:true}).click();
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-reduced-motion','true');
+  await page.getByLabel('Content size',{exact:true}).selectOption('120');
+  await page.getByLabel('Increase contrast',{exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-contrast','high');
+  for(const [width,height] of [[1440,900],[1140,740],[760,620],[600,480]]){
+    await page.setViewportSize({width,height});
+    if(width<=850)await expect(page.locator('.app-shell')).toHaveAttribute('data-collapsed','true');
+    await expect.poll(()=>page.evaluate(()=>Math.max(...['html','.main-layout','.topbar','main'].map(s=>{
+      const el=document.querySelector(s)!;
+      return el.scrollWidth-el.clientWidth;
+    })))).toBeLessThanOrEqual(1);
+  }
+  await page.locator('.sidebar-toggle').click();
+  await expect(page.locator('.main-layout')).toHaveAttribute('inert','');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sidebar-toggle')).toBeFocused();
+  await expect(page.locator('.main-layout')).not.toHaveAttribute('inert','');
+  await tabs.getByText('Appearance',{exact:true}).focus();
+  await page.keyboard.press('End');
+  await expect(tabs.getByText('Help & feedback')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Message',{exact:true}).fill('Example feedback');
+  await expect(page.getByLabel('Text to copy')).toHaveValue(/^Metis Pre [\d.]+\nIssue\nExample feedback$/);
+  await page.getByRole('button',{name:'Clear',exact:true}).click();
+  await expect(page.locator('.feedback-preview')).toHaveCount(0);
+  await page.setViewportSize({width:760,height:620});
+  for(const button of await page.locator('#primary-sidebar nav button').all()){
+    await button.click();
+    await expect(button).toHaveAttribute('aria-current','page');
+    await expect(page.locator('.screen-recovery')).toHaveCount(0);
+    await expect.poll(()=>page.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth),
+      {message:'Horizontal overflow on '+await button.getAttribute('aria-label')}).toBeLessThanOrEqual(1);
+  }
+  expect(errors).toEqual([]);
+});

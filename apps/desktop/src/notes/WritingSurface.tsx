@@ -1,24 +1,25 @@
+import {ui} from '../ui/language';
 import type {TaskOwner} from '../tasks/client';
 import {useRef,useState,type KeyboardEvent} from 'react';
 import {Bold,CheckSquare,Code,Heading1,Heading2,Italic,Link2,List,ListOrdered,Minus,Quote,Strikethrough,Table2} from 'lucide-react';
 import {NotePreview} from '../workspace/NotePreview';
 
 const inline=[
-  {name:'Kalın',icon:Bold,left:'**',right:'**'},
-  {name:'İtalik',icon:Italic,left:'*',right:'*'},
-  {name:'Üstü çizili',icon:Strikethrough,left:'~~',right:'~~'},
-  {name:'Bağlantı',icon:Link2,left:'[',right:'](https://)'},
+  {name:ui("Kalın","Bold"),icon:Bold,left:'**',right:'**'},
+  {name:ui("İtalik","Italic"),icon:Italic,left:'*',right:'*'},
+  {name:ui("Üstü çizili","Strikethrough"),icon:Strikethrough,left:'~~',right:'~~'},
+  {name:ui("Bağlantı","Link"),icon:Link2,left:'[',right:'](https://)'},
 ];
 const blocks=[
-  {name:'Büyük başlık',icon:Heading1,text:'# '},
+  {name:ui("Büyük başlık","Heading"),icon:Heading1,text:'# '},
   {name:'Alt başlık',icon:Heading2,text:'## '},
-  {name:'Yapılacaklar',icon:CheckSquare,text:'- [ ] '},
-  {name:'Madde listesi',icon:List,text:'- '},
-  {name:'Numaralı liste',icon:ListOrdered,text:'1. '},
-  {name:'Alıntı',icon:Quote,text:'> '},
-  {name:'Ayırıcı',icon:Minus,text:'---\n'},
-  {name:'Kod bloğu',icon:Code,text:'\x60\x60\x60\n',end:'\n\x60\x60\x60\n'},
-  {name:'Tablo',icon:Table2,text:'| Başlık | Değer |\n| --- | --- |\n|  |  |\n'},
+  {name:ui("Yapılacaklar","To-do list"),icon:CheckSquare,text:'- [ ] '},
+  {name:ui("Madde listesi","Bullet list"),icon:List,text:'- '},
+  {name:ui("Numaralı liste","Numbered list"),icon:ListOrdered,text:'1. '},
+  {name:ui("Alıntı","Quote"),icon:Quote,text:'> '},
+  {name:ui("Ayırıcı","Divider"),icon:Minus,text:'---\n'},
+  {name:ui("Kod bloğu","Code block"),icon:Code,text:'\x60\x60\x60\n',end:'\n\x60\x60\x60\n'},
+  {name:ui("Tablo","Table"),icon:Table2,text:'| Başlık | Değer |\n| --- | --- |\n|  |  |\n'},
 ];
 const fold=(text:string)=>text.toLocaleLowerCase('tr-TR').replaceAll('ı','i').normalize('NFD').replace(/\p{M}/gu,'');
 type Menu={from:number;to:number;items:typeof blocks;index:number;top:number;left:number;above:boolean};
@@ -29,7 +30,7 @@ export function WritingSurface({owner,body,change,mode,warn}:{owner:TaskOwner;bo
   function put(start:number,end:number,text:string,a=text.length,b=a){
     const next=body.slice(0,start)+text+body.slice(end);
     setMenu(null);
-    if(next.length>20000){warn('Not 20.000 karakteri aşamaz.');return}
+    if(next.length>20000){warn(ui("Not 20.000 karakteri aşamaz.","Notes cannot exceed 20,000 characters."));return}
     change(next);
     requestAnimationFrame(()=>{
       editor.current?.focus({preventScroll:true});
@@ -115,18 +116,18 @@ export function WritingSurface({owner,body,change,mode,warn}:{owner:TaskOwner;bo
     change(lines.join('\n'));
   }
   return <>
-    {mode!=='preview'&&<div className="note-format" role="group" aria-label="Not biçimlendirme">
+    {mode!=='preview'&&<div className="note-format" role="group" aria-label={ui("Not biçimlendirme","Note formatting")}>
       {inline.map(item=><button type="button" title={item.name} aria-label={item.name} key={item.name} onClick={()=>format(item)}><item.icon size={16}/></button>)}
       <i/>
       {blocks.map(item=><button type="button" title={item.name} aria-label={item.name} key={item.name} onClick={()=>block(item)}><item.icon size={16}/></button>)}
     </div>}
     <div className={'notes-writing '+mode}>
       {mode!=='preview'&&<div className="note-canvas">
-        <textarea ref={editor} aria-label="Not içeriği" placeholder="Yazmaya başla veya komutlar için / yaz…" spellCheck
+        <textarea ref={editor} aria-label={ui("Not içeriği","Note content")} placeholder={ui("Yazmaya başla veya komutlar için / yaz…","Start writing or type / for commands…")} spellCheck
           value={body} maxLength={20000} onKeyDown={keyDown} onChange={e=>{change(e.target.value);suggest(e.target)}}
           onBlur={()=>setMenu(null)} onClick={()=>setMenu(null)} onScroll={()=>setMenu(null)}
           aria-controls={menu?'note-blocks':undefined} aria-activedescendant={menu?'note-option-'+menu.index:undefined}/>
-        {menu&&<div className="note-dropdown slash-palette" id="note-blocks" role="listbox" aria-label="Blok ekle"
+        {menu&&<div className="note-dropdown slash-palette" id="note-blocks" role="listbox" aria-label={ui("Blok ekle","Add block")}
           style={{top:menu.top,left:menu.left,transform:menu.above?'translateY(-100%)':undefined}}>
           {menu.items.map((item,i)=><button key={item.name} type="button" id={'note-option-'+i} role="option" aria-selected={menu.index===i} tabIndex={-1}
             onMouseDown={e=>e.preventDefault()} onClick={()=>block(item,menu)}><item.icon size={16}/>{item.name}</button>)}

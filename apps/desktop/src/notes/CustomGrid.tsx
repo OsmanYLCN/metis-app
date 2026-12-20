@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useState} from 'react';
 import {Columns3,GalleryHorizontalEnd,List,Table2,Plus,SlidersHorizontal} from 'lucide-react';
 import {options,values,views,uid,type Grid,type Row,type Field} from './grid';
@@ -36,7 +37,7 @@ export function CustomGrid({grid:g,change,notes,open}:Props){
  });
  const groups=new Map<string,typeof rows>();
  if(g.view==='board'&&group){
-  for(const key of group.kind==='select'?options(group):group.kind==='check'?['Hayır','Evet']:[])groups.set(key,[]);
+  for(const key of group.kind==='select'?options(group):group.kind==='check'?[ui("Hayır","No"),ui("Evet","Yes")]:[])groups.set(key,[]);
  }
  for(const item of rows){
   const key=group?item.v[group.id]:'';
@@ -65,24 +66,24 @@ export function CustomGrid({grid:g,change,notes,open}:Props){
   <div className="grid-tools">{(Object.keys(views) as Grid['view'][]).map(key=>{
    const Icon=icons[key];return <button type="button" aria-pressed={g.view===key} key={key} onClick={()=>change({...g,view:key})}><Icon size={15}/>{views[key]}</button>
   })}
-  <button type="button" aria-expanded={tools} onClick={()=>show(!tools)}><SlidersHorizontal size={15}/>Düzen ve filtre{test?' •':''}</button>
-  <button type="button" className="primary-button" onClick={()=>add()}><Plus size={15}/>Kayıt ekle</button></div>
+  <button type="button" aria-expanded={tools} onClick={()=>show(!tools)}><SlidersHorizontal size={15}/>{ui("Düzen ve filtre","Layout and filter")}{test?' •':''}</button>
+  <button type="button" className="primary-button" onClick={()=>add()}><Plus size={15}/>{ui("Kayıt ekle","Add entry")}</button></div>
   <div className="grid-tools">
-   <input type="search" placeholder="Kayıtlarda ara" value={query} onChange={e=>search(e.target.value)}/>
-   <small>{rows.length} / {g.rows.length} kayıt</small>
-   <button type="button" onClick={()=>setup({id:uid(),kind:'text',name:'',config:''})}>+ Alan ekle</button>
+   <input type="search" placeholder={ui("Kayıtlarda ara","Search records")} value={query} onChange={e=>search(e.target.value)}/>
+   <small>{rows.length} / {g.rows.length} {ui("kayıt","items")}</small>
+   <button type="button" onClick={()=>setup({id:uid(),kind:'text',name:'',config:''})}>{ui("+ Alan ekle","+ Add field")}</button>
   </div>
   {tools&&<div className="grid-settings">
-   <div className="grid-tools"><label>Grupla<select aria-label="Grupla" value={g.group} onChange={e=>change({...g,group:e.target.value})}><option value="">{g.view==='board'?'Otomatik':'Yok'}</option>{fieldOptions}</select></label>
-   <label>Sırala<select aria-label="Sırala" value={g.sort} onChange={e=>change({...g,sort:e.target.value})}><option value="">Kayıt sırası</option>{fieldOptions}</select></label>
+   <div className="grid-tools"><label>{ui("Grupla","Group")}<select aria-label={ui("Grupla","Group")} value={g.group} onChange={e=>change({...g,group:e.target.value})}><option value="">{g.view==='board'?ui("Otomatik","Automatic"):ui("Yok","None")}</option>{fieldOptions}</select></label>
+   <label>{ui("Sırala","Sort")}<select aria-label={ui("Sırala","Sort")} value={g.sort} onChange={e=>change({...g,sort:e.target.value})}><option value="">{ui("Kayıt sırası","Record order")}</option>{fieldOptions}</select></label>
    {sort&&<button type="button" onClick={()=>change({...g,desc:!g.desc})}>{g.desc?'↓ Azalan':'↑ Artan'}</button>}
-   <label>Filtre<select aria-label="Filtre" value={filter} onChange={e=>{choose(e.target.value);setValue('');setOp('contains')}}><option value="">Tümü</option>{fieldOptions}</select></label>
-   {test&&<><select aria-label="Koşul" value={op} onChange={e=>setOp(e.target.value)}><option value="contains">İçerir</option><option value="equal">Eşit</option><option value="gt">Büyük / sonra</option><option value="lt">Küçük / önce</option><option value="blank">Boş</option></select>
-   {op!=='blank'&&<input aria-label="Değer" type={test.kind==='date'?'date':numeric(test)?'number':'text'} step="any" value={value} onChange={e=>setValue(e.target.value)}/>}</>}
-   </div><div className="grid-tools"><small>Alanı düzenle</small>{g.fields.map(f=><button key={f.id} type="button" onClick={()=>setup(f)}>{f.name}</button>)}</div>
+   <label>{ui("Filtre","Filter")}<select aria-label={ui("Filtre","Filter")} value={filter} onChange={e=>{choose(e.target.value);setValue('');setOp('contains')}}><option value="">{ui("Tümü","All")}</option>{fieldOptions}</select></label>
+   {test&&<><select aria-label={ui("Koşul","Condition")} value={op} onChange={e=>setOp(e.target.value)}><option value="contains">{ui("İçerir","Contains")}</option><option value="equal">{ui("Eşit","Equals")}</option><option value="gt">{ui("Büyük / sonra","Greater / after")}</option><option value="lt">{ui("Küçük / önce","Less / before")}</option><option value="blank">{ui("Boş","Empty")}</option></select>
+   {op!=='blank'&&<input aria-label={ui("Değer","Value")} type={test.kind==='date'?'date':numeric(test)?'number':'text'} step="any" value={value} onChange={e=>setValue(e.target.value)}/>}</>}
+   </div><div className="grid-tools"><small>{ui("Alanı düzenle","Edit field")}</small>{g.fields.map(f=><button key={f.id} type="button" onClick={()=>setup(f)}>{f.name}</button>)}</div>
   </div>}
-  {g.view==='board'&&!group&&<p>Panoyu sütunlara ayırmak için Düzen ve filtre içinden bir alan seç.</p>}
-  {!rows.length&&<p>{g.rows.length?'Aramana veya filtrene uyan kayıt yok.':'İlk kaydını ekle. Alanları istediğin gibi düzenleyebilirsin.'}</p>}
+  {g.view==='board'&&!group&&<p>{ui("Panoyu sütunlara ayırmak için Düzen ve filtre içinden bir alan seç.","Choose a field in Layout and filters to group the board into columns.")}</p>}
+  {!rows.length&&<p>{g.rows.length?ui("Aramana veya filtrene uyan kayıt yok.","Nothing matches your search or filters."):ui("İlk kaydını ekle. Alanları istediğin gibi düzenleyebilirsin.","Add your first item. You can customize the fields.")}</p>}
   <div className={'grid-results grid-'+g.view}>{[...groups].map(([key,items])=><section key={key}>
    {group&&<header><strong>{key||'Boş'}</strong> · {items.length}<button type="button" aria-label={key+' grubuna ekle'} onClick={()=>add(key)}>＋</button></header>}
    {g.view==='table'?<div className="grid-scroll"><table><thead><tr>{g.fields.map(f=><th key={f.id}><button type="button" onClick={()=>setup(f)}>{f.kind==='formula'?'ƒ ':''}{f.name}</button></th>)}</tr></thead>
@@ -94,7 +95,7 @@ export function CustomGrid({grid:g,change,notes,open}:Props){
   </section>)}</div>
   <div className="grid-tools">{g.fields.filter(numeric).map(f=>{
    const numbers=rows.map(({v})=>v[f.id]).filter(v=>v&&Number.isFinite(+v)).map(Number);
-   return numbers.length?<small key={f.id}>{f.name} toplamı · {number.format(numbers.reduce((a,b)=>a+b,0))} ({numbers.length} kayıt)</small>:null;
+   return numbers.length?<small key={f.id}>{f.name} {ui("toplamı ·","total ·")} {number.format(numbers.reduce((a,b)=>a+b,0))} ({numbers.length} {ui("kayıt)","records)")}</small>:null;
   })}</div>
   {row&&<RowForm grid={g} initial={row} notes={notes} save={save} close={close}/>}
   {field&&<FieldForm grid={g} initial={field} save={save} close={close}/>}

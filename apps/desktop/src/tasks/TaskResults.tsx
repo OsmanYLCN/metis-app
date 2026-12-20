@@ -1,15 +1,16 @@
-import {stageName} from './planner';
+import {dateLocale,ui} from '../ui/language';
+import {laneLabel,stageName} from './planner';
 import {Fragment, type ReactNode} from 'react';
 import {ArrowDown, ArrowUp, Check, ChevronRight, Flag, Plus} from 'lucide-react';
 import type {Task,CloudStatus} from './client';
 import type {Layout,Filters} from './TaskTools';
 import type {Entry} from '../workspace/client';
 
-const longDate = new Intl.DateTimeFormat('tr-TR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const longDate = new Intl.DateTimeFormat(dateLocale,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 function dateText(date:string, today:string, tomorrow:string) {
-  if(date===today) return 'Bugün';
-  if(date===tomorrow) return 'Yarın';
-  return new Date(date+'T12:00:00').toLocaleDateString('tr-TR',{
+  if(date===today) return ui("Bugün","Today");
+  if(date===tomorrow) return ui("Yarın","Tomorrow");
+  return new Date(date+'T12:00:00').toLocaleDateString(dateLocale,{
     day:'numeric',month:'short',year:date.slice(0,4)===today.slice(0,4)?undefined:'numeric'
   });
 }
@@ -37,10 +38,10 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
           onChange={()=>onToggle(task)} aria-label={task.title+(task.completed?': yeniden aç':': tamamla')}/>
         <Check size={13} strokeWidth={3}/>
       </label>
-      <button className="task-open" disabled={locked} title="Ayrıntıları aç" onClick={()=>onOpen(task)}>{task.title}</button>
+      <button className="task-open" disabled={locked} title={ui("Ayrıntıları aç","Open details")} onClick={()=>onOpen(task)}>{task.title}</button>
       {task.planning&&<span className="c1-hints">
         {task.planning.group&&<small>{task.planning.group}</small>}
-        {!task.completed&&(task.planning.status||task.planning.stage!=='todo')&&<small>{stageName(task)}</small>}
+        {!task.completed&&(task.planning.status||task.planning.stage!=='todo')&&<small>{task.planning?.status||laneLabel(stageName(task))}</small>}
         {task.planning.steps>0&&<small>✓ {task.planning.done}/{task.planning.steps}</small>}
         {task.planning.minutes>0&&<small>{task.planning.minutes} dk</small>}
         {task.planning.files>0&&<small>{task.planning.files} ek</small>}
@@ -59,7 +60,7 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
   }
   function priority(task:Task) {
     return <span className="task-priority" data-rank={task.priority}>
-      <Flag size={13}/>{['Normal','Düşük','Yüksek','Kritik'][task.priority]}
+      <Flag size={13}/>{['Normal',ui("Düşük","Low"),ui("Yüksek","High"),ui("Kritik","Critical")][task.priority]}
     </span>;
   }
   function row(task:Task) {
@@ -81,13 +82,13 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
       <section key={day}>
         <details open>
           <summary><ChevronRight size={15}/>
-            {day===today?'Bugün · ':day===tomorrow?'Yarın · ':''}
-            {day?longDate.format(new Date(day+'T12:00:00')):'Tarihsiz'}
+            {day===today?ui("Bugün · ","Today · "):day===tomorrow?'Yarın · ':''}
+            {day?longDate.format(new Date(day+'T12:00:00')):ui("Tarihsiz","No date")}
             <small>{items.length}</small>
           </summary>
           <ul className="task-lines">{items.map(row)}</ul>
         </details>
-        <button className="icon-button" title="Görev ekle" aria-label={(day||'Tarihsiz')+' için görev ekle'}
+        <button className="icon-button" title={ui("Görev ekle","Add task")} aria-label={(day||'Tarihsiz')+' için görev ekle'}
           disabled={locked} onClick={()=>onNew(day)}><Plus size={16}/></button>
       </section>
     )}</div>;
@@ -104,14 +105,14 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
       </th>;
     }
     return <div className="task-sheet"><table aria-label="Görev tablosu">
-      <thead><tr><th scope="col">Görev</th><th scope="col">Proje</th>{heading('Son tarih','due','latestDue')}
-        {heading('Öncelik','priority')}{heading('Eklenme','newest','oldest')}<th scope="col" aria-label="İşlemler"/></tr></thead>
+      <thead><tr><th scope="col">{ui("Görev","Task")}</th><th scope="col">{ui("Proje","Project")}</th>{heading(ui("Son tarih","Due date"),'due','latestDue')}
+        {heading(ui("Öncelik","Priority"),'priority')}{heading('Eklenme','newest','oldest')}<th scope="col" aria-label={ui("İşlemler","Transactions")}/></tr></thead>
       <tbody>{tasks.map(task=>{
         const form=editor(task);
         return <Fragment key={task.id}>
         <tr {...menu(task)} className={task.completed?'is-complete':''}>
           <td>{title(task)}</td><td>{project(task)||'—'}</td><td>{date(task)||'—'}</td><td>{priority(task)}</td>
-          <td><time dateTime={task.createdAt}>{new Date(task.createdAt).toLocaleDateString('tr-TR')}</time></td>
+          <td><time dateTime={task.createdAt}>{new Date(task.createdAt).toLocaleDateString(dateLocale)}</time></td>
           <td>{actions(task)}</td>
         </tr>
         {form&&<tr><td colSpan={6}>{form}</td></tr>}

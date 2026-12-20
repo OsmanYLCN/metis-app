@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
 import {invokeLocal} from '../storage/localCommit';
@@ -8,7 +9,7 @@ export type Metric={kind:'metric';title:string;unit:string;source:string;period:
 export type Review={kind:'review';rating:number;wins:string;challenge:string;next:string};
 export type Step={id:string;title:string;due:string;done:string};
 export type Steps={kind:'steps';items:Step[]};
-export const names={habits:'Tamamlanan alışkanlık',routines:'Tamamlanan rutin',focus:'Kayıtlı süre (dk)',tasks:'Oluşturulan görev',notes:'Eklenen aktif not',events:'Takvim kaydı',steps:'Tamamlanan hedef adımı',reviews:'Değerlendirme'};
+export const names={habits:ui('Tamamlanan alışkanlık','Habits completed'),routines:ui('Tamamlanan rutin','Routines completed'),focus:ui('Kayıtlı süre (dk)','Time logged (min)'),tasks:ui('Oluşturulan görev','Tasks created'),notes:ui('Eklenen aktif not','Active notes added'),events:ui('Takvim kaydı','Calendar entries'),steps:ui('Tamamlanan hedef adımı','Goal steps completed'),reviews:ui('Değerlendirme','Reviews')};
 export type Area=keyof typeof names;
 export const areas=Object.keys(names) as Area[];
 type Layout={kind:'layout';sections:Area[]};

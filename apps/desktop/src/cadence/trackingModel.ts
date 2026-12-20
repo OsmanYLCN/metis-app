@@ -1,7 +1,8 @@
+import {ui} from '../ui/language';
 import type {Practice,RecordItem} from './client';
 export const weekdays=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
-export const names={habit:'Alışkanlık',routine:'Rutin',task:'Tekrarlayan görev'};
-export const frequencies={daily:'Günlük',weekly:'Haftalık',monthly:'Aylık',yearly:'Yıllık',none:'Tek sefer'};
+export const names={habit:ui('Alışkanlık','Habit'),routine:ui('Rutin','Routine'),task:ui('Tekrarlayan görev','Recurring task')};
+export const frequencies={daily:ui('Günlük','Daily'),weekly:ui('Haftalık','Weekly'),monthly:ui('Aylık','Monthly'),yearly:ui('Yıllık','Yearly'),none:ui('Tek sefer','Once')};
 export function schedule(p:Practice){
   const {frequency,interval,weekdays:days}=p.recurrence;
   if(frequency==='none')return 'Tek sefer';

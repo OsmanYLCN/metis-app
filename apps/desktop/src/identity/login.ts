@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {SessionEnded,AccountSecurity,assurance,verifiedFactors,challenge} from './security';
 import {profileData,readProfile,type Profile} from './profile';
 import { offline, requestOnline } from '../api/network';
@@ -19,10 +20,10 @@ export class WorkspaceConflictError extends LoginError { }
 export class TaskConflictError extends LoginError { }
 async function taskRejection(response:Response,active:()=>boolean):Promise<never>{
  const error:unknown=await response.json();
- if(!active())throw new LoginError('Oturum değişti. Gönderim korundu.');
+ if(!active())throw new LoginError(ui("Oturum değişti. Gönderim korundu.","Session changed. The pending request was preserved."));
  if(isObject(error)&&((response.status===409&&error.code==='task_revision_conflict')||(response.status===404&&error.code==='task_not_found')))
-  throw new TaskConflictError('Görev değişmiş. İstek reddedildi; bulutla karşılaştırılacak.');
- throw new LoginError('Görev işlemiyle çatışma var. Sonuç kesinleşmedi; aynı istek korunuyor.');
+  throw new TaskConflictError(ui("Görev değişmiş. İstek reddedildi; bulutla karşılaştırılacak.","The task changed. The request was rejected and will be checked against the cloud."));
+ throw new LoginError(ui("Görev işlemiyle çatışma var. Sonuç kesinleşmedi; aynı istek korunuyor.","Task conflict. The pending request is kept until the result is confirmed."));
 }
 
 export class LoginStore {
@@ -43,31 +44,31 @@ export class LoginStore {
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'
       &&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config
       &&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
-    if(!active())throw new LoginError('Oturum değişti.');
+    if(!active())throw new LoginError(ui("Oturum değişti.","Session changed."));
     const response=await requestOnline(API_URL+'/api/v1/finance-plan',{method:update?'POST':'GET',
       headers:{Authorization:'Bearer '+token,...(update?{'Content-Type':'application/json'}:{})},
       body:JSON.stringify(update),signal:AbortSignal.any([signal,AbortSignal.timeout(16000)]),credentials:'omit',cache:'no-store',redirect:'error'});
-    if(!response.ok)throw Error('Plan eşitlenemedi.');
+    if(!response.ok)throw Error(ui("Plan eşitlenemedi.","Could not sync plan."));
     const data=await response.json();
     if(!active()||!Number.isSafeInteger(data.revision)||data.revision<0||
-      (!update&&(data.revision===0?data.plan!==null:!isObject(data.plan))))throw Error('Geçersiz plan.');
+      (!update&&(data.revision===0?data.plan!==null:!isObject(data.plan))))throw Error(ui("Geçersiz plan.","Invalid plan."));
     return {revision:data.revision as number,plan:data.plan as unknown};
   }
   async assistantRequest(owner:{projectRef:string;userId:string},body:unknown|null,signal:AbortSignal):Promise<unknown>{
     const token=this.accessToken,generation=this.generation;
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
-    if(!active())throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+    if(!active())throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
     try{
       const response=await requestOnline(`${API_URL}/api/v1/assistant/${body===null?'status':'reply'}`,{method:body===null?'GET':'POST',headers:{Authorization:`Bearer ${token}`,...(body===null?{}:{'Content-Type':'application/json'})},body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(50000)]),credentials:'omit',cache:'no-store',redirect:'error'});
-      if(!active())throw new LoginError('Oturum değişti; yanıt uygulanmadı.');const raw=await response.text();if(raw.length>50000)throw new LoginError('Asistan yanıtı doğrulanamadı.');const value:unknown=JSON.parse(raw);
-      if(!active())throw new LoginError('Oturum değişti; yanıt uygulanmadı.');
-      if(!response.ok){const code=isObject(value)?value.code:'';throw new LoginError(code==='assistant_daily_limit'?'Günlük kullanım sınırına ulaşıldı. Sınırlar UTC gününde yenilenir.':code==='assistant_outcome_unknown'?'İsteğin sonucu belirsiz veya hâlâ hazırlanıyor. Otomatik yeniden gönderilmedi; biraz sonra sonucu tekrar kontrol edebilirsin.':code==='assistant_request_expired'?'Bu istek önceki güne ait. Yeniden gönderilmedi. İstersen yeni bir mesaj oluştur.':code==='assistant_not_configured'?'Gerçek sağlayıcı henüz yapılandırılmadı. Demo modunu kullanabilirsin.':code==='assistant_request_changed'?'İstek içeriği değişmiş; tekrar gönderilmedi.':'Asistan isteği tamamlanamadı. Kayıt korundu; aynı isteğin sonucunu kontrol edebilirsin.');}
+      if(!active())throw new LoginError(ui("Oturum değişti; yanıt uygulanmadı.","Session changed. The response was ignored."));const raw=await response.text();if(raw.length>50000)throw new LoginError(ui("Asistan yanıtı doğrulanamadı.","Could not verify assistant response."));const value:unknown=JSON.parse(raw);
+      if(!active())throw new LoginError(ui("Oturum değişti; yanıt uygulanmadı.","Session changed. The response was ignored."));
+      if(!response.ok){const code=isObject(value)?value.code:'';throw new LoginError(code==='assistant_daily_limit'?ui("Günlük kullanım sınırına ulaşıldı. Sınırlar UTC gününde yenilenir.","Daily limit reached. Limits reset at midnight UTC."):code==='assistant_outcome_unknown'?ui("İsteğin sonucu belirsiz veya hâlâ hazırlanıyor. Otomatik yeniden gönderilmedi; biraz sonra sonucu tekrar kontrol edebilirsin.","This request is pending or unconfirmed. It was not sent again. Check back shortly."):code==='assistant_request_expired'?ui("Bu istek önceki güne ait. Yeniden gönderilmedi. İstersen yeni bir mesaj oluştur.","This request is from an earlier day. It was not sent again. Create a new message if needed."):code==='assistant_not_configured'?ui("Gerçek sağlayıcı henüz yapılandırılmadı. Demo modunu kullanabilirsin.","No provider configured. You can use demo mode."):code==='assistant_request_changed'?ui("İstek içeriği değişmiş; tekrar gönderilmedi.","The request changed and was not resent."):ui("Asistan isteği tamamlanamadı. Kayıt korundu; aynı isteğin sonucunu kontrol edebilirsin.","The assistant request failed. It was saved so you can check its status."));}
       return value;
-    }catch(e){throw e instanceof LoginError?e:new LoginError('Bağlantı kesildi veya istek durduruldu. Gönderim gerçekleşmiş olabilir; kayıt korundu.');}
+    }catch(e){throw e instanceof LoginError?e:new LoginError(ui("Bağlantı kesildi veya istek durduruldu. Gönderim gerçekleşmiş olabilir; kayıt korundu.","Connection lost or request stopped. It may have gone through. The request was saved."));}
   }
   security(){
     const {config,accessToken,view,generation}=this;
-    if(!config||!accessToken||view.phase!=='signedIn'||view.localOnly)throw Error('İnternete bağlanıp giriş yap.');
+    if(!config||!accessToken||view.phase!=='signedIn'||view.localOnly)throw Error(ui("İnternete bağlanıp giriş yap.","Connect and sign in."));
     return new AccountSecurity(config,accessToken,()=>this.accessToken===accessToken&&this.generation===generation&&view.expiresAt>Date.now());
   }
   private checkingSession=false;
@@ -92,7 +93,7 @@ export class LoginStore {
         clearTimeout(timer);
         signal.removeEventListener('abort',cancel);
         this.answer=undefined;
-        if(code)resolve(code);else reject(new LoginError('Doğrulama süresi doldu. Tekrar giriş yap.'));
+        if(code)resolve(code);else reject(new LoginError(ui("Doğrulama süresi doldu. Tekrar giriş yap.","Verification expired. Sign in again.")));
       };
       this.answer=finish;
       signal.addEventListener('abort',cancel,{once:true});
@@ -104,35 +105,35 @@ export class LoginStore {
   async sendWorkspace(owner: {projectRef:string;userId:string}, op: {entity:string;id:string;operationId:string;action:string;expectedRevision:number;payload:unknown}, signal:AbortSignal):Promise<number> {
     const token=this.accessToken, generation=this.generation;
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
-    if(!active())throw new LoginError('Oturum değişti. Tekrar giriş yap.');
-    if(!['note','project','goal','event','finance','budget','taskPlan','practice','checkin','account','transfer','installment','file','folder','automation','assistant'].includes(op.entity)||!/^[a-f0-9]{32}$/.test(op.id)||!/^[a-f0-9]{32}$/.test(op.operationId)||!['create','update','delete'].includes(op.action)||!Number.isSafeInteger(op.expectedRevision)||op.expectedRevision<0)throw new LoginError('Gönderim doğrulanamadı.');
+    if(!active())throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
+    if(!['note','project','goal','event','finance','budget','taskPlan','practice','checkin','account','transfer','installment','file','folder','automation','assistant'].includes(op.entity)||!/^[a-f0-9]{32}$/.test(op.id)||!/^[a-f0-9]{32}$/.test(op.operationId)||!['create','update','delete'].includes(op.action)||!Number.isSafeInteger(op.expectedRevision)||op.expectedRevision<0)throw new LoginError(ui("Gönderim doğrulanamadı.","Could not verify delivery."));
     try {
       const response=await requestOnline(`${API_URL}/api/v1/workspace/${op.entity}/${op.id}/operations`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({operationId:op.operationId,action:op.action,expectedRevision:op.expectedRevision,payload:op.payload}),signal:AbortSignal.any([signal,AbortSignal.timeout(20000)]),credentials:'omit',cache:'no-store',redirect:'error'});
-      if(!active())throw new LoginError('Oturum değişti. Gönderim kaydı korundu.');
+      if(!active())throw new LoginError(ui("Oturum değişti. Gönderim kaydı korundu.","Session changed. The delivery record was kept."));
       if(response.status===409||response.status===404||response.status===400){
         const error:unknown=await response.json();
-        if(active()&&response.status===400&&isObject(error)&&error.code==='invalid_workspace_write')throw new WorkspaceConflictError('Sunucu bu kaydı kabul etmedi. Veri ve yedekler bölümünden kaydı incele.');
-        if(!active())throw new LoginError('Oturum değişti. Gönderim kaydı korundu.');
-        if(isObject(error)&&((response.status===409&&error.code==='workspace_conflict')||(response.status===404&&['workspace_not_found','task_project_not_found'].includes(String(error.code)))))throw new WorkspaceConflictError('Bulut sürümü veya bağlı proje değişti; sunucu bu isteği reddetti. Reddedilen isteği kaldırıp bulut kopyasını karşılaştırabilirsin.');
-        throw new LoginError('Bulut işlemiyle çatışma var. Sonuç kesinleşmedi; aynı gönderim korunuyor.');
+        if(active()&&response.status===400&&isObject(error)&&error.code==='invalid_workspace_write')throw new WorkspaceConflictError(ui("Sunucu bu kaydı kabul etmedi. Veri ve yedekler bölümünden kaydı incele.","The server rejected this record. Review it in Data and backups."));
+        if(!active())throw new LoginError(ui("Oturum değişti. Gönderim kaydı korundu.","Session changed. The delivery record was kept."));
+        if(isObject(error)&&((response.status===409&&error.code==='workspace_conflict')||(response.status===404&&['workspace_not_found','task_project_not_found'].includes(String(error.code)))))throw new WorkspaceConflictError(ui("Bulut sürümü veya bağlı proje değişti; sunucu bu isteği reddetti. Reddedilen isteği kaldırıp bulut kopyasını karşılaştırabilirsin.","The cloud version or linked project changed. Remove the rejected request and compare the cloud copy."));
+        throw new LoginError(ui("Bulut işlemiyle çatışma var. Sonuç kesinleşmedi; aynı gönderim korunuyor.","Cloud conflict. The request is kept until the result is confirmed."));
       }
-      if(!response.ok)throw new LoginError('Gönderim tamamlanamadı. API ve SQL kurulumunu kontrol et; aynı kaydı tekrar deneyebilirsin.');
+      if(!response.ok)throw new LoginError(ui("Gönderim tamamlanamadı. API ve SQL kurulumunu kontrol et; aynı kaydı tekrar deneyebilirsin.","Could not send. Check the API and SQL setup and retry the same item."));
       const result:unknown=await response.json();
-      if(!active()||!isObject(result)||result.operationId!==op.operationId||result.id!==op.id||result.kind!==op.entity||result.revision!==op.expectedRevision+1||typeof result.replay!=='boolean')throw new LoginError('Gönderim yanıtı doğrulanamadı. Aynı işlemle tekrar dene.');
+      if(!active()||!isObject(result)||result.operationId!==op.operationId||result.id!==op.id||result.kind!==op.entity||result.revision!==op.expectedRevision+1||typeof result.replay!=='boolean')throw new LoginError(ui("Gönderim yanıtı doğrulanamadı. Aynı işlemle tekrar dene.","Could not verify the response. Retry the same operation."));
       return result.revision as number;
-    }catch(e){throw e instanceof LoginError?e:new LoginError('Bağlantı kesildi. Gönderim kaydı korundu; aynı düğmeyle yeniden dene.');}
+    }catch(e){throw e instanceof LoginError?e:new LoginError(ui("Bağlantı kesildi. Gönderim kaydı korundu; aynı düğmeyle yeniden dene.","Disconnected. The request was saved. Use the same button to retry."));}
   }
   async fileRequest(owner:{projectRef:string;userId:string},path:string,signal:AbortSignal,bytes?:Uint8Array):Promise<Uint8Array|{configured:boolean;demo:boolean}> {
     const token=this.accessToken,generation=this.generation;
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&!!token&&this.view.phase==='signedIn'&&this.view.expiresAt>Date.now()&&this.view.userId.toLowerCase()===owner.userId&&!!this.config&&new URL(this.config.url).hostname.split('.')[0]===owner.projectRef;
-    if(!active()||!(path==='status'||/^[a-f0-9]{32}\/chunks\/[0-9]{1,2}$/.test(path)))throw new LoginError('Oturum veya dosya isteği değişti.');
+    if(!active()||!(path==='status'||/^[a-f0-9]{32}\/chunks\/[0-9]{1,2}$/.test(path)))throw new LoginError(ui("Oturum veya dosya isteği değişti.","The session or file request changed."));
     const response=await requestOnline(`${API_URL}/api/v1/files/${path}`,{method:bytes?'POST':'GET',headers:bytes?{Authorization:`Bearer ${token}`,'Content-Type':'application/octet-stream'}:{Authorization:`Bearer ${token}`},body:bytes?new Uint8Array(bytes).buffer:undefined,signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),credentials:'omit',cache:'no-store',redirect:'error'});
-    if(!active())throw new LoginError('Oturum değişti; aktarım durduruldu.');
-    if(!response.ok)throw new LoginError(response.status===404?'Buluttaki dosya veya parça bulunamadı. Önce kaynak cihazdan yüklemeyi tamamla.':response.status===503?'Dosya bulutuna erişilemiyor. API, 0016 SQL ve R2 ayarlarını kontrol et.':'Dosya aktarımı reddedildi; eşitlemeyi ve dosya durumunu kontrol et.');
-    if(path==='status'){const v=await response.json();if(!active()||typeof v.configured!=='boolean'||typeof v.demo!=='boolean')throw new LoginError('Dosya durumu doğrulanamadı.');return v;}
-    if(bytes){const v=await response.json();if(!active()||v.part!==Number(path.split('/').at(-1))||!/^[a-f0-9]{64}$/.test(v.sha256))throw new LoginError('Yükleme yanıtı doğrulanamadı.');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))).map(v=>v.toString(16).padStart(2,'0')).join('');if(hash!==v.sha256)throw new LoginError('Yükleme özeti uyuşmuyor.');return new Uint8Array();}
-    const reader=response.body?.getReader();if(!reader)throw new LoginError('Dosya yanıtı boş.');const chunks:Uint8Array[]=[];let length=0;try{while(true){const r=await reader.read();if(r.done)break;length+=r.value.length;if(length>262144)throw new LoginError('Dosya parçası sınırı aşıldı.');chunks.push(r.value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
-    if(!active())throw new LoginError('Oturum değişti; aktarım durduruldu.');const result=new Uint8Array(length);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length}return result;
+    if(!active())throw new LoginError(ui("Oturum değişti; aktarım durduruldu.","Session changed. Transfer stopped."));
+    if(!response.ok)throw new LoginError(response.status===404?ui("Buluttaki dosya veya parça bulunamadı. Önce kaynak cihazdan yüklemeyi tamamla.","File or part missing. Finish uploading from the original device first."):response.status===503?ui("Dosya bulutuna erişilemiyor. API, 0016 SQL ve R2 ayarlarını kontrol et.","Cloud storage unavailable. Check API, SQL 0016 and R2 settings."):ui("Dosya aktarımı reddedildi; eşitlemeyi ve dosya durumunu kontrol et.","File transfer rejected. Check sync and file status."));
+    if(path==='status'){const v=await response.json();if(!active()||typeof v.configured!=='boolean'||typeof v.demo!=='boolean')throw new LoginError(ui("Dosya durumu doğrulanamadı.","Could not verify file status."));return v;}
+    if(bytes){const v=await response.json();if(!active()||v.part!==Number(path.split('/').at(-1))||!/^[a-f0-9]{64}$/.test(v.sha256))throw new LoginError(ui("Yükleme yanıtı doğrulanamadı.","Could not verify upload response."));const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))).map(v=>v.toString(16).padStart(2,'0')).join('');if(hash!==v.sha256)throw new LoginError(ui("Yükleme özeti uyuşmuyor.","Upload checksum mismatch."));return new Uint8Array();}
+    const reader=response.body?.getReader();if(!reader)throw new LoginError(ui("Dosya yanıtı boş.","Empty file response."));const chunks:Uint8Array[]=[];let length=0;try{while(true){const r=await reader.read();if(r.done)break;length+=r.value.length;if(length>262144)throw new LoginError(ui("Dosya parçası sınırı aşıldı.","File part limit exceeded."));chunks.push(r.value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+    if(!active())throw new LoginError(ui("Oturum değişti; aktarım durduruldu.","Session changed. Transfer stopped."));const result=new Uint8Array(length);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length}return result;
   }
   async readChanges(owner: { projectRef: string; userId: string }, cursor: string, signal: AbortSignal): Promise<unknown> {
     const token = this.accessToken, attempt = this.generation;
@@ -140,7 +141,7 @@ export class LoginStore {
       if (signal.aborted || attempt !== this.generation || token !== this.accessToken || !token
         || this.view.phase !== 'signedIn' || this.view.expiresAt <= Date.now() || this.view.userId.toLowerCase() !== owner.userId
         || !this.config || new URL(this.config.url).hostname.split('.')[0] !== owner.projectRef)
-        throw new LoginError('Oturum değişti veya süresi doldu. Tekrar giriş yap.');
+        throw new LoginError(ui("Oturum değişti veya süresi doldu. Tekrar giriş yap.","Session changed or expired. Sign in again."));
     };
     assertSession();
     try {
@@ -151,22 +152,22 @@ export class LoginStore {
         credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
       assertSession();
-      if (response.status === 409) throw new LoginError('Bulutun devam bilgisi değişmiş. Mevcut önbellek korundu; yeniden uzlaştırma gerekiyor.');
-      if (response.status === 401) throw new LoginError('Oturum doğrulanamadı. Tekrar giriş yap.');
-      if (!response.ok) throw new LoginError('Bulut değişiklikleri alınamadı. API bağlantısını ve SQL kurulumunu kontrol et.');
+      if (response.status === 409) throw new LoginError(ui("Bulutun devam bilgisi değişmiş. Mevcut önbellek korundu; yeniden uzlaştırma gerekiyor.","Cloud resume information changed. The cache was preserved. Reconciliation is required."));
+      if (response.status === 401) throw new LoginError(ui("Oturum doğrulanamadı. Tekrar giriş yap.","Could not verify session. Sign in again."));
+      if (!response.ok) throw new LoginError(ui("Bulut değişiklikleri alınamadı. API bağlantısını ve SQL kurulumunu kontrol et.","Could not fetch cloud changes. Check API and SQL setup."));
       // Bound streamed bytes before JSON parsing; cancellation also covers the body.
       const reader = response.body?.getReader();
-      if (!reader) throw new LoginError('Bulut yanıtı okunamadı.');
+      if (!reader) throw new LoginError(ui("Bulut yanıtı okunamadı.","Could not read cloud response."));
       const chunks: Uint8Array[] = []; let size = 0;
       try { for (;;) { const part = await reader.read(); if (part.done) break; size += part.value.length;
-        if (size > 8 * 1024 * 1024) { await reader.cancel(); throw new LoginError('Bulut sayfası izin verilen boyutu aştı.'); }
+        if (size > 8 * 1024 * 1024) { await reader.cancel(); throw new LoginError(ui("Bulut sayfası izin verilen boyutu aştı.","Cloud page exceeds size limit.")); }
         chunks.push(part.value);
       } } finally { reader.releaseLock(); }
       assertSession();
       const bytes = new Uint8Array(size); let offset = 0;
       for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
       return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
-    } catch (error) { throw error instanceof LoginError ? error : new LoginError('Bulut okuması durdu. Tamamlanan sayfalar korunuyor; tekrar deneyebilirsin.'); }
+    } catch (error) { throw error instanceof LoginError ? error : new LoginError(ui("Bulut okuması durdu. Tamamlanan sayfalar korunuyor; tekrar deneyebilirsin.","Download stopped. Completed pages are safe. Try again.")); }
   }
   // Narrow read-only probe: bearer tokens stay inside the session store.
   async checkCentralTasks(signal: AbortSignal): Promise<{ empty: boolean }> {
@@ -175,7 +176,7 @@ export class LoginStore {
     const assertSession = () => {
       if (signal.aborted || attempt !== this.generation || token !== this.accessToken
         || !token || this.view.phase !== 'signedIn' || this.view.expiresAt <= Date.now())
-        throw new LoginError('Oturum değişti veya süresi doldu. Tekrar giriş yap.');
+        throw new LoginError(ui("Oturum değişti veya süresi doldu. Tekrar giriş yap.","Session changed or expired. Sign in again."));
     };
     assertSession();
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(20000)]);
@@ -186,8 +187,8 @@ export class LoginStore {
         credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
       assertSession();
-      if (response.status === 401) throw new LoginError('Oturum doğrulanamadı. Çıkış yapıp tekrar giriş yap.');
-      if (!response.ok) throw new LoginError('Bulut okuması tamamlanamadı. API ve veritabanı bağlantısını kontrol et.');
+      if (response.status === 401) throw new LoginError(ui("Oturum doğrulanamadı. Çıkış yapıp tekrar giriş yap.","Session could not be verified. Sign out and sign back in."));
+      if (!response.ok) throw new LoginError(ui("Bulut okuması tamamlanamadı. API ve veritabanı bağlantısını kontrol et.","Could not read cloud data. Check API and database connections."));
       const value: unknown = await response.json();
       assertSession();
       return value;
@@ -195,7 +196,7 @@ export class LoginStore {
     try {
       const status = await read('/status');
       if (!isObject(status) || status.storage !== 'ready' || status.readAvailable !== true || status.syncAvailable !== false)
-        throw new LoginError('Bulut okuması henüz hazır değil. Bağlantı ayarlarını kontrol et.');
+        throw new LoginError(ui("Bulut okuması henüz hazır değil. Bağlantı ayarlarını kontrol et.","Cloud access is not ready. Check connection settings."));
       const page = await read('?limit=1');
       if (!isObject(page) || !Array.isArray(page.items) || page.items.length > 1
         || !(page.nextCursor === null || (typeof page.nextCursor === 'string' && /^[a-f0-9]{32}$/.test(page.nextCursor)))
@@ -205,10 +206,10 @@ export class LoginStore {
           || typeof item.completed !== 'boolean' || typeof item.revision !== 'number' || !Number.isSafeInteger(item.revision) || item.revision < 1
           || typeof item.createdAt !== 'string' || !Number.isFinite(Date.parse(item.createdAt))
           || typeof item.updatedAt !== 'string' || !Number.isFinite(Date.parse(item.updatedAt))))
-        throw new LoginError('Bulut yanıtı doğrulanamadı. Tekrar dene.');
+        throw new LoginError(ui("Bulut yanıtı doğrulanamadı. Tekrar dene.","Could not verify the cloud response. Try again."));
       return { empty: page.items.length === 0 };
     } catch (error) {
-      throw error instanceof LoginError ? error : new LoginError('Bulut okuması tamamlanamadı. Bağlantını kontrol edip tekrar dene.');
+      throw error instanceof LoginError ? error : new LoginError(ui("Bulut okuması tamamlanamadı. Bağlantını kontrol edip tekrar dene.","Could not read cloud data. Check your connection and try again."));
     }
   }
   // Explicit, user-triggered live writer verification. It creates exactly one synthetic cloud task;
@@ -219,7 +220,7 @@ export class LoginStore {
     const assertSession = () => {
       if (signal.aborted || attempt !== this.generation || token !== this.accessToken
         || !token || this.view.phase !== 'signedIn' || this.view.expiresAt <= Date.now())
-        throw new LoginError('Oturum değişti veya süresi doldu. Tekrar giriş yap.');
+        throw new LoginError(ui("Oturum değişti veya süresi doldu. Tekrar giriş yap.","Session changed or expired. Sign in again."));
     };
     assertSession();
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
@@ -237,7 +238,7 @@ export class LoginStore {
         credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
       assertSession();
-      if (response.status === 401) throw new LoginError('Oturum doğrulanamadı. Çıkış yapıp tekrar giriş yap.');
+      if (response.status === 401) throw new LoginError(ui("Oturum doğrulanamadı. Çıkış yapıp tekrar giriş yap.","Session could not be verified. Sign out and sign back in."));
       const value: unknown = await response.json().catch(() => null);
       return { status: response.status, value };
     };
@@ -247,19 +248,19 @@ export class LoginStore {
     try {
       const payload = { operationId: createOperation, taskId, title: initialTitle };
       const created = await send('', 'POST', payload);
-      if (!isReceipt(created, 201, 'applied', 1)) throw new LoginError('Bulut yazma yanıtı doğrulanamadı.');
+      if (!isReceipt(created, 201, 'applied', 1)) throw new LoginError(ui("Bulut yazma yanıtı doğrulanamadı.","Could not verify cloud write response."));
       const replayed = await send('', 'POST', payload);
-      if (!isReceipt(replayed, 200, 'replayed', 1)) throw new LoginError('Bulut tekrar koruması doğrulanamadı.');
+      if (!isReceipt(replayed, 200, 'replayed', 1)) throw new LoginError(ui("Bulut tekrar koruması doğrulanamadı.","Could not verify duplicate protection."));
       const renamed = await send(`/${taskId}`, 'PATCH', { operationId: renameOperation, expectedRevision: 1, title: finalTitle });
-      if (!isReceipt(renamed, 200, 'applied', 2)) throw new LoginError('Bulut düzenleme yanıtı doğrulanamadı.');
+      if (!isReceipt(renamed, 200, 'applied', 2)) throw new LoginError(ui("Bulut düzenleme yanıtı doğrulanamadı.","Could not verify the cloud edit."));
       const stored = await send(`/${taskId}`, 'GET');
       if (stored.status !== 200 || !isObject(stored.value) || stored.value.id !== taskId
         || stored.value.title !== finalTitle || stored.value.completed !== false || stored.value.revision !== 2)
-        throw new LoginError('Buluta yazılan görev doğrulanamadı.');
+        throw new LoginError(ui("Buluta yazılan görev doğrulanamadı.","Could not verify the uploaded task."));
       return { taskId };
     } catch (error) {
       if (error instanceof LoginError) throw error;
-      throw new LoginError('Bulut yazma kontrolü tamamlanamadı. API ve bağlantıyı kontrol edip tekrar dene.');
+      throw new LoginError(ui("Bulut yazma kontrolü tamamlanamadı. API ve bağlantıyı kontrol edip tekrar dene.","Cloud write check failed. Check the API and your connection."));
     }
   }
   async sendOneLocalCreate(operation: { operationId: string; taskId: string; title: string; kind: string; expectedRevision: number }, signal: AbortSignal): Promise<{ outcome: 'applied' | 'replayed'; revision: 1 }> {
@@ -267,30 +268,30 @@ export class LoginStore {
     const attempt = this.generation;
     const active = () => !signal.aborted && attempt === this.generation && token === this.accessToken
       && !!token && this.view.phase === 'signedIn' && this.view.expiresAt > Date.now();
-    if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+    if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
     if (operation.kind !== 'create' || operation.expectedRevision !== 0
       || !/^[a-f0-9]{32}$/.test(operation.operationId) || !/^[a-f0-9]{32}$/.test(operation.taskId)
       || !operation.title.trim() || operation.title !== operation.title.trim() || [...operation.title].length > 200)
-      throw new LoginError('Gönderilecek görev doğrulanamadı.');
+      throw new LoginError(ui("Gönderilecek görev doğrulanamadı.","Could not verify the pending task."));
     try {
       const response = await requestOnline(`${API_URL}/api/v1/tasks`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ operationId: operation.operationId, taskId: operation.taskId, title: operation.title }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
-      if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
-      if (response.status === 401) throw new LoginError('Oturum doğrulanamadı. Yeniden giriş yap.');
+      if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
+      if (response.status === 401) throw new LoginError(ui("Oturum doğrulanamadı. Yeniden giriş yap.","Could not verify your session. Sign in again."));
       if (response.status === 409||response.status===404)await taskRejection(response,active);
-      if (![200, 201].includes(response.status)) throw new LoginError('Gönderim doğrulanamadı. Bağlantıyı kontrol edip tekrar dene.');
+      if (![200, 201].includes(response.status)) throw new LoginError(ui("Gönderim doğrulanamadı. Bağlantıyı kontrol edip tekrar dene.","Could not confirm delivery. Check your connection and try again."));
       const value: unknown = await response.json();
-      if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+      if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
       if (!isObject(value) || value.taskId !== operation.taskId || value.revision !== 1
         || !((response.status === 201 && value.outcome === 'applied') || (response.status === 200 && value.outcome === 'replayed')))
-        throw new LoginError('Bulut yanıtı doğrulanamadı. Tekrar dene.');
+        throw new LoginError(ui("Bulut yanıtı doğrulanamadı. Tekrar dene.","Could not verify the cloud response. Try again."));
       return { outcome: value.outcome as 'applied' | 'replayed', revision: 1 };
     } catch (error) {
       if (error instanceof LoginError) throw error;
-      throw new LoginError('Gönderim sonucu belirsiz. Aynı görev için tekrar dene.');
+      throw new LoginError(ui("Gönderim sonucu belirsiz. Aynı görev için tekrar dene.","Delivery uncertain. Retry the same task."));
     }
   }
   async sendOneLocalRename(operation: { operationId: string; taskId: string; title: string; kind: string; expectedRevision: number }, signal: AbortSignal): Promise<{ outcome: 'applied' | 'replayed'; revision: number }> {
@@ -298,31 +299,31 @@ export class LoginStore {
     const attempt = this.generation;
     const active = () => !signal.aborted && attempt === this.generation && token === this.accessToken
       && !!token && this.view.phase === 'signedIn' && this.view.expiresAt > Date.now();
-    if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+    if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
     if (operation.kind !== 'rename' || !Number.isSafeInteger(operation.expectedRevision) || operation.expectedRevision < 1
       || operation.expectedRevision >= Number.MAX_SAFE_INTEGER
       || !/^[a-f0-9]{32}$/.test(operation.operationId) || !/^[a-f0-9]{32}$/.test(operation.taskId)
       || !operation.title.trim() || operation.title !== operation.title.trim() || [...operation.title].length > 200)
-      throw new LoginError('Gönderilecek değişiklik doğrulanamadı.');
+      throw new LoginError(ui("Gönderilecek değişiklik doğrulanamadı.","Could not verify the pending change."));
     try {
       const response = await requestOnline(`${API_URL}/api/v1/tasks/${operation.taskId}`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ operationId: operation.operationId, expectedRevision: operation.expectedRevision, title: operation.title }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
-      if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
-      if (response.status === 401) throw new LoginError('Oturum doğrulanamadı. Yeniden giriş yap.');
+      if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
+      if (response.status === 401) throw new LoginError(ui("Oturum doğrulanamadı. Yeniden giriş yap.","Could not verify your session. Sign in again."));
       if (response.status === 409||response.status===404)await taskRejection(response,active);
-      if (response.status !== 200) throw new LoginError('Değişiklik doğrulanamadı. Bağlantıyı kontrol edip tekrar dene.');
+      if (response.status !== 200) throw new LoginError(ui("Değişiklik doğrulanamadı. Bağlantıyı kontrol edip tekrar dene.","Could not confirm change. Check your connection and try again."));
       const value: unknown = await response.json();
-      if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+      if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
       if (!isObject(value) || value.taskId !== operation.taskId || value.revision !== operation.expectedRevision + 1
         || !['applied', 'replayed'].includes(String(value.outcome)))
-        throw new LoginError('Bulut yanıtı doğrulanamadı. Aynı değişikliği tekrar dene.');
+        throw new LoginError(ui("Bulut yanıtı doğrulanamadı. Aynı değişikliği tekrar dene.","Could not verify cloud response. Retry the same change."));
       return { outcome: value.outcome as 'applied' | 'replayed', revision: value.revision as number };
     } catch (error) {
       if (error instanceof LoginError) throw error;
-      throw new LoginError('Gönderim sonucu belirsiz. Aynı değişikliği tekrar dene.');
+      throw new LoginError(ui("Gönderim sonucu belirsiz. Aynı değişikliği tekrar dene.","Delivery uncertain. Retry the same change."));
     }
   }
   async sendOneLocalAction(operation: { operationId: string; taskId: string; kind: 'complete' | 'delete'; expectedRevision: number; completed: boolean | null }, signal: AbortSignal): Promise<{ outcome: 'applied' | 'replayed'; revision: number }> {
@@ -330,13 +331,13 @@ export class LoginStore {
     const attempt = this.generation;
     const active = () => !signal.aborted && attempt === this.generation && token === this.accessToken
       && !!token && this.view.phase === 'signedIn' && this.view.expiresAt > Date.now();
-    if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+    if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
     if (!/^[a-f0-9]{32}$/.test(operation.operationId) || !/^[a-f0-9]{32}$/.test(operation.taskId)
       || !Number.isSafeInteger(operation.expectedRevision) || operation.expectedRevision < 1
       || operation.expectedRevision >= Number.MAX_SAFE_INTEGER
       || !((operation.kind === 'complete' && typeof operation.completed === 'boolean')
         || (operation.kind === 'delete' && operation.completed === null)))
-      throw new LoginError('Gönderilecek işlem doğrulanamadı.');
+      throw new LoginError(ui("Gönderilecek işlem doğrulanamadı.","Could not verify the pending operation."));
     const body = operation.kind === 'complete'
       ? { operationId: operation.operationId, expectedRevision: operation.expectedRevision, completed: operation.completed }
       : { operationId: operation.operationId, expectedRevision: operation.expectedRevision };
@@ -346,20 +347,20 @@ export class LoginStore {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), credentials: 'omit', cache: 'no-store', redirect: 'error',
       });
-      if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
-      if (response.status === 401) throw new LoginError('Oturum doğrulanamadı. Yeniden giriş yap.');
+      if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
+      if (response.status === 401) throw new LoginError(ui("Oturum doğrulanamadı. Yeniden giriş yap.","Could not verify your session. Sign in again."));
       if (response.status === 409 || response.status === 404)
         await taskRejection(response,active);
-      if (response.status !== 200) throw new LoginError('İşlem doğrulanamadı. Bağlantıyı kontrol edip tekrar dene.');
+      if (response.status !== 200) throw new LoginError(ui("İşlem doğrulanamadı. Bağlantıyı kontrol edip tekrar dene.","Could not confirm operation. Check your connection and try again."));
       const value: unknown = await response.json();
-      if (!active()) throw new LoginError('Oturum değişti. Tekrar giriş yap.');
+      if (!active()) throw new LoginError(ui("Oturum değişti. Tekrar giriş yap.","Your session changed. Please sign in again."));
       if (!isObject(value) || value.taskId !== operation.taskId || value.revision !== operation.expectedRevision + 1
         || !['applied', 'replayed'].includes(String(value.outcome)))
-        throw new LoginError('Bulut yanıtı doğrulanamadı. Aynı işlemi tekrar dene.');
+        throw new LoginError(ui("Bulut yanıtı doğrulanamadı. Aynı işlemi tekrar dene.","Could not verify cloud response. Retry the same operation."));
       return { outcome: value.outcome as 'applied' | 'replayed', revision: value.revision as number };
     } catch (error) {
       if (error instanceof LoginError) throw error;
-      throw new LoginError('Gönderim sonucu belirsiz. Aynı işlem için tekrar dene.');
+      throw new LoginError(ui("Gönderim sonucu belirsiz. Aynı işlem için tekrar dene.","Delivery uncertain. Retry the same operation."));
     }
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -399,7 +400,7 @@ export class LoginStore {
   async updateProfile(profile:Profile,signal:AbortSignal){
     const token=this.accessToken, current=this.view, generation=this.generation;
     if(!token||!this.config||current.phase!=='signedIn'||current.expiresAt<=Date.now()||offline())
-      throw new Error('Adını güncellemek için internete bağlan.');
+      throw new Error(ui("Adını güncellemek için internete bağlan.","Connect to the internet to update your name."));
     const active=()=>!signal.aborted&&generation===this.generation&&token===this.accessToken&&this.view===current;
     const response=await requestOnline(this.config.issuer+'/user',{
       method:'PUT',headers:{'Content-Type':'application/json',apikey:this.config.publishableKey,Authorization:'Bearer '+token},
@@ -408,7 +409,7 @@ export class LoginStore {
     });
     const saved=response.ok?readProfile(await response.json(),current.userId):undefined;
     if(!active()||!saved||saved.firstName!==profile.firstName||saved.lastName!==profile.lastName)
-      throw new Error('Profil doğrulanamadı.');
+      throw new Error(ui("Profil doğrulanamadı.","Could not verify profile."));
     let cached=true;
     if(this.lease&&this.vault&&this.refreshToken&&current.remembered){
       const lease={...this.lease,profile:saved},refresh=this.refreshToken;
@@ -422,7 +423,7 @@ export class LoginStore {
   async signUp(email: string, password: string, profile:Profile) {
     if (this.view.phase !== 'signedOut') return;
     if (!this.config || !email.trim() || !password) {
-      this.publish({ phase: 'signedOut', message: 'Hesap bilgilerini ve bağlantı ayarlarını kontrol et.' });
+      this.publish({ phase: 'signedOut', message: ui("Hesap bilgilerini ve bağlantı ayarlarını kontrol et.","Check account and connection settings.") });
       return;
     }
     await this.exchange('signup', async () => {
@@ -432,9 +433,9 @@ export class LoginStore {
   }
   async signIn(email: string, password: string, remember = false) {
     if (this.view.phase !== 'signedOut') return;
-    if (!this.config) { this.publish({ phase: 'signedOut', message: 'Hesap bağlantısı henüz ayarlanmadı.' }); return; }
-    if (!email.trim() || !password) { this.publish({ phase: 'signedOut', message: 'E-posta ve parolanı gir.' }); return; }
-    if (remember && !this.vault) { this.publish({ phase: 'signedOut', message: 'Kalıcı oturum yalnızca Windows uygulamasında kullanılabilir.' }); return; }
+    if (!this.config) { this.publish({ phase: 'signedOut', message: ui("Hesap bağlantısı henüz ayarlanmadı.","Account connection is not set up yet.") }); return; }
+    if (!email.trim() || !password) { this.publish({ phase: 'signedOut', message: ui("E-posta ve parolanı gir.","Enter your email and password.") }); return; }
+    if (remember && !this.vault) { this.publish({ phase: 'signedOut', message: ui("Kalıcı oturum yalnızca Windows uygulamasında kullanılabilir.","Remember me is available in the Windows app only.") }); return; }
     await this.exchange('password', async () => {
       // A new login/account choice supersedes any previously remembered session.
       if (this.vault) await this.disk(() => this.vault!.clear());
@@ -471,7 +472,7 @@ export class LoginStore {
       if (offline()) {
         const token = (saved&&'refresh_token' in saved?saved.refresh_token:this.refreshToken);
         if (grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
-        throw new LoginError('Çevrimdışısın. Bu cihazda oturum açmak için internete bağlan.');
+        throw new LoginError(ui("Çevrimdışısın. Bu cihazda oturum açmak için internete bağlan.","You are offline. Connect to sign in on this device."));
       }
       if (!isPreview) {
         let status;
@@ -483,10 +484,10 @@ export class LoginStore {
           const token = (saved&&'refresh_token' in saved?saved.refresh_token:this.refreshToken);
           const unreachable = offline() || error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError');
           if (unreachable && grant === 'refresh_token' && token && this.openLocal(token, lease)) return;
-          throw new LoginError('Metis hesap servisine ulaşılamadı. API bağlantısını kontrol edip tekrar dene.');
+          throw new LoginError(ui("Metis hesap servisine ulaşılamadı. API bağlantısını kontrol edip tekrar dene.","Cannot reach the Metis account service. Check the API connection and try again."));
         }
         if (status.status !== 'verificationConfigured' || status.issuer !== this.config.issuer)
-          throw new LoginError('Uygulama ve hesap servisi aynı projeye bağlı değil. Bağlantı ayarlarını kontrol et.');
+          throw new LoginError(ui("Uygulama ve hesap servisi aynı projeye bağlı değil. Bağlantı ayarlarını kontrol et.","The app and account service use different projects. Check your connection settings."));
       }
       if (controller.signal.aborted) return;
       const payload = saved ?? await body();
@@ -499,16 +500,16 @@ export class LoginStore {
         body: JSON.stringify(payload), credentials: 'omit', cache: 'no-store', redirect: 'error',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       });
-      if (response.status === 429) throw new LoginError('Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.');
+      if (response.status === 429) throw new LoginError(ui("Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.","Too many attempts. Wait a moment and try again."));
       if (grant === 'signup' && !response.ok) {
         const reason = await response.json().catch(() => null);
-        if (reason?.code === 'signup_disabled') throw new LoginError('Yeni hesap kaydı kapalı. Mevcut hesabınla giriş yap.');
-        if (reason?.code === 'weak_password') throw new LoginError('Bu parola yeterince güçlü değil. Daha uzun bir parola dene.');
-        throw new LoginError('Kayıt tamamlanamadı. Bilgilerini kontrol et veya mevcut hesabınla giriş yap.');
+        if (reason?.code === 'signup_disabled') throw new LoginError(ui("Yeni hesap kaydı kapalı. Mevcut hesabınla giriş yap.","Registration closed. Sign in with an existing account."));
+        if (reason?.code === 'weak_password') throw new LoginError(ui("Bu parola yeterince güçlü değil. Daha uzun bir parola dene.","Password too weak. Try a longer password."));
+        throw new LoginError(ui("Kayıt tamamlanamadı. Bilgilerini kontrol et veya mevcut hesabınla giriş yap.","Could not register. Check your details or sign in with an existing account."));
       }
       if ([400, 401, 422].includes(response.status)) throw new LoginError(grant === 'password'
-        ? 'Giriş yapılamadı. E-posta, parola ve hesabının doğrulanmış olduğunu kontrol et.' : 'Kayıtlı oturum yenilenemedi. Tekrar giriş yap.');
-      if (!response.ok) throw new LoginError('Hesap sağlayıcısına ulaşılamadı. Daha sonra tekrar dene.');
+        ? ui("Giriş yapılamadı. E-posta, parola ve hesabının doğrulanmış olduğunu kontrol et.","Could not sign in. Check your email, password and account confirmation.") : ui("Kayıtlı oturum yenilenemedi. Tekrar giriş yap.","Could not refresh the saved session. Sign in again."));
+      if (!response.ok) throw new LoginError(ui("Hesap sağlayıcısına ulaşılamadı. Daha sonra tekrar dene.","Cannot reach your account provider. Try again later."));
       let value: unknown = await response.json();
       if(attempt!==this.generation||controller.signal.aborted)return;
       if(isObject(value)&&typeof value.access_token==='string'&&!assurance(value.access_token)){
@@ -522,24 +523,24 @@ export class LoginStore {
           try{
             const elevated=await challenge(this.config,issuedToken,factor.id,code,controller.signal);
             value={...elevated,user:elevated.user??value.user};
-          }catch{throw new LoginError('İkinci adım doğrulanamadı. Giriş yapıp yeni bir kod dene.')}
+          }catch{throw new LoginError(ui("İkinci adım doğrulanamadı. Giriş yapıp yeni bir kod dene.","Verification failed. Sign in and try a new code."))}
         }
       }
       if (grant === 'signup' && isObject(value) && !value.access_token && typeof value.id === 'string' && uuid.test(value.id)) {
         if (attempt === this.generation && !controller.signal.aborted) this.publish({
           phase: 'signedOut', confirmation: true,
-          message: 'E-postanı kontrol et. Onay bağlantısı geldiyse hesabını doğrula, ardından giriş yap.',
+          message: ui("E-postanı kontrol et. Onay bağlantısı geldiyse hesabını doğrula, ardından giriş yap.","Check your inbox. If you received a confirmation link, verify your account before signing in."),
         });
         return;
       }
       if (!isObject(value) || typeof value.access_token !== 'string' || !value.access_token.length
         || value.access_token.length > 16384 || value.token_type !== 'bearer'
         || typeof value.expires_in !== 'number' || !Number.isSafeInteger(value.expires_in)
-        || value.expires_in <= 0 || value.expires_in > 604800) throw new LoginError('Hesap sağlayıcısının yanıtı doğrulanamadı.');
+        || value.expires_in <= 0 || value.expires_in > 604800) throw new LoginError(ui("Hesap sağlayıcısının yanıtı doğrulanamadı.","Could not verify the account provider response."));
       issuedToken = value.access_token;
       const refresh = value.refresh_token;
       if (remember && (typeof refresh !== 'string' || !refresh.length || refresh.length > 8192))
-        throw new LoginError('Kalıcı oturum bilgisi doğrulanamadı.');
+        throw new LoginError(ui("Kalıcı oturum bilgisi doğrulanamadı.","Could not verify saved session details."));
       const expiresAt = startedAt + value.expires_in * 1000;
       if (controller.signal.aborted) return;
       // Preview validates the token at its issuer and never forwards it to a local port.
@@ -547,17 +548,17 @@ export class LoginStore {
         headers: { Authorization: `Bearer ${issuedToken}`, ...(isPreview ? {apikey: this.config.publishableKey} : {}) }, credentials: 'omit', cache: 'no-store', redirect: 'error',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
-      if (!verified.ok) throw new LoginError('Metis oturumu doğrulayamadı. Bağlantını ve hesap ayarlarını kontrol et.');
+      if (!verified.ok) throw new LoginError(ui("Metis oturumu doğrulayamadı. Bağlantını ve hesap ayarlarını kontrol et.","Metis could not verify your session. Check your connection and account settings."));
       const result: unknown = await verified.json();
       if (!isObject(result) || (!isPreview && (result.authenticated !== true || result.state !== 'signedIn')))
-        throw new LoginError('Metis oturumu doğrulanamadı.');
+        throw new LoginError(ui("Metis oturumu doğrulanamadı.","Could not verify your Metis session."));
       const user = isPreview ? result : result.user;
       if (!isObject(user) || typeof user.id !== 'string' || !uuid.test(user.id)
         || (isPreview && (!isObject(value.user) || user.id !== value.user.id || user.is_anonymous === true))
         || (previousUser !== null && user.id !== previousUser)
-        || (lease && user.id !== lease.userId)) throw new LoginError('Metis oturumu doğrulanamadı.');
+        || (lease && user.id !== lease.userId)) throw new LoginError(ui("Metis oturumu doğrulanamadı.","Could not verify your Metis session."));
       if (attempt !== this.generation || controller.signal.aborted) return;
-      if (expiresAt <= Date.now()) throw new LoginError('Oturumun süresi doldu. Tekrar giriş yap.');
+      if (expiresAt <= Date.now()) throw new LoginError(ui("Oturumun süresi doldu. Tekrar giriş yap.","Your session expired. Sign in again."));
       const account=isPreview ? user : value.user;
       const profile=readProfile(account,user.id);
       const welcome=grant==='signup'||(isObject(account)&&account.id===user.id&&isObject(account.user_metadata)&&account.user_metadata.metis_welcome===true);
@@ -566,7 +567,7 @@ export class LoginStore {
         if (attempt === this.generation && !controller.signal.aborted) await this.vault!.write(refresh as string, nextLease);
       });
       if (attempt !== this.generation || controller.signal.aborted) return;
-      if (expiresAt <= Date.now()) throw new LoginError('Oturumun süresi doldu. Tekrar giriş yap.');
+      if (expiresAt <= Date.now()) throw new LoginError(ui("Oturumun süresi doldu. Tekrar giriş yap.","Your session expired. Sign in again."));
       clearTimeout(this.timer);
       this.lease = nextLease;
       this.accessToken = issuedToken;
@@ -584,10 +585,10 @@ export class LoginStore {
           try { await this.disk(() => this.vault!.clear()); } catch { cleanupFailed = true; }
         }
         if (attempt === this.generation) this.publish({ phase: 'signedOut', retrySaved: grant === 'refresh_token' && !refreshAttempted, retryClear: cleanupFailed, message: cleanupFailed
-          ? 'Kayıtlı oturum silinemedi. Çıkışı tekrar dene; cihazdaki kayıt kalmış olabilir.'
+          ? ui("Kayıtlı oturum silinemedi. Çıkışı tekrar dene; cihazdaki kayıt kalmış olabilir.","Could not delete the saved session. Try signing out again. The session may still be saved.")
           : error instanceof LoginError ? error.message
-            : error instanceof SessionVaultBusyError ? 'Metis başka bir pencerede açık. Diğer Metis pencerelerini kapatıp tekrar giriş yap.'
-              : 'Giriş tamamlanamadı. Bağlantıyı ve cihazdaki oturum alanını kontrol edip tekrar dene.' });
+            : error instanceof SessionVaultBusyError ? ui("Metis başka bir pencerede açık. Diğer Metis pencerelerini kapatıp tekrar giriş yap.","Metis is open in another window. Close other Metis windows and sign in again.")
+              : ui("Giriş tamamlanamadı. Bağlantıyı ve cihazdaki oturum alanını kontrol edip tekrar dene.","Could not sign in. Check your connection and local session storage, then try again.") });
       }
     } finally {
       if (issuedToken) void this.revoke(issuedToken);
@@ -601,7 +602,7 @@ export class LoginStore {
     if (this.vault) {
       const attempt = this.generation;
       void this.disk(() => this.vault!.clear()).catch(() => {
-        if (attempt === this.generation) this.publish({ phase: 'signedOut', retryClear: true, message: 'Kayıtlı oturum silinemedi. Çıkışı tekrar dene.' });
+        if (attempt === this.generation) this.publish({ phase: 'signedOut', retryClear: true, message: ui("Kayıtlı oturum silinemedi. Çıkışı tekrar dene.","Could not remove saved session. Try signing out again.") });
       });
     }
   }
@@ -623,11 +624,11 @@ export class LoginStore {
         return;
       }
       this.clear();
-      this.publish({phase:'signedOut',message:'Oturumun süresi doldu. İnternete bağlanıp tekrar giriş yap.',retrySaved:!!refresh});
+      this.publish({phase:'signedOut',message:ui("Oturumun süresi doldu. İnternete bağlanıp tekrar giriş yap.","Session expired. Reconnect and sign in again."),retrySaved:!!refresh});
       return;
     }
     if (refresh) { void this.exchange('refresh_token', async () => ({ refresh_token: refresh }), true); }
-    else { this.clear(); this.publish({ phase: 'signedOut', message: 'Oturumun süresi doldu. Tekrar giriş yap.' }); }
+    else { this.clear(); this.publish({ phase: 'signedOut', message: ui("Oturumun süresi doldu. Tekrar giriş yap.","Your session expired. Sign in again.") }); }
   };
   async signOut() {
     if (this.view.phase === 'signingOut') return;
@@ -639,8 +640,8 @@ export class LoginStore {
     try { if (this.vault) await this.disk(() => this.vault!.clear()); } catch { cleared = false; }
     const revoked = token ? await this.revoke(token) : true;
     if (attempt === this.generation) this.publish({ phase: 'signedOut', retryClear: !cleared, message: !cleared
-      ? 'Kayıtlı oturum silinemedi. Çıkışı tekrar dene; cihazdaki kayıt kalmış olabilir.'
-      : revoked ? 'Bu cihazdan çıkış yapıldı.' : 'Bu cihazdan çıkış yapıldı. Sunucudaki oturumun kapatıldığı doğrulanamadı.' });
+      ? ui("Kayıtlı oturum silinemedi. Çıkışı tekrar dene; cihazdaki kayıt kalmış olabilir.","Could not delete the saved session. Try signing out again. The session may still be saved.")
+      : revoked ? ui("Bu cihazdan çıkış yapıldı.","Signed out on this device.") : ui("Bu cihazdan çıkış yapıldı. Sunucudaki oturumun kapatıldığı doğrulanamadı.","Signed out on this device. Could not confirm sign-out on the server.") });
   }
   private async revoke(token: string): Promise<boolean> {
     if (!this.config) return false;

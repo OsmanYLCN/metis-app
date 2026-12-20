@@ -77,7 +77,9 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 - [x] **I1 · Pre 0.98.0** Açılış, RAM ve işlemci, büyük listeler, veri sorguları, ağ istekleri, önbellek, arka plan işleri, büyük dosyalar, çökme kurtarma ve veri koruması.
   - [Ölçümler ve kurtarma](performance.md) · Hedefli yerel kontroller tamamlandı. Kurulu Windows sürümünde kaynak kullanımı ve kesinti denemeleri J2’de.
-- [ ] **I2** Tüm ekranlar, çözünürlükler, Windows ölçeği, temalar, klavye ve erişilebilirlik, boş ve yüklenme durumları. Türkçe metinler, İngilizce, yardım, ipuçları ve son kullanıcı geri bildirimleri.
+- [ ] **I2 · Pre 0.99.0** Tüm ekranlar, çözünürlükler, Windows ölçeği, temalar, klavye ve erişilebilirlik, boş ve yüklenme durumları. Türkçe metinler, İngilizce, yardım, ipuçları ve son kullanıcı geri bildirimleri.
+  - [x] [Görünüm, dil ve yardım](usage.md) · Dar pencere, klavye, kontrast, yüklenme ve boş görünüm düzenlemeleri, İngilizce ön izleme, sayfaya özel yardım ve kullanıcı denetimli geri bildirim metni.
+  - [ ] İngilizce ön izlemeyi tamamla. Özellikle gelişmiş finans, asistan, veri kurtarma, otomasyon ve yerel hizmetlerden gelen hata metinlerini gözden geçir. Gerçek kullanıcı geri bildirimleri ve kurulu Windows üzerinde farklı ekran ölçekleri ile ekran okuyucu denemeleri yayın kontrolünde bekliyor.
 
 ## J · 1.0.0 · Dağıtım ve yayın
 

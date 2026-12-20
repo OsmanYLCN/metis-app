@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {isPreview} from '../distribution';
 import type {TaskOwner} from '../tasks/client';
@@ -41,7 +42,7 @@ export function DropZone({folder,disabled,owner,run,message,change}:Props&{folde
   }
   return <div className={'drop-zone'+(hover?' hovering':'')} onDragOver={e=>{e.preventDefault();if(!disabled)set(true)}}
     onDragLeave={()=>set(false)} onDrop={e=>{e.preventDefault();set(false);void ingest(Array.from(e.dataTransfer.files))}}>
-    {count?<>{count} <button className="text-button" onClick={()=>active.current?.abort()}>Durdur</button></>:
+    {count?<>{count} <button className="text-button" onClick={()=>active.current?.abort()}>{ui("Durdur","Stop")}</button></>:
       <label>Dosyaları buraya bırak veya <u>birden fazla seç</u> · en fazla 20 MB / dosya
         <input type="file" multiple disabled={disabled} onChange={e=>{void ingest(Array.from(e.target.files??[]));e.target.value=''}}/></label>}
   </div>
@@ -55,7 +56,7 @@ export function BatchTools({owner,data,locations,busy,checked,check,choose,choos
   if(!files.length&&!choosing)return null;
   async function apply(action:'move'|'trash'|'up'|'down'){
     if(!selected.length||busy)return;
-    if(action==='trash'&&!trashed&&!await confirmAction(selected.length+' dosya çöp kutusuna taşınsın mı?','Taşı'))return;
+    if(action==='trash'&&!trashed&&!await confirmAction(selected.length+' dosya çöp kutusuna taşınsın mı?',ui("Taşı","Move")))return;
     if(action==='up'&&!await confirmAction(selected.length+' dosyanın içeriği buluta yüklensin mi?','Yükle'))return;
     await run(async()=>{
       const controller=new AbortController();active.current=controller;
@@ -80,16 +81,16 @@ export function BatchTools({owner,data,locations,busy,checked,check,choose,choos
     });
   }
   return <div className="dir-tools file-batch">
-    {step?<>{step}<button className="text-button" onClick={()=>active.current?.abort()}>Durdur</button></>:<>
-      <button className="text-button" disabled={busy} onClick={()=>{choose(!choosing);check([])}}>{choosing?'Vazgeç':'Toplu işlemler'}</button>
+    {step?<>{step}<button className="text-button" onClick={()=>active.current?.abort()}>{ui("Durdur","Stop")}</button></>:<>
+      <button className="text-button" disabled={busy} onClick={()=>{choose(!choosing);check([])}}>{choosing?ui("Vazgeç","Cancel"):'Toplu işlemler'}</button>
       {choosing&&<>
         <button className="text-button" onClick={()=>check(files.map(r=>r.id))}>Sayfadakileri seç ({selected.length})</button>
         {!!selected.length&&<>
           {!trashed&&<><select aria-label="Hedef klasör" value={target} onChange={e=>setTarget(e.target.value)}>{locations}</select>
-            <button className="text-button" disabled={busy} onClick={()=>apply('move')}>Taşı</button>
+            <button className="text-button" disabled={busy} onClick={()=>apply('move')}>{ui("Taşı","Move")}</button>
             {!isPreview&&<><button className="text-button" disabled={busy} onClick={()=>apply('down')}>Çevrimdışı kullan</button>
-              <button className="text-button" disabled={busy} onClick={()=>apply('up')}>Buluta yükle</button></>}</>}
-          <button className="text-button" disabled={busy} onClick={()=>apply('trash')}>{trashed?'Geri yükle':'Çöpe taşı'}</button>
+              <button className="text-button" disabled={busy} onClick={()=>apply('up')}>{ui("Buluta yükle","Upload to cloud")}</button></>}</>}
+          <button className="text-button" disabled={busy} onClick={()=>apply('trash')}>{trashed?ui("Geri yükle","Restore"):ui("Çöpe taşı","Move to trash")}</button>
         </>}
       </>}
     </>}

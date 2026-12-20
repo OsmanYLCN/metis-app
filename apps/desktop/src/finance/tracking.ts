@@ -1,7 +1,8 @@
+import {ui} from '../ui/language';
 export const currencies=['TRY','USD','EUR','GBP','CHF','CAD','AUD'] as const;
 export type Currency=typeof currencies[number];
 export type Fx={currency:Currency;units:number;rate:number};
-export const names={owe:'Borcum',claim:'Alacağım',saving:'Birikim hedefi'};
+export const names={owe:ui('Borcum','I owe'),claim:ui('Alacağım','Owed to me'),saving:ui('Birikim hedefi','Savings goal')};
 export type Track={id:string;kind:keyof typeof names;person:string;title:string;start:string;due:string;
   currency:Currency;amount:number;entries:{date:string;amount:number}[]};
 export function display(n:number,currency:Currency){

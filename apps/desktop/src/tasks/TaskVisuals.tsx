@@ -1,6 +1,7 @@
+import {dateLocale,ui} from '../ui/language';
 import {useState,type PointerEvent} from 'react';
 import {ChevronLeft,ChevronRight,GripVertical} from 'lucide-react';
-import {dayKey,shift,span,quadrant,stageName} from './planner';
+import {dayKey,shift,span,quadrant,laneLabel,stageName} from './planner';
 import type {Task} from './client';
 import type {Layout} from './TaskTools';
 
@@ -36,7 +37,7 @@ export function dragMove(event:PointerEvent<HTMLElement>,onDrop:(target:string)=
   node.addEventListener('lostpointercapture',finish);
 }
 
-const week=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+const week=[ui("Pzt","Mon"),ui("Sal","Tue"),ui("Çar","Wed"),ui("Per","Thu"),ui("Cum","Fri"),ui("Cmt","Sat"),ui("Paz","Sun")];
 const quadrants=['Acil ve önemli','Önemli · Planla','Acil · Devret','Daha sonra'];
 type Props={layout:Layout;tasks:Task[];today:string;locked:boolean;open:(t:Task)=>void;add:(day:string)=>void;move:(t:Task,day:string)=>void;pick:(t:Task)=>React.ReactNode};
 export function TaskVisuals({layout,tasks,today,locked,open,add,move,pick}:Props){
@@ -44,7 +45,7 @@ export function TaskVisuals({layout,tasks,today,locked,open,add,move,pick}:Props
   const date=new Date(anchor+'T12:00:00');
   const render=(t:Task,drag=false)=><div key={t.id} className="c1-visual-row" data-done={t.completed}>
     {pick(t)}
-    <button disabled={locked} title={t.title+' · '+stageName(t)} className="c1-record" data-rank={t.priority}
+    <button disabled={locked} title={t.title+' · '+(t.planning?.status||laneLabel(stageName(t)))} className="c1-record" data-rank={t.priority}
       onPointerDown={drag?e=>dragMove(e,v=>move(t,v)):undefined} onClick={()=>open(t)}>
       {drag&&<GripVertical size={12}/>}{t.title}
     </button>
@@ -65,16 +66,16 @@ export function TaskVisuals({layout,tasks,today,locked,open,add,move,pick}:Props
     if(!month){setAnchor(shift(anchor,n*14));return}
     date.setDate(1);date.setMonth(date.getMonth()+n);setAnchor(dayKey(date));
   }
-  const label=(day:string)=>new Date(day+'T12:00:00').toLocaleDateString('tr-TR',{month:'short',day:'numeric',year:'numeric'});
+  const label=(day:string)=>new Date(day+'T12:00:00').toLocaleDateString(dateLocale,{month:'short',day:'numeric',year:'numeric'});
   const undated=tasks.filter(t=>!t.dueDate&&(month||!t.planning?.startDate));
   const starts=Array.from(new Set(tasks.map(t=>month?t.dueDate:t.planning?.startDate||t.dueDate).filter((v):v is string=>!!v))).sort();
   return <>
     <div className="c1-line c1-period">
-      <strong>{month?date.toLocaleDateString('tr-TR',{month:'long',year:'numeric'}):label(days[0])+' – '+label(days[13])}</strong>
-      <button className="icon-button" aria-label="Önceki dönem" onClick={()=>change(-1)}><ChevronLeft size={16}/></button>
-      <button className="text-button" onClick={()=>setAnchor(today)}>Bugün</button>
-      <button className="icon-button" aria-label="Sonraki dönem" onClick={()=>change(1)}><ChevronRight size={16}/></button>
-      {starts.length>0&&<select aria-label="Görev tarihine git" value="" onChange={e=>{if(e.target.value)setAnchor(e.target.value)}}><option value="">Tarihe git</option>{starts.map(day=><option key={day} value={day}>{label(day)}</option>)}</select>}
+      <strong>{month?date.toLocaleDateString(dateLocale,{month:'long',year:'numeric'}):label(days[0])+' – '+label(days[13])}</strong>
+      <button className="icon-button" aria-label={ui("Önceki dönem","Previous period")} onClick={()=>change(-1)}><ChevronLeft size={16}/></button>
+      <button className="text-button" onClick={()=>setAnchor(today)}>{ui("Bugün","Today")}</button>
+      <button className="icon-button" aria-label={ui("Sonraki dönem","Next period")} onClick={()=>change(1)}><ChevronRight size={16}/></button>
+      {starts.length>0&&<select aria-label="Görev tarihine git" value="" onChange={e=>{if(e.target.value)setAnchor(e.target.value)}}><option value="">{ui("Tarihe git","Go to date")}</option>{starts.map(day=><option key={day} value={day}>{label(day)}</option>)}</select>}
     </div>
     {month?<>
       <small className="c1-help">Bitişi değiştirmek için görevi başka bir güne sürükle. Yeni görev için gün numarasına tıkla.</small>
@@ -84,13 +85,13 @@ export function TaskVisuals({layout,tasks,today,locked,open,add,move,pick}:Props
           {tasks.filter(t=>t.dueDate===day).map(t=>render(t,true))}
         </div>)}</div>
     </>:<div className="c1-scroll"><div className="c1-timeline">
-      <div className="c1-track"><strong>Görev</strong>{days.map(d=><small key={d} aria-current={d===today?'date':undefined}>{d.slice(-2)}</small>)}</div>
+      <div className="c1-track"><strong>{ui("Görev","Task")}</strong>{days.map(d=><small key={d} aria-current={d===today?'date':undefined}>{d.slice(-2)}</small>)}</div>
       {tasks.map(t=>{
         const range=span(t,days);if(!range)return null;
         return <div className="c1-track" key={t.id}>{render(t)}<button disabled={locked} className="c1-bar" data-done={t.completed} title={[t.planning?.startDate,t.dueDate].filter(Boolean).join(' – ')} aria-label={t.title+' tarihlerini düzenle'} style={{gridColumn:(range.left+2)+' / '+(range.right+3)}} onClick={()=>open(t)}/></div>
       })}
       {!tasks.some(t=>span(t,days))&&<p>Bu döneme planlanan görev yok.</p>}
     </div></div>}
-    {undated.length>0&&<section className="c1-unscheduled"><h3>{month?'Bitiş tarihi yok':'Tarihsiz'} · {undated.length}</h3>{undated.map(t=>render(t,month))}</section>}
+    {undated.length>0&&<section className="c1-unscheduled"><h3>{month?'Bitiş tarihi yok':ui("Tarihsiz","No date")} · {undated.length}</h3>{undated.map(t=>render(t,month))}</section>}
   </>
 }

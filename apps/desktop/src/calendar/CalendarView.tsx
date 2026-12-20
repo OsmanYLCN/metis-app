@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {LinkedCalendar} from './LinkedCalendar';
 import {CalendarTools,Year} from './CalendarTools';
 import {layerId,readSettings,writeSettings,holidays,type Settings} from './layers';
@@ -25,14 +26,14 @@ type BoardProps={owner:TaskOwner;onTasks:(intent?:string)=>void;initialId:string
 export function CalendarView({onAccount,onTasks,initialId='',initialDay}:Omit<BoardProps,'owner'|'initialId'>&{onAccount:()=>void;initialId?:string}){
   const session=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
   if(!window.__TAURI__||session.phase!=='signedIn'||session.expiresAt<=Date.now()||loginSettings.kind!=='ready')
-    return <section className="empty-state"><h2>Takvimini görmek için giriş yap.</h2><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
+    return <section className="empty-state"><h2>{ui("Takvimini görmek için giriş yap.","Sign in to see your calendar.")}</h2><button className="primary-button" onClick={onAccount}>{ui("Hesabıma git","My account")}</button></section>;
   const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()};
   return <CalendarBoard key={owner.projectRef+':'+owner.userId} owner={owner} onTasks={onTasks} initialId={initialId} initialDay={initialDay}/>;
 }
 
 const zoneOptions=[...new Set([deviceZone(),...zones().filter(z=>z!=='floating')])];
 const newId=()=>crypto.randomUUID().replaceAll('-','');
-const failure=(e:unknown)=>e instanceof Error?e.message:'Takvim açılamadı.';
+const failure=(e:unknown)=>e instanceof Error?e.message:ui("Takvim açılamadı.","Could not open calendar.");
 function period(selected:string,view:View,from:string,to:string){
   if(view==='year')return selected.slice(0,4);
   if(view==='day')return label(selected,{day:'numeric',month:'long',year:'numeric'});
@@ -49,7 +50,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
   const [settings,setSettings]=useState(()=>readSettings(owner));
   function change(value:Settings){
     try{writeSettings(owner,value);setSettings(value)}
-    catch{notifyError('Takvim ayarları cihaza kaydedilemedi.')}
+    catch{notifyError(ui("Takvim ayarları cihaza kaydedilemedi.","Calendar settings could not be saved."))}
   }
   const [selected,setSelected]=useState(()=>initialDay&&iso(local(initialDay))===initialDay?initialDay:iso(new Date()));
   const [view,setView]=useState<View>('month');
@@ -127,7 +128,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
     try{
       const base=await getEvent(owner,occurrence.id);
       if(base.revision!==occurrence.revision){
-        setRefresh(n=>n+1);setOpenError('Etkinlik değişti. Güncel halini tekrar aç.');return;
+        setRefresh(n=>n+1);setOpenError(ui("Etkinlik değişti. Güncel halini tekrar aç.","The event changed. Reopen the latest version."));return;
       }
       remember(owner,'event',base.id);select(occurrence.eventDate);setEditor({id:base.id,base,occurrence,draft:draftOf(base)});
     }catch(e){setOpenError(failure(e))}finally{setOpening(false)}
@@ -167,14 +168,14 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
     setSaving(true);setOpenError('');
     try{
       const base=await getEvent(owner,event.id);
-      if(base.revision!==event.revision)throw Error('Etkinlik değişti. Yenile ve tekrar dene.');
+      if(base.revision!==event.revision)throw Error(ui("Etkinlik değişti. Yenile ve tekrar dene.","Event changed. Refresh and retry."));
       const plan=base.plan??defaultPlan();
       if(plan.timeZone!=='floating'&&plan.timeZone!==zone)
-        throw Error('Taşımak için görünümün saat dilimini '+plan.timeZone+' olarak değiştir.');
+        throw Error(ui("Taşımak için görünümün saat dilimini ","To move this event, change the time zone to ")+plan.timeZone+ui(" olarak değiştir."," first."));
       const draft={...draftOf(base),eventDate:date,startTime:start,endTime:end};
       const count=await eventOverlaps(owner,event.id,draft);
       const series=repeating(base);
-      if((count||series)&&!await confirmAction((count?count+' çakışma var. ':'')+(series?'Yalnız bu tekrar değişsin mi?':'Yeni saati kaydetmek istiyor musun?'),'Kaydet'))return;
+      if((count||series)&&!await confirmAction((count?count+ui(" çakışma var. "," conflicts. "):'')+(series?ui("Yalnız bu tekrar değişsin mi?","Change this occurrence only?"):ui("Yeni saati kaydetmek istiyor musun?","Save the new time?")),ui("Kaydet","Save")))return;
       const original=event.occurrenceDate??event.eventDate;
       await saveEvent(owner,base,series?{...draftOf(base),plan:{...plan,exceptions:[...plan.exceptions.filter(x=>x.date!==original),{date:original,cancelled:false,movedDate:date,startTime:start,endTime:end}]}}:draft);
       select(date);setRefresh(n=>n+1);
@@ -183,27 +184,27 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
   const controls:Controls={reschedule,tone:e=>({'--tone':layers.get(layerId(settings,e.id))?.color} as React.CSSProperties),select,detail:day=>{select(day);setView('day')},add,open,tasks:onTasks,toggle,busy};
   const display={days,selected,today:current.day,controls};
   const reset=()=>setFilters(emptyFilter);
-  const unit=view==='year'?'yıl':view==='day'?'gün':view==='week'?'hafta':'ay';
+  const unit=view==='year'?ui("yıl","years"):view==='day'?ui("gün","days"):view==='week'?'hafta':'ay';
   const closeSearch=()=>{setSearching(false);setFilters({...filters,search:''})};
   const showDay=view!=='week';
   return <section className="calendar-layout cal" aria-busy={loading||busy}>
     <div className="cal-toolbar">
       <div className="cal-tools">
-        <button className="cal-icon" aria-label={'Önceki '+unit} onClick={()=>select(moveDate(selected,view,-1))}><ChevronLeft size={18}/></button>
-        <button className="cal-today" onClick={()=>select(current.day)}>Bugün</button>
-        <button className="cal-icon" aria-label={'Sonraki '+unit} onClick={()=>select(moveDate(selected,view,1))}><ChevronRight size={18}/></button>
-        <div className="cal-date-picker"><button title="Tarihe git" onClick={e=>openTemporalPicker(picker.current,e.currentTarget)}>
+        <button className="cal-icon" aria-label={ui("Önceki ","Previous ")+unit} onClick={()=>select(moveDate(selected,view,-1))}><ChevronLeft size={18}/></button>
+        <button className="cal-today" onClick={()=>select(current.day)}>{ui("Bugün","Today")}</button>
+        <button className="cal-icon" aria-label={ui("Sonraki ","Next ")+unit} onClick={()=>select(moveDate(selected,view,1))}><ChevronRight size={18}/></button>
+        <div className="cal-date-picker"><button title={ui("Tarihe git","Go to date")} onClick={e=>openTemporalPicker(picker.current,e.currentTarget)}>
           {period(selected,view,from,to)} <ChevronDown size={15}/></button>
-          <input ref={picker} type="date" aria-label="Tarihe git" tabIndex={-1} min="1900-01-01" max="9998-12-31" value={selected} onChange={e=>select(e.target.value)}/>
+          <input ref={picker} type="date" aria-label={ui("Tarihe git","Go to date")} tabIndex={-1} min="1900-01-01" max="9998-12-31" value={selected} onChange={e=>select(e.target.value)}/>
         </div>
       </div>
       <div className="cal-tools">
-        <button className="text-button" aria-expanded={tools} onClick={()=>setTools(!tools)}>Takvimler ve bağlantılar</button>
-        <button className="cal-icon" aria-label="Takvimde ara" title="Takvimde ara" aria-expanded={searching}
+        <button className="text-button" aria-expanded={tools} onClick={()=>setTools(!tools)}>{ui("Takvimler ve bağlantılar","Calendars and connections")}</button>
+        <button className="cal-icon" aria-label={ui("Takvimde ara","Search calendar")} title={ui("Takvimde ara","Search calendar")} aria-expanded={searching}
           onClick={()=>searching?closeSearch():setSearching(true)}><Search size={17}/></button>
-        <button className="cal-icon" aria-label="Takvim filtreleri" title="Filtreler ve saat dilimi" aria-expanded={filtering}
+        <button className="cal-icon" aria-label={ui("Takvim filtreleri","Calendar filters")} title={ui("Filtreler ve saat dilimi","Filters and time zone")} aria-expanded={filtering}
           data-active={filtersOn||!!zoneLabel} onClick={()=>setFiltering(!filtering)}><SlidersHorizontal size={17}/></button>
-        <button className="primary-button" disabled={busy} onClick={()=>add(selected)}><Plus size={16}/> Yeni etkinlik</button>
+        <button className="primary-button" disabled={busy} onClick={()=>add(selected)}><Plus size={16}/> {ui("Yeni etkinlik","New event")}</button>
       </div>
     </div>
     <div hidden={!tools}>
@@ -216,33 +217,33 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
         setEditor({id:newId(),layer:'birth',draft:{title:'',details:'',eventDate:selected,startTime:null,endTime:null,plan}});
       }}/></div>
     <div className="cal-mode">
-      <div role="group" aria-label="Takvim görünümü">{(Object.keys(views) as View[]).map(key=>
+      <div role="group" aria-label={ui("Takvim görünümü","Calendar view")}>{(Object.keys(views) as View[]).map(key=>
         <button key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{views[key]}</button>)}</div>
       <div className="cal-counts">
-        <span className="cal-event">{scoped.reduce((n,d)=>n+d.events.filter(e=>!isBlock(e)).length,0)} etkinlik</span>
-        <span className="cal-block">{scoped.reduce((n,d)=>n+d.events.filter(isBlock).length,0)} odak</span>
-        <span className="cal-task">{scoped.reduce((n,d)=>n+d.tasks.filter(t=>!t.completed).length,0)} açık görev</span>
+        <span className="cal-event">{scoped.reduce((n,d)=>n+d.events.filter(e=>!isBlock(e)).length,0)} {ui("etkinlik","events")}</span>
+        <span className="cal-block">{scoped.reduce((n,d)=>n+d.events.filter(isBlock).length,0)} {ui("odak","focus")}</span>
+        <span className="cal-task">{scoped.reduce((n,d)=>n+d.tasks.filter(t=>!t.completed).length,0)} {ui("açık görev","open tasks")}</span>
         {zoneLabel&&<span>{zoneLabel}</span>}
       </div>
     </div>
     {searching&&<div className="cal-search"><Search size={16}/>
-      <input aria-label="Görünen tarihlerde ara" autoFocus type="search" maxLength={200} placeholder="Görünen tarihlerde etkinlik, not veya görev ara"
+      <input aria-label={ui("Görünen tarihlerde ara","Search visible dates")} autoFocus type="search" maxLength={200} placeholder={ui("Görünen tarihlerde etkinlik, not veya görev ara","Search events, notes or tasks on visible dates")}
         value={filters.search} onChange={e=>setFilters({...filters,search:e.target.value})}
         onKeyDown={e=>{if(e.key==='Escape')closeSearch()}}/>
-      <button className="cal-icon" aria-label="Aramayı kapat" onClick={closeSearch}><X size={16}/></button></div>}
+      <button className="cal-icon" aria-label={ui("Aramayı kapat","Close search")} onClick={closeSearch}><X size={16}/></button></div>}
     {filtering&&<div className="cal-filters">
-      {([['events','Etkinlikler'],['blocks','Odak zamanları'],['tasks','Görevler'],['completed','Tamamlananlar']] as const).map(([key,title])=>
+      {([['events',ui("Etkinlikler","Events")],['blocks',ui("Odak zamanları","Focus sessions")],['tasks',ui("Görevler","Tasks")],['completed',ui("Tamamlananlar","Completed")]] as const).map(([key,title])=>
         <label key={key}><input type="checkbox" checked={filters[key]} disabled={key==='completed'&&!filters.tasks}
           onChange={()=>setFilters({...filters,[key]:!filters[key]})}/>{title}</label>)}
-      <label>Proje<select disabled={!filters.tasks} value={filters.project} onChange={e=>setFilters({...filters,project:e.target.value})}>
-        <option value="">Tüm görevler</option>
+      <label>{ui("Proje","Project")}<select disabled={!filters.tasks} value={filters.project} onChange={e=>setFilters({...filters,project:e.target.value})}>
+        <option value="">{ui("Tüm görevler","All tasks")}</option>
         {[...new Set([...projects.keys(),...tasks.flatMap(t=>t.projectId?[t.projectId]:[]),filters.project])].filter(Boolean)
           .map(id=><option value={id} key={id}>{projects.get(id)??'Bağlı proje'}</option>)}</select></label>
-      <label>Saat dilimi<select value={zone} onChange={e=>setZone(e.target.value)}>{zoneOptions.map(z=><option key={z}>{z}</option>)}</select></label>
-      <button className="text-button" onClick={()=>{reset();setZone(deviceZone())}}>Sıfırla</button>
+      <label>{ui("Saat dilimi","Time zone")}<select value={zone} onChange={e=>setZone(e.target.value)}>{zoneOptions.map(z=><option key={z}>{z}</option>)}</select></label>
+      <button className="text-button" onClick={()=>{reset();setZone(deviceZone())}}>{ui("Sıfırla","Reset")}</button>
     </div>}
-    {!filtering&&filtersOn&&<button className="text-button" onClick={reset}>Filtreleri temizle <X size={14}/></button>}
-    {(error||openError)&&<p role="alert" className="workspace-error">{error||openError} <button className="text-button" onClick={()=>{setOpenError('');setRefresh(n=>n+1)}}>Yenile</button></p>}
+    {!filtering&&filtersOn&&<button className="text-button" onClick={reset}>{ui("Filtreleri temizle","Clear filters")} <X size={14}/></button>}
+    {(error||openError)&&<p role="alert" className="workspace-error">{error||openError} <button className="text-button" onClick={()=>{setOpenError('');setRefresh(n=>n+1)}}>{ui("Yenile","Refresh")}</button></p>}
     <div className={'cal-content cal-'+view}>
       <div className="cal-board">
         {view==='year'?<Year days={days} today={current.day} selected={selected} choose={(date,month)=>{select(date);setView(month?'month':'day')}}/>:view==='month'?<MonthGrid {...display}/>:view==='agenda'?<Agenda {...display}/>:

@@ -1,30 +1,31 @@
+import {ui} from '../ui/language';
 import { useState } from 'react';
 
 export const widgets = {
-  completion:'Görev durumu',weekly:'Haftalık ilerleme',
-  metrics: 'Günün özeti',
-  agenda:'Takvim önizlemesi', progress:'Hedef ve proje ilerlemesi',
-  recentNotes:'Son düzenlenen notlar', files:'Dosyalar ve klasörler',
-  today: 'Bugünün planı', upcoming: 'Sıradaki işler',
-  habits: 'Alışkanlıklar ve rutinler', reminders: 'Hatırlatmalar',
-  notes: 'Sabit notlar', goals: 'Öncelikli hedefler', overdue: 'Geciken görevler',
-  projects: 'Aktif projeler', finance: 'Aylık finans özeti',
-  dayProgress:'Bugünkü ilerleme', dates:'Yaklaşan tarihler', favorites:'Favoriler',
+  completion:ui("Görev durumu","Task status"),weekly:ui("Haftalık ilerleme","Weekly progress"),
+  metrics: ui("Günün özeti","Daily summary"),
+  agenda:ui("Takvim önizlemesi","Calendar preview"), progress:ui("Hedef ve proje ilerlemesi","Goal and project progress"),
+  recentNotes:ui("Son düzenlenen notlar","Recently edited notes"), files:ui("Dosyalar ve klasörler","Files and folders"),
+  today: ui("Bugünün planı","Today’s plan"), upcoming: ui("Sıradaki işler","Up next"),
+  habits: ui("Alışkanlıklar ve rutinler","Habits and routines"), reminders: ui("Hatırlatmalar","Reminders"),
+  notes: ui("Sabit notlar","Pinned notes"), goals: ui("Öncelikli hedefler","Priority goals"), overdue: ui("Geciken görevler","Overdue tasks"),
+  projects: ui("Aktif projeler","Active projects"), finance: ui("Aylık finans özeti","Monthly finance summary"),
+  dayProgress:ui("Bugünkü ilerleme","Today’s progress"), dates:ui("Yaklaşan tarihler","Upcoming dates"), favorites:ui("Favoriler","Favorites"),
 };
 export type Widget = keyof typeof widgets;
 export type Theme = 'system'|'dark'|'light';
-export const quickTypes={task:'Görev',note:'Not',project:'Proje',goal:'Hedef',event:'Etkinlik'};
+export const quickTypes={task:ui("Görev","Task"),note:ui("Not","Note"),project:ui("Proje","Project"),goal:ui("Hedef","Goal"),event:ui("Etkinlik","Event")};
 export type QuickKind=keyof typeof quickTypes;
-export const captureTypes={...quickTypes,expense:'Harcama',reminder:'Hatırlatma',link:'Bağlantı',inbox:'Gelen kutusu'};
+export const captureTypes={...quickTypes,expense:ui("Harcama","Spending"),reminder:ui("Hatırlatma","Reminder"),link:ui("Bağlantı","Link"),inbox:ui("Gelen kutusu","Inbox")};
 export type CaptureKind=keyof typeof captureTypes;
 export const isCaptureKind=(s:unknown):s is CaptureKind=>typeof s==='string'&&Object.hasOwn(captureTypes,s);
 export const everyday=['Calendar','Tasks','Notes','Habits','Finance','Files'];
 export const workAndStudy=['Tasks','Calendar','Notes','Files','Habits'];
 const legacyGroups:Record<string,string>={Projects:'Tasks',Goals:'Habits',Analytics:'Finance',Automations:'Settings'};
 export const shortcuts={
-  'Tasks:new':'Görev ekle','Notes:new':'Not yaz','Projects:new':'Proje oluştur',Calendar:'Takvimi aç',
-  'Calendar:new':'Etkinlik ekle','Tasks:board':'Panoyu aç',Finance:'Finans',Habits:'Takip',
-  Files:'Dosyalar',Goals:'Hedefler',Notifications:'Bildirimler',Assistant:'Asistan',
+  'Tasks:new':ui("Görev ekle","Add task"),'Notes:new':ui("Not yaz","Write note"),'Projects:new':ui("Proje oluştur","Create project"),Calendar:ui("Takvimi aç","Open calendar"),
+  'Calendar:new':ui("Etkinlik ekle","Add event"),'Tasks:board':ui("Panoyu aç","Open board"),Finance:ui("Finans","Finance"),Habits:ui("Takip","Tracking"),
+  Files:ui("Dosyalar","Files"),Goals:ui("Hedefler","Goals"),Notifications:ui("Bildirimler","Notifications"),Assistant:ui("Asistan","Assistant"),
 };
 export type Shortcut=keyof typeof shortcuts;
 export type Favorite={kind:QuickKind;id:string};

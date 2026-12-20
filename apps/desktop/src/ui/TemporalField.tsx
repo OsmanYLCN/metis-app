@@ -1,15 +1,16 @@
+import {dateLocale,ui} from '../ui/language';
 import {useRef, useState, type InputHTMLAttributes} from 'react';
 import {CalendarDays, ChevronLeft, ChevronRight, Clock3} from 'lucide-react';
 import {showPopup} from './Interactions';
 
 const pad=(n:number)=>String(n).padStart(2,'0');
 const isoMonth=(year:number,month:number)=>String(year).padStart(4,'0')+'-'+pad(month);
-const months=Array.from({length:12},(_,i)=>new Date(2020,i,1).toLocaleDateString('tr-TR',{month:'long'}));
+const months=Array.from({length:12},(_,i)=>new Date(2020,i,1).toLocaleDateString(dateLocale,{month:'long'}));
 const numbers=(n:number)=>Array.from({length:n},(_,i)=>pad(i));
 
 export function openTemporalPicker(field:HTMLInputElement|null,anchor:HTMLElement){
   if(!field||field.matches(':disabled')||field.readOnly)return;
-  const label=field.type==='time'?'Saat seç':field.type==='month'?'Ay seç':'Tarih seç';
+  const label=field.type==='time'?ui("Saat seç","Choose time"):field.type==='month'?ui("Ay seç","Choose month"):ui("Tarih seç","Choose date");
   showPopup({kind:'picker',label,anchor:anchor.getBoundingClientRect(),content:close=>
     <Picker field={field} choose={value=>{
       close();
@@ -44,12 +45,12 @@ function Picker({field,choose}:{field:HTMLInputElement;choose:(value:string)=>vo
     const index=(y-1)*12+m-1+(monthOnly?12:1)*delta;
     const target=isoMonth(Math.floor(index/12)+1,index%12+1);
     const valid=index>=0&&index<9999*12&&available(monthOnly?target.slice(0,4):target);
-    return <button type="button" disabled={!valid} aria-label={(delta<0?'Önceki ':'Sonraki ')+(monthOnly?'yıl':'ay')}
+    return <button type="button" disabled={!valid} aria-label={(delta<0?ui("Önceki ","Previous "):ui("Sonraki ","Next "))+(monthOnly?ui("yıl","year"):ui('ay','month'))}
       onClick={()=>setValue(target)}>{delta<0?<ChevronLeft size={16}/>:<ChevronRight size={16}/>}</button>;
   }
   return <>
     {time?<div className="metis-clock">
-      <select aria-label="Saat" value={value.slice(0,2)} onChange={e=>setValue(e.target.value+value.slice(2))}>
+      <select aria-label={ui("Saat","Time")} value={value.slice(0,2)} onChange={e=>setValue(e.target.value+value.slice(2))}>
         {numbers(24).map(n=><option key={n}>{n}</option>)}
       </select>∶
       <select aria-label="Dakika" value={value.slice(3,5)} onChange={e=>setValue(value.slice(0,3)+e.target.value)}>
@@ -57,10 +58,10 @@ function Picker({field,choose}:{field:HTMLInputElement;choose:(value:string)=>vo
       </select>
     </div>:<>
       <header>{step(-1)}
-        {!monthOnly&&<select aria-label="Ay" value={m} onChange={e=>setValue(isoMonth(y,Number(e.target.value)))}>
+        {!monthOnly&&<select aria-label={ui("Ay","Month")} value={m} onChange={e=>setValue(isoMonth(y,Number(e.target.value)))}>
           {months.map((name,i)=><option key={name} disabled={!available(isoMonth(y,i+1))} value={i+1}>{name}</option>)}
         </select>}
-        <input aria-label="Yıl" type="number" key={y} min={1} max={9999} defaultValue={y}
+        <input aria-label={ui("Yıl","Year")} type="number" key={y} min={1} max={9999} defaultValue={y}
           onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
           onBlur={e=>{
             const year=e.currentTarget.valueAsNumber;
@@ -74,7 +75,7 @@ function Picker({field,choose}:{field:HTMLInputElement;choose:(value:string)=>vo
           const v=isoMonth(y,i+1);
           return <button key={v} disabled={!allowed(v)} aria-pressed={field.value===v} onClick={()=>choose(v)}>{name}</button>;
         }):<>
-          {['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map(day=><small key={day}>{day}</small>)}
+          {[ui("Pt","Mo"),ui("Sa","Tu"),ui("Ça","We"),ui("Pe","Th"),ui("Cu","Fr"),ui("Ct","Sa"),ui('Pz','Su')].map(day=><small key={day}>{day}</small>)}
           {Array.from({length:days},(_,i)=>{
             const v=month+'-'+pad(i+1);
             return <button key={v} aria-label={v} aria-current={v===today?'date':undefined} aria-pressed={field.value===v}
@@ -84,9 +85,9 @@ function Picker({field,choose}:{field:HTMLInputElement;choose:(value:string)=>vo
       </div>
     </>}
     <footer>
-      {!field.required&&field.value&&field.tabIndex>=0&&<button onClick={()=>choose('')}>Temizle</button>}
-      <button disabled={!allowed(current)} onClick={()=>choose(current)}>{time?'Şimdi':monthOnly?'Bu ay':'Bugün'}</button>
-      {time&&<button className="primary-button" disabled={!allowed(value)} onClick={()=>choose(value)}>Uygula</button>}
+      {!field.required&&field.value&&field.tabIndex>=0&&<button onClick={()=>choose('')}>{ui("Temizle","Clear")}</button>}
+      <button disabled={!allowed(current)} onClick={()=>choose(current)}>{time?ui("Şimdi","Now"):monthOnly?ui("Bu ay","This month"):ui("Bugün","Today")}</button>
+      {time&&<button className="primary-button" disabled={!allowed(value)} onClick={()=>choose(value)}>{ui("Uygula","Apply")}</button>}
     </footer>
   </>;
 }
@@ -99,7 +100,7 @@ export function TemporalField(props:InputHTMLAttributes<HTMLInputElement>){
       props.onKeyDown?.(e);
       if(!e.defaultPrevented&&e.altKey&&e.key==='ArrowDown'){e.preventDefault();openTemporalPicker(input.current,e.currentTarget)}
     }}/>
-    <button type="button" aria-haspopup="dialog" aria-label={props.type==='time'?'Saat seç':props.type==='month'?'Ay seç':'Tarih seç'}
+    <button type="button" aria-haspopup="dialog" aria-label={props.type==='time'?ui("Saat seç","Choose time"):props.type==='month'?ui("Ay seç","Choose month"):ui("Tarih seç","Choose date")}
       disabled={props.disabled||props.readOnly} onClick={e=>openTemporalPicker(input.current,e.currentTarget.parentElement!)}>
       <Icon size={16}/>
     </button>

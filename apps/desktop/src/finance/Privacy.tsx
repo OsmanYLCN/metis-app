@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useState,type ReactNode,type FormEvent} from 'react';
 import {Eye,EyeOff,LockKeyhole} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -22,7 +23,7 @@ export function FinanceGate({owner,children,settings}:{owner:TaskOwner;children:
     try{
       if(lock){
         const [salt,hash]=lock.split(':');
-        if(await verifier(pin,salt)!==hash)throw Error('PIN yanlış.');
+        if(await verifier(pin,salt)!==hash)throw Error(ui("PIN yanlış.","Incorrect PIN."));
         if(locked)setLocked(false);
         else{localStorage.removeItem(key+'.pin');setLock(null)}
       }else{
@@ -35,8 +36,8 @@ export function FinanceGate({owner,children,settings}:{owner:TaskOwner;children:
   }
   const form=<form className="fp-tools" onSubmit={submit}>
     <label>{lock?'Finans PIN’i':'Yeni PIN'} <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{6,12}" placeholder="6–12 rakam" required autoComplete="off"/></label>
-    {!lock&&<label>Tekrar <input name="repeat" type="password" inputMode="numeric" required autoComplete="off"/></label>}
-    <button disabled={busy} className="secondary-button">{locked?'Kilidi aç':lock?'PIN’i kaldır':'PIN belirle'}</button>
+    {!lock&&<label>{ui("Tekrar","Repeat")} <input name="repeat" type="password" inputMode="numeric" required autoComplete="off"/></label>}
+    <button disabled={busy} className="secondary-button">{locked?ui("Kilidi aç","Unlock"):lock?'PIN’i kaldır':'PIN belirle'}</button>
     {error&&<span role="alert">{error}</span>}</form>;
   if(locked)return <section><h2>Finans kilitli</h2>{form}</section>;
   return <>

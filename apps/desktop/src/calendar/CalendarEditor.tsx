@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {RecordLinks} from './CalendarTools';
 import {layerId,type Settings} from './layers';
 import {TemporalField} from '../ui/TemporalField';
@@ -47,12 +48,12 @@ export function CalendarEditor({owner,editor,close,updated,onTask,settings,assig
     if(!day||!start||!end||start>=end)return;
     let live=true;
     const timer=setTimeout(()=>eventOverlaps(owner,base?.id??'',draft)
-      .then(n=>{if(live&&n)setOverlap(n+' etkinlikle saat çakışıyor. Yine de kaydedebilirsin.')})
-      .catch(()=>{if(live)setOverlap('Saat çakışması kontrol edilemedi.')}),220);
+      .then(n=>{if(live&&n)setOverlap(n+ui(" etkinlikle saat çakışıyor. Yine de kaydedebilirsin."," event conflicts. You can still save."))})
+      .catch(()=>{if(live)setOverlap(ui("Saat çakışması kontrol edilemedi.","Could not check for conflicts."))}),220);
     return ()=>{live=false;clearTimeout(timer)};
   },[owner.projectRef,owner.userId,base?.id,start,end,day,plan.timeZone]);
   async function discard(){
-    return !busy&&(!changed||await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Kaydetmeden devam et'));
+    return !busy&&(!changed||await confirmAction(ui("Kaydedilmemiş değişikliklerden vazgeçilsin mi?","Discard unsaved changes?"),ui("Kaydetmeden devam et","Continue without saving")));
   }
   async function cancel(){if(await discard())close()}
   function setPlan(next:EventPlan){
@@ -66,7 +67,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask,settings,assig
     if(busy)return;
     setBusy(true);setError('');
     try{updated(await action())}
-    catch(e){setError(e instanceof Error?e.message:'İşlem tamamlanamadı.');setBusy(false)}
+    catch(e){setError(e instanceof Error?e.message:ui("İşlem tamamlanamadı.","Could not complete the action."));setBusy(false)}
   }
   async function save(){
     if(!draft.title.trim()||busy||deleting)return;
@@ -74,10 +75,10 @@ export function CalendarEditor({owner,editor,close,updated,onTask,settings,assig
       if(!move||dirty){setError('Tek tarihi taşımak için seri değişikliklerini geri al ve yeni tarihi seç.');return}
       changeOccurrence(false);return;
     }
-    if(end&&start&&end<=start){setError('Bitiş saati başlangıçtan sonra olmalı.');return}
-    if(plan.recurrence.until&&plan.recurrence.until<day){setError('Tekrar bitişi etkinlikten önce olamaz.');return}
+    if(end&&start&&end<=start){setError(ui("Bitiş saati başlangıçtan sonra olmalı.","End time must be after start time."));return}
+    if(plan.recurrence.until&&plan.recurrence.until<day){setError(ui("Tekrar bitişi etkinlikten önce olamaz.","Recurrence cannot end before the event."));return}
     if(base?.plan?.exceptions.length&&!plan.exceptions.length&&
-      !await confirmAction('Serideki özel tarihler kaldırılacak. Devam edilsin mi?','Tarihleri kaldır'))return;
+      !await confirmAction(ui("Serideki özel tarihler kaldırılacak. Devam edilsin mi?","Remove custom dates from this series?"),ui("Tarihleri kaldır","Remove dates")))return;
     void run(async()=>{
       const next={...draft,title:draft.title.trim()};
       const result=base?await saveEvent(owner,base,next):await createEvent(owner,editor.id,next);
@@ -97,26 +98,26 @@ export function CalendarEditor({owner,editor,close,updated,onTask,settings,assig
   return <dialog className="cal-dialog" ref={dialog} aria-labelledby="cal-title" onCancel={e=>{e.preventDefault();cancel()}}>
     <form data-workspace-dirty={changed} onSubmit={e=>{e.preventDefault();save()}}
       onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.currentTarget.requestSubmit()}}}>
-      <header><h2 id="cal-title">{!base?'Yeni etkinlik':series?'Seriyi düzenle':'Etkinliği düzenle'}</h2>
-        <button className="cal-icon" type="button" disabled={busy} onClick={cancel} aria-label="Kapat"><X size={18}/></button>
+      <header><h2 id="cal-title">{!base?ui("Yeni etkinlik","New event"):series?ui("Seriyi düzenle","Edit series"):ui("Etkinliği düzenle","Edit event")}</h2>
+        <button className="cal-icon" type="button" disabled={busy} onClick={cancel} aria-label={ui("Kapat","Close")}><X size={18}/></button>
       </header>
       <fieldset disabled={busy||deleting} className="cal-fields">
-        <input autoFocus className="cal-title-input" aria-label="Başlık" placeholder="Etkinlik adı" required maxLength={200}
+        <input autoFocus className="cal-title-input" aria-label={ui("Başlık","Title")} placeholder={ui("Etkinlik adı","Event name")} required maxLength={200}
           value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
-        <div className="cal-pair"><label>Tarih<TemporalField type="date" required value={day} min="1900-01-01" max="9998-12-31"
+        <div className="cal-pair"><label>{ui("Tarih","Date")}<TemporalField type="date" required value={day} min="1900-01-01" max="9998-12-31"
           onChange={e=>setDraft({...draft,eventDate:e.target.value,plan:{...plan,exceptions:[]}})}/></label>
           <label className="cal-all"><input type="checkbox" checked={!time} disabled={plan.category!=='event'} onChange={e=>{
             setTime(!e.target.checked);
             setDraft({...draft,startTime:e.target.checked?null:'09:00',endTime:e.target.checked?null:'10:00'});
-          }}/> Tüm gün</label></div>
+          }}/> {ui("Tüm gün","All day")}</label></div>
         {time&&<>
           <div className="cal-pair">
-            <label>Başlangıç<TemporalField type="time" required value={start??''} onChange={e=>{
+            <label>{ui("Başlangıç","Start")}<TemporalField type="time" required value={start??''} onChange={e=>{
               const next=e.target.value;
               const duration=start&&end&&end>start?minutes(end)-minutes(start):60;
               setDraft({...draft,startTime:next||null,endTime:next&&(end||plan.category==='block')?finishAt(next,duration):null});
             }}/></label>
-            <label>Bitiş<TemporalField type="time" required={plan.category==='block'} disabled={!start} value={end??''}
+            <label>{ui("Bitiş","End")}<TemporalField type="time" required={plan.category==='block'} disabled={!start} value={end??''}
               onChange={e=>setDraft({...draft,endTime:e.target.value||null})}/></label>
           </div>
           {start&&<div className="cal-durations">{[15,30,60,90].map(n=>
@@ -124,31 +125,31 @@ export function CalendarEditor({owner,editor,close,updated,onTask,settings,assig
               onClick={()=>setDraft({...draft,endTime:finishAt(start,n)})}>{n===60?'1 saat':n+' dk'}</button>)}</div>}
           {overlap&&<small role="status">{overlap}</small>}
         </>}
-        <label>Takvim<select value={layer} onChange={e=>setLayer(e.target.value)}>{settings.layers.filter(l=>l.id!=="holiday").map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+        <label>{ui("Takvim","Calendar")}<select value={layer} onChange={e=>setLayer(e.target.value)}>{settings.layers.filter(l=>l.id!=="holiday").map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
         {base&&<RecordLinks owner={owner} id={base.id}/>}
         <EventPlanning owner={owner} disabled={busy} plan={plan} onChange={setPlan}/>
-        {plan.taskId&&<button className="text-button" type="button" onClick={async ()=>{if(await discard()){close();onTask(plan.taskId!)}}}>Bağlı görevi aç ↗</button>}
-        <details open={!!editor.draft.details}><summary>Not {draft.details&&'· '+draft.details.length}</summary>
-          <textarea aria-label="Not" rows={3} maxLength={5000} value={draft.details} onChange={e=>setDraft({...draft,details:e.target.value})}/></details>
-        {series&&occurrence&&dirty&&<small>Kaydettiğinde değişiklik tüm seriye uygulanır.</small>}
+        {plan.taskId&&<button className="text-button" type="button" onClick={async ()=>{if(await discard()){close();onTask(plan.taskId!)}}}>{ui("Bağlı görevi aç ↗","Open linked task ↗")}</button>}
+        <details open={!!editor.draft.details}><summary>{ui("Not","Note")} {draft.details&&'· '+draft.details.length}</summary>
+          <textarea aria-label={ui("Not","Note")} rows={3} maxLength={5000} value={draft.details} onChange={e=>setDraft({...draft,details:e.target.value})}/></details>
+        {series&&occurrence&&dirty&&<small>{ui("Kaydettiğinde değişiklik tüm seriye uygulanır.","Saving applies changes to the entire series.")}</small>}
         {series&&occurrence&&date&&<fieldset className="cal-single" disabled={dirty||busy}>
-          <legend>Yalnızca {label(date,{day:'numeric',month:'long',year:'numeric'})}</legend>
-          <label>Yeni tarih · {plan.timeZone==='floating'?deviceZone():plan.timeZone}
+          <legend>{ui("Yalnızca","Only")} {label(date,{day:'numeric',month:'long',year:'numeric'})}</legend>
+          <label>{ui("Yeni tarih ·","New date ·")} {plan.timeZone==='floating'?deviceZone():plan.timeZone}
             <TemporalField type="date" value={move} onChange={e=>setMove(e.target.value)}/></label>
           <div>
-          {moving&&<button type="button" className="text-button" onClick={()=>setMove(special?.movedDate??date)}>Taşımaktan vazgeç</button>}
-          <button className="text-button" type="button" disabled={moving} onClick={()=>changeOccurrence(true)}>Bu tekrarı atla</button></div>
+          {moving&&<button type="button" className="text-button" onClick={()=>setMove(special?.movedDate??date)}>{ui("Taşımaktan vazgeç","Cancel move")}</button>}
+          <button className="text-button" type="button" disabled={moving} onClick={()=>changeOccurrence(true)}>{ui("Bu tekrarı atla","Skip occurrence")}</button></div>
         </fieldset>}
       </fieldset>
       {error&&<p role="alert">{error}</p>}
-      <footer>{deleting&&base?<><span>{series?'Tüm seri silinsin mi?':'Etkinlik silinsin mi?'}</span>
-        <button type="button" className="text-button" disabled={busy} onClick={()=>setDeleting(false)}>İptal</button>
-        <button className="primary-button" type="button" disabled={busy} onClick={()=>void run(async()=>{await deleteEvent(owner,base);return undefined})}>Evet, sil</button>
+      <footer>{deleting&&base?<><span>{series?ui("Tüm seri silinsin mi?","Delete the entire series?"):ui("Etkinlik silinsin mi?","Delete event?")}</span>
+        <button type="button" className="text-button" disabled={busy} onClick={()=>setDeleting(false)}>{ui("İptal","Cancel")}</button>
+        <button className="primary-button" type="button" disabled={busy} onClick={()=>void run(async()=>{await deleteEvent(owner,base);return undefined})}>{ui("Evet, sil","Yes, delete")}</button>
       </>:<>
-        {base&&<button type="button" className="cal-icon" title={series?'Seriyi sil':'Etkinliği sil'} aria-label={series?'Seriyi sil':'Etkinliği sil'} disabled={busy}
+        {base&&<button type="button" className="cal-icon" title={series?ui("Seriyi sil","Delete series"):ui("Etkinliği sil","Delete event")} aria-label={series?ui("Seriyi sil","Delete series"):ui("Etkinliği sil","Delete event")} disabled={busy}
           onClick={()=>setDeleting(true)}><Trash2 size={17}/></button>}
-        <button type="button" className="text-button" disabled={busy} onClick={cancel}>Vazgeç</button>
-        <button className="primary-button" title="Ctrl+S" disabled={busy||!draft.title.trim()}>{busy?'Kaydediliyor…':moving?'Tarihi taşı':'Kaydet'}</button>
+        <button type="button" className="text-button" disabled={busy} onClick={cancel}>{ui("Vazgeç","Cancel")}</button>
+        <button className="primary-button" title="Ctrl+S" disabled={busy||!draft.title.trim()}>{busy?'Kaydediliyor…':moving?ui("Tarihi taşı","Move date"):ui("Kaydet","Save")}</button>
       </>}</footer>
     </form>
   </dialog>

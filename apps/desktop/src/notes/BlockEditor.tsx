@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent,type PointerEvent} from 'react';
 import {ArrowDown,ArrowUp,Bold,CheckSquare,ChevronRight,Code,Copy,GripVertical,Heading1,Heading2,Heading3,Highlighter,Image,Italic,Link2,List,ListOrdered,Minus,Paperclip,Plus,Quote,Redo2,Strikethrough,Table2,Trash2,Underline,Undo2} from 'lucide-react';
 import {NotePreview} from '../workspace/NotePreview';
@@ -7,15 +8,15 @@ import {InsertDialog,TableEditor} from './BlockWidgets';
 import './blocks.css';
 
 const commands=[
- ['Büyük başlık',Heading1,'# '],['Alt başlık',Heading2,'## '],['Küçük başlık',Heading3,'### '],
- ['Yapılacaklar',CheckSquare,'- [ ] '],['Madde listesi',List,'- '],['Numaralı liste',ListOrdered,'1. '],
- ['Alıntı',Quote,'> '],['Kod bloğu',Code,'\x60\x60\x60\n\n\x60\x60\x60'],['Tablo',Table2,'| Konu | Durum |\n| --- | --- |\n|  |  |'],
- ['Katlanabilir bölüm',ChevronRight,':::details Ayrıntılar\n\n:::'],['Ayırıcı',Minus,'---'],
- ['Görsel',Image,'image'],['Dosya',Paperclip,'file'],['Bağlantı',Link2,'url']
+ [ui("Büyük başlık","Heading"),Heading1,'# '],['Alt başlık',Heading2,'## '],[ui("Küçük başlık","Subheading"),Heading3,'### '],
+ [ui("Yapılacaklar","To-do list"),CheckSquare,'- [ ] '],[ui("Madde listesi","Bullet list"),List,'- '],[ui("Numaralı liste","Numbered list"),ListOrdered,'1. '],
+ [ui("Alıntı","Quote"),Quote,'> '],[ui("Kod bloğu","Code block"),Code,'\x60\x60\x60\n\n\x60\x60\x60'],[ui("Tablo","Table"),Table2,'| Konu | Durum |\n| --- | --- |\n|  |  |'],
+ [ui("Katlanabilir bölüm","Collapsible section"),ChevronRight,':::details Ayrıntılar\n\n:::'],[ui("Ayırıcı","Divider"),Minus,'---'],
+ [ui("Görsel","Image"),Image,'image'],[ui("Dosya","File"),Paperclip,'file'],[ui("Bağlantı","Link"),Link2,'url']
 ] as const;
 const formats=[
- ['Kalın',Bold,'**','**'],['İtalik',Italic,'*','*'],['Altı çizili',Underline,'<u>','</u>'],
- ['Üstü çizili',Strikethrough,'~~','~~'],['Vurgu',Highlighter,'<mark>','</mark>']
+ [ui("Kalın","Bold"),Bold,'**','**'],[ui("İtalik","Italic"),Italic,'*','*'],[ui("Altı çizili","Underline"),Underline,'<u>','</u>'],
+ [ui("Üstü çizili","Strikethrough"),Strikethrough,'~~','~~'],[ui("Vurgu","Highlight"),Highlighter,'<mark>','</mark>']
 ] as const;
 const fold=(s:string)=>s.toLocaleLowerCase('tr').replaceAll('ı','i').normalize('NFD').replace(/\p{M}/gu,'');
 type Props={owner:TaskOwner;body:string;change:(value:string)=>void;warn:(v:string)=>void};
@@ -54,7 +55,7 @@ export function BlockEditor({owner,body,change,warn}:Props){
   else pending.current=pos;
  }
  function store(next:string,i:number,pos?:number,typing=false){
-  if(next.length>20000){warn('Not 20.000 karakteri aşamaz.');return}
+  if(next.length>20000){warn(ui("Not 20.000 karakteri aşamaz.","Notes cannot exceed 20,000 characters."));return}
   if(next!==body){
    if(!typing||Date.now()-last.current.at>650||last.current.index!==current){
     undo.current.push({body,index:current});if(undo.current.length>80)undo.current.shift();
@@ -163,35 +164,35 @@ export function BlockEditor({owner,body,change,warn}:Props){
   splice(i,1,[lines.join('\n')],current);
  }
  const table=editing&&entry.kind==='table'&&!raw;
- if(rows.length>1500)return <p>Bu uzun notu Yaz veya Yan yana görünümünde düzenleyebilirsin.</p>;
+ if(rows.length>1500)return <p>{ui("Bu uzun notu Yaz veya Yan yana görünümünde düzenleyebilirsin.","Edit this long note in Write or Side by side view.")}</p>;
  return <div className="block-editor" ref={root} onKeyDown={e=>{
   if(!dialog&&(e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){
    e.preventDefault();history(e.key.toLowerCase()==='z'&&!e.shiftKey)
   }
  }}>
- <div role="group" aria-label="Blok araçları" className="note-format" onMouseDown={e=>{if((e.target as Element).closest('button'))e.preventDefault()}}>
-  <button type="button" title="Blok ekle" aria-label="Blok ekle" onClick={()=>{edit(true);select(0);show(menu===null?'':null);input.current?.focus()}}><Plus size={17}/></button>
+ <div role="group" aria-label={ui("Blok araçları","Block tools")} className="note-format" onMouseDown={e=>{if((e.target as Element).closest('button'))e.preventDefault()}}>
+  <button type="button" title={ui("Blok ekle","Add block")} aria-label={ui("Blok ekle","Add block")} onClick={()=>{edit(true);select(0);show(menu===null?'':null);input.current?.focus()}}><Plus size={17}/></button>
   {formats.map(([name,Icon,l,r])=><button key={name} type="button" title={name} aria-label={name} disabled={!editing||table} onClick={()=>format(l,r)}><Icon size={16}/></button>)}
-  <select aria-label="Metin rengi" disabled={!editing||table} value="" onChange={e=>format('<span data-color="'+e.target.value+'">','</span>')}>
-   <option value="" disabled>Renk</option>{Object.entries(colors).map(([key,title])=><option key={key} value={key}>{title}</option>)}
+  <select aria-label={ui("Metin rengi","Text color")} disabled={!editing||table} value="" onChange={e=>format('<span data-color="'+e.target.value+'">','</span>')}>
+   <option value="" disabled>{ui("Renk","Color")}</option>{Object.entries(colors).map(([key,title])=><option key={key} value={key}>{title}</option>)}
   </select><i/>
   {commands.slice(-3).map(([name,Icon,value])=><button type="button" key={value} title={name} aria-label={name} onClick={()=>command(value)}><Icon size={16}/></button>)}
   <i/>
-  {([['Yukarı taşı',ArrowUp,()=>move(current,current-1),current===0],['Aşağı taşı',ArrowDown,()=>move(current,current+1),current===rows.length-1],
-    ['Çoğalt',Copy,()=>splice(current,0,[entry.raw],current+1,0),false],['Bloku sil',Trash2,()=>splice(current,1,[],current,0),!body],
-    ['Geri al',Undo2,()=>history(true),!undo.current.length],['Yinele',Redo2,()=>history(false),!redo.current.length]] as const)
+  {([[ui("Yukarı taşı","Move up"),ArrowUp,()=>move(current,current-1),current===0],[ui("Aşağı taşı","Move down"),ArrowDown,()=>move(current,current+1),current===rows.length-1],
+    [ui("Çoğalt","Duplicate"),Copy,()=>splice(current,0,[entry.raw],current+1,0),false],[ui("Bloku sil","Delete block"),Trash2,()=>splice(current,1,[],current,0),!body],
+    [ui("Geri al","Undo"),Undo2,()=>history(true),!undo.current.length],[ui("Yinele","Redo"),Redo2,()=>history(false),!redo.current.length]] as const)
     .map(([name,Icon,action,disabled])=><button type="button" key={name} title={name} aria-label={name} onClick={action} disabled={disabled}><Icon size={15}/></button>)}
-  {entry.kind==='table'&&<button type="button" onClick={()=>{setRaw(!raw);edit(true)}}>{raw?'Hücreler':'Kaynak'}</button>}
+  {entry.kind==='table'&&<button type="button" onClick={()=>{setRaw(!raw);edit(true)}}>{raw?ui("Hücreler","Cells"):ui("Kaynak","Source")}</button>}
  </div>
  {rows.map((row,i)=><div className="block-row" data-block-index={i} key={i} data-target={target===i} data-current={i===current}>
   <div className="block-handle">
-   <button type="button" aria-label={'Blok ekle · '+(i+1)} onClick={()=>add(i+1)}><Plus size={14}/></button>
-   <button type="button" className="block-grip" aria-label={'Bloku taşı · '+(i+1)} title="Sürükle veya yukarı/aşağı okunu kullan" onPointerDown={e=>drag(e,i)}
+   <button type="button" aria-label={ui("Blok ekle · ","Add block · ")+(i+1)} onClick={()=>add(i+1)}><Plus size={14}/></button>
+   <button type="button" className="block-grip" aria-label={ui("Bloku taşı · ","Move block · ")+(i+1)} title={ui("Sürükle veya yukarı/aşağı okunu kullan","Drag or use the up and down arrow keys")} onPointerDown={e=>drag(e,i)}
     onClick={()=>{setIndex(i);edit(false);show(null)}} onKeyDown={e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();move(i,i+(e.key==='ArrowDown'?1:-1))}}}><GripVertical size={16}/></button>
   </div>
   <div className="block-entry">
-   {i===current&&editing?(table?<TableEditor raw={row.raw} change={replace}/>:<textarea ref={input} aria-label="Not içeriği"
-    placeholder="Yazmaya başla veya / ile blok ekle" value={row.raw} rows={1} onKeyDown={key}
+   {i===current&&editing?(table?<TableEditor raw={row.raw} change={replace}/>:<textarea ref={input} aria-label={ui("Not içeriği","Note content")}
+    placeholder={ui("Yazmaya başla veya / ile blok ekle","Start writing or press / to add a block")} value={row.raw} rows={1} onKeyDown={key}
     onChange={e=>{
       const v=e.target.value,p=e.target.selectionStart;
       show(/^\/[^\n]{0,30}$/.test(v)?v.slice(1):null);select(0);
@@ -205,13 +206,13 @@ export function BlockEditor({owner,body,change,warn}:Props){
      <NotePreview owner={owner} compact body={row.raw} onToggle={n=>toggle(row,i,n)}/>
     </div>}
    {i===current&&editing&&!table&&row.raw&&(/\*\*|<mark>|<u>|<span data-color|~~/.test(row.raw)||row.kind==='fold')&&<div className="block-live"><NotePreview owner={owner} compact body={row.raw}/></div>}
-   {i===current&&menu!==null&&!dialog&&<div className="note-dropdown block-options" role="listbox" aria-label="Blok ekle" onMouseDown={e=>e.preventDefault()}>
+   {i===current&&menu!==null&&!dialog&&<div className="note-dropdown block-options" role="listbox" aria-label={ui("Blok ekle","Add block")} onMouseDown={e=>e.preventDefault()}>
     {options.map(([name,Icon,value],n)=><button type="button" role="option" key={name} aria-selected={choice===n} onClick={()=>command(value)}><Icon size={16}/>{name}</button>)}
-    {!options.length&&<small>Komut bulunamadı · Esc ile kapat</small>}
+    {!options.length&&<small>{ui("Komut bulunamadı · Esc ile kapat","No command found · Esc to close")}</small>}
    </div>}
   </div>
  </div>)}
- <button type="button" className="text-button next-block" onClick={()=>add(rows.length)}><Plus size={15}/> Yeni blok</button>
+ <button type="button" className="text-button next-block" onClick={()=>add(rows.length)}><Plus size={15}/> {ui("Yeni blok","New block")}</button>
  {dialog&&<InsertDialog kind={dialog} owner={owner} accept={insert} cancel={()=>{setDialog(undefined);show(null)}}/>}
  </div>
 }

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
 import {TemporalField} from '../ui/TemporalField';
@@ -10,6 +11,7 @@ type Page={pages:number;image?:string;text?:string;large?:boolean};
 type Props={owner:TaskOwner;file:FileInfo;id:string;local:boolean;disabled:boolean;open:(id:string)=>void};
 export function DocumentTools({owner,file,id,local,disabled,open}:Props){
   const cancelled=useRef(false);
+  const [reading,setReading]=useState(false);
   useEffect(()=>()=>{cancelled.current=true},[]);
   const pdf=/\.pdf$/i.test(file.title);
   const [page,go]=useState(0),[preview,show]=useState<Page>(),[error,fail]=useState('');
@@ -39,7 +41,7 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
     return ()=>{live=false};
   },[page,id,pdf,local,owner.projectRef,owner.userId]);
   async function commit(next:Item){
-    status('Kaydediliyor…');
+    status(ui('Kaydediliyor…','Saving…'));
     try{
       await save({...next,title:file.title});edit(undefined);notify('Belge bilgileri kaydedildi.');
       window.dispatchEvent(new Event('metis-workspace-updated'));
@@ -48,24 +50,25 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
   }
   async function scan(){
     cancelled.current=false;
+    setReading(true);
     const count=preview?.pages??1;
     const text:string[]=[];
     try{
       for(let n=0;n<count;n++){
-        status('Metin tanınıyor · '+(n+1)+' / '+count);
+        status(ui('Metin tanınıyor · ','Recognizing text · ')+(n+1)+' / '+count);
         const result=await call<Page>('file_extract',owner,{id,page:n,ocr:true});
         if(cancelled.current)return;
         if(result.large)throw Error();
         if(result.text?.trim())text.push(result.text.trim());
         if(text.join('\n').length>=60000)break;
       }
-      if(!text.length){notifyError('Okunabilir metin bulunamadı.');return}
+      if(!text.length){notifyError(ui("Okunabilir metin bulunamadı.","No readable text found."));return}
       await commit({...item,ocr:text.join('\n').slice(0,60000)});
-    }catch{notifyError('Metin okunamadı. Görsel boyutunu ve Windows dil paketini kontrol et.')}
-    finally{status('')}
+    }catch{notifyError(ui('Metin okunamadı. Görsel boyutunu ve Windows dil paketini kontrol et.','Could not read the text. Check image size and the Windows language pack.'))}
+    finally{setReading(false);status('')}
   }
   async function version(){
-    status('Dosya seçiliyor…');
+    status(ui('Dosya seçiliyor…','Choosing file…'));
     let copy:FileRecord|null=null;
     try{
       const current=stored??await save(item);
@@ -81,9 +84,9 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
   return <>
     {local&&pdf&&<div className="pdf-page">
       {preview?<><div className="dir-tools">
-        <button className="text-button" disabled={!page||busy} onClick={()=>go(page-1)}>Önceki</button>
+        <button className="text-button" disabled={!page||busy} onClick={()=>go(page-1)}>{ui("Önceki","Previous")}</button>
         <span>{page+1} / {preview.pages}</span>
-        <button className="text-button" disabled={page+1>=preview.pages||busy} onClick={()=>go(page+1)}>Sonraki</button>
+        <button className="text-button" disabled={page+1>=preview.pages||busy} onClick={()=>go(page+1)}>{ui("Sonraki","Next")}</button>
         <button className="text-button" onClick={()=>zoom(!large)}>{large?'Sığdır':'Büyüt'}</button>
       </div><div><img className={large?'zoom':''} alt={file.title+' · '+(page+1)} src={'data:image/png;base64,'+preview.image}/></div></>:<small>{error||'PDF açılıyor…'}</small>}
     </div>}
@@ -93,7 +96,7 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
       <fieldset disabled={busy||!!loadError}>
         <label>Geçerlilik sonu<TemporalField type="date" value={item.due} onChange={e=>change({due:e.target.value})}/></label>
         <PeopleSelect item={item} items={items} change={change}/>
-        <label className="dir-wide">Not<textarea maxLength={5000} rows={2} value={item.notes} onChange={e=>change({notes:e.target.value})}/></label>
+        <label className="dir-wide">{ui("Not","Note")}<textarea maxLength={5000} rows={2} value={item.notes} onChange={e=>change({notes:e.target.value})}/></label>
         <References owner={owner} item={item} change={change}/>
         <div className="dir-tools dir-wide">
           {draft&&<button className="primary-button" onClick={()=>commit(item)}>Bilgileri kaydet</button>}
@@ -105,7 +108,7 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
         {[...newer,...versions].map(v=><button key={v.id} disabled={!!draft} className="text-button dir-wide" onClick={()=>open(v.id)}>
           {v.previous===id?'Yeni sürüm':'Önceki sürüm'} · {v.title}</button>)}
       </fieldset>
-      {working&&<p role="status">{working} {working.startsWith('Metin')&&<button type="button" className="text-button" onClick={()=>{cancelled.current=true;status('Durduruluyor…')}}>Durdur</button>}</p>}
+      {working&&<p role="status">{working} {reading&&<button type="button" className="text-button" onClick={()=>{cancelled.current=true;setReading(false);status(ui('Durduruluyor…','Stopping…'))}}>{ui("Durdur","Stop")}</button>}</p>}
     </details>}
   </>
 }

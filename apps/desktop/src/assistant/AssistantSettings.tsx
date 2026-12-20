@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {DeviceSettings} from './DeviceSettings';
 import {providers,type Provider} from './device';
 import {permissions,type Access} from './preferences';
@@ -41,53 +42,53 @@ export function AssistantSettings({owner,navigate}:{owner:TaskOwner;navigate:(s:
   }
   async function share(){
     if(!latest||busy||latest.shared)return;
-    if(!await confirmAction('Son '+latest.payload.turns.length+' mesajlaşma, eklediğin metinler ve bu kayda eklenecek yanıtlar buluta aktarılacak. Onaylıyor musun?','Eşitlemeyi aç'))return;
+    if(!await confirmAction(ui("Son ","Last ")+latest.payload.turns.length+' mesajlaşma, eklediğin metinler ve bu kayda eklenecek yanıtlar buluta aktarılacak. Onaylıyor musun?','Eşitlemeyi aç'))return;
     setBusy(true);setError('');
     try{setLatest(await call<Thread>('assistant_share',owner,{id:latest.id,digest:latest.digest,consent:true}))}
     catch(e){setError(e instanceof Error?e.message:'Paylaşım açılamadı.')}
     finally{setBusy(false)}
   }
   return <>
-    <h2>Asistan ayarları</h2>
+    <h2>{ui("Asistan ayarları","Assistant settings")}</h2>
     <p>Bu tercihler bu cihazdaki hesabın için kaydedilir.</p>
-    <div className="pref-row"><Settings2 size={18}/><div><strong>Yanıt kaynağı</strong>
+    <div className="pref-row"><Settings2 size={18}/><div><strong>{ui("Yanıt kaynağı","Response source")}</strong>
       <p>{options.provider==='demo'?'Ücretsiz örnek yanıtlar verir. Bir yapay zekâ modeli kullanmaz.':options.provider==='ollama'?'Onayladığın metinleri yerel modele iletir.':'Yalnızca onayladığın metinler gönderilir. API kullanımı ücretli olabilir.'}</p></div>
-      <select disabled={isPreview} aria-label="Yanıt kaynağı" value={options.provider} onChange={e=>update({provider:e.target.value as Provider})}>
+      <select disabled={isPreview} aria-label={ui("Yanıt kaynağı","Response source")} value={options.provider} onChange={e=>update({provider:e.target.value as Provider})}>
         {Object.entries(providers).filter(([p])=>!isPreview||p==='demo').map(([p,title])=><option key={p} value={p}>{title}</option>)}
       </select>
     </div>
     {(options.provider==='personal'||options.provider==='ollama')&&<DeviceSettings key={options.provider} {...{options,owner,update}}/>}
     {options.provider==='openai'&&<div className="pref-row"><MessageCircle size={18}/><div>
-      <strong>Model · {info?.configured?info.model:apiError||info?'Bağlı değil':'Kontrol ediliyor…'}</strong>
+      <strong>Model · {info?.configured?info.model:apiError||info?'Bağlı değil':ui("Kontrol ediliyor…","Checking…")}</strong>
       <p>Modeli ve kullanım sınırlarını Metis sunucusu belirler.</p>
-      {info?.configured&&<p>Bugün {info.requestsUsed} / {info.dailyRequests} istek · {info.allowanceUsed.toLocaleString('tr-TR')} / {info.dailyTokenAllowance.toLocaleString('tr-TR')} token ayrıldı.</p>}
+      {info?.configured&&<p>{ui("Bugün","Today")} {info.requestsUsed} / {info.dailyRequests} istek · {info.allowanceUsed.toLocaleString('tr-TR')} / {info.dailyTokenAllowance.toLocaleString('tr-TR')} token ayrıldı.</p>}
       {apiError&&<p role="alert">{apiError}</p>}
-    </div><button className="text-button" onClick={()=>setReload(n=>n+1)}>Yenile</button></div>}
+    </div><button className="text-button" onClick={()=>setReload(n=>n+1)}>{ui("Yenile","Refresh")}</button></div>}
     <details className="ai-access"><summary>Kayıt erişimi · {options.allow.length} izin</summary>
       <p>Seçtiğin alanlarda yalnızca sen arama veya inceleme istediğinde kayıt okunur. İzinleri kapatmak geçmiş mesajları silmez.</p>
       <div>{(Object.keys(permissions) as Access[]).map(k=><label key={k}><input type="checkbox" checked={options.allow.includes(k)}
         onChange={()=>update({allow:options.allow.includes(k)?options.allow.filter(a=>a!==k):[...options.allow,k]})}/>{permissions[k]}</label>)}</div>
     </details>
-    <div className="pref-row"><History size={18}/><div><strong>Geçmişi kapalı başlat</strong>
+    <div className="pref-row"><History size={18}/><div><strong>{ui("Geçmişi kapalı başlat","Start without history")}</strong>
       <p>Asistanı her açtığında önceki mesajları gizler. Kayıtlar silinmez. Bu seçenek açıkken eski mesajlar yeni isteklere eklenmez.</p></div>
-      <button role="switch" className="pref-toggle" aria-label="Geçmişi kapalı başlat" aria-checked={options.hideHistory}
+      <button role="switch" className="pref-toggle" aria-label={ui("Geçmişi kapalı başlat","Start without history")} aria-checked={options.hideHistory}
         onClick={()=>update({hideHistory:!options.hideHistory,withHistory:false})}><span/></button>
     </div>
-    <div className="pref-row"><History size={18}/><div><strong>Önceki mesajları kullan</strong>
+    <div className="pref-row"><History size={18}/><div><strong>{ui("Önceki mesajları kullan","Use previous messages")}</strong>
       <p>Yanıt için son üç tamamlanmış soru ve yanıtı gönderime ekler. Metinleri göndermeden önce inceleyebilirsin.</p></div>
-      <button role="switch" className="pref-toggle" disabled={options.hideHistory} aria-label="Önceki mesajları kullan" aria-checked={options.withHistory}
+      <button role="switch" className="pref-toggle" disabled={options.hideHistory} aria-label={ui("Önceki mesajları kullan","Use previous messages")} aria-checked={options.withHistory}
         onClick={()=>update({withHistory:!options.withHistory})}><span/></button>
     </div>
-    <div className="pref-row"><History size={18}/><div><strong>Arşivdeki mesajları göster</strong>
+    <div className="pref-row"><History size={18}/><div><strong>{ui("Arşivdeki mesajları göster","Show archived messages")}</strong>
       <p>Daha önce arşivlediğin mesajları da aynı akışta görebilirsin. Bu mesajlar modele gönderilmez.</p></div>
-      <button role="switch" className="pref-toggle" aria-label="Arşivdeki mesajları göster" aria-checked={options.includeArchived}
+      <button role="switch" className="pref-toggle" aria-label={ui("Arşivdeki mesajları göster","Show archived messages")} aria-checked={options.includeArchived}
         onClick={()=>update({includeArchived:!options.includeArchived})}><span/></button>
     </div>
     <div className="pref-row"><Cloud size={18}/><div><strong>Sohbet geçmişi</strong>
       <p>Mesajların bu cihazda saklanır ve yerel yedeğe girer.</p>
       {!isPreview&&latest&&<p>{latest.shared?'Son kayıt eşitlemeye açık.':'Son kayıt yalnızca bu cihazda.'} İzin son {latest.payload.turns.length} mesajlaşmayı ve aynı kayda eklenecek mesajları kapsar. Yeni kayıtlar en geç 50 mesajlaşmada bir başlar ve ayrıca izin gerektirir.</p>}
     </div>{!isPreview&&latest&&!latest.shared?<button className="text-button" disabled={busy} onClick={()=>void share()}>Eşitlemeye aç</button>:
-      <button className="text-button" onClick={()=>navigate('Settings:data')}>Veri ve yedekler</button>}</div>
+      <button className="text-button" onClick={()=>navigate('Settings:data')}>{ui("Veri ve yedekler","Data and backups")}</button>}</div>
     {error&&<p role="alert">{error}</p>}
     <button className="text-button assistant-open" onClick={()=>navigate('Assistant')}>Asistanı aç →</button>
   </>;

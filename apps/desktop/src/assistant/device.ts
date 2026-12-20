@@ -1,6 +1,7 @@
+import {ui} from '../ui/language';
 import type {TaskOwner} from '../tasks/client';
 import {isPreview} from '../distribution';
-export const providers={demo:'Yerel demo',openai:'OpenAI · Metis sunucusu',ollama:'Ollama · Bu bilgisayar',personal:'OpenAI · Kişisel anahtar'};
+export const providers={demo:ui('Yerel demo','Local demo'),openai:ui('OpenAI · Metis sunucusu','OpenAI · Metis server'),ollama:ui('Ollama · Bu bilgisayar','Ollama · This computer'),personal:ui('OpenAI · Kişisel anahtar','OpenAI · Personal key')};
 export type Provider=keyof typeof providers;
 
 const messages:Record<string,string>={

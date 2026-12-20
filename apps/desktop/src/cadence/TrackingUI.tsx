@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,X} from 'lucide-react';
 import './tracking.css';
@@ -13,7 +14,7 @@ export function TrackingDialog({title,close,disabled,children}:{
     return ()=>modal.close();
   },[]);
   return <dialog className="track-dialog" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();if(!disabled)close()}}>
-    <header><h2>{title}</h2><button className="tr-icon" disabled={disabled} onClick={close} aria-label="Kapat"><X size={18}/></button></header>
+    <header><h2>{title}</h2><button className="tr-icon" disabled={disabled} onClick={close} aria-label={ui("Kapat","Close")}><X size={18}/></button></header>
     {children}
   </dialog>
 }

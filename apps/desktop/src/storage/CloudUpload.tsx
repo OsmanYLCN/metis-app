@@ -1,9 +1,10 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,useState} from 'react';
 import {invokeLocal} from './localCommit';
 import type {TaskOwner} from '../tasks/client';
 
 type Candidate={entity:string;id:string;title:string;pending:boolean;rejected:boolean;dirty:boolean;pendingAction:string};
-const names:Record<string,string>={note:'Not',project:'Proje',goal:'Hedef',event:'Etkinlik',account:'Finans hesabı',file:'Dosya',folder:'Klasör',assistant:'Asistan sohbeti',automation:'Otomasyon',installment:'Taksit planı',transfer:'Hesaplar arası transfer',practice:'Alışkanlık / rutin',checkin:'Günlük işaretleme',finance:'Finans',budget:'Bütçe',taskPlan:'Görev planı'};
+const names:Record<string,string>={note:ui("Not","Note"),project:ui("Proje","Project"),goal:ui("Hedef","Goal"),event:ui("Etkinlik","Event"),account:ui("Finans hesabı","Financial account"),file:ui("Dosya","File"),folder:ui("Klasör","Folder"),assistant:ui("Asistan sohbeti","Assistant chat"),automation:ui("Otomasyon","Automation"),installment:ui("Taksit planı","Installment plan"),transfer:ui("Hesaplar arası transfer","Transfer between accounts"),practice:ui("Alışkanlık / rutin","Habit / routine"),checkin:ui("Günlük işaretleme","Daily check-in"),finance:ui("Finans","Finance"),budget:ui("Bütçe","Budget"),taskPlan:ui("Görev planı","Task plan")};
 export function CloudUpload({owner}:{owner:TaskOwner}){
  const [items,setItems]=useState<Candidate[]>([]);
  const [offset,setOffset]=useState(0);
@@ -27,13 +28,13 @@ export function CloudUpload({owner}:{owner:TaskOwner}){
   <h3>Gönderim geçmişi ve kurtarma</h3>
   <p>Bekleyen işlemler arka planda sürdürülür. Bu araçları yalnızca bir sorunu incelerken kullan.</p>
   <p>Yarım kalan gönderim aynı işlemle tekrar denenir. Yalnızca sunucunun kesin olarak reddettiği istek kaldırılabilir; ardından bulut kopyasını aşağıdaki karşılaştırma alanından inceleyebilirsin.</p>
-  <button className="text-button" disabled={busy} onClick={()=>void run(()=>load(0))}>Listeyi yenile</button>
+  <button className="text-button" disabled={busy} onClick={()=>void run(()=>load(0))}>{ui("Listeyi yenile","Refresh list")}</button>
   {message&&<p role="status">{message}</p>}
   <ul className="overview-list">{items.map(item=><li key={item.entity+item.id}>
-   <div><strong>{item.title||(item.entity==='taskPlan'?'Görev planı':'Bekleyen işlem')}</strong><p>{names[item.entity]}{item.rejected?' · Sunucu reddetti':item.pending?(item.pendingAction==='delete'?' · Onaylanmış silme bekliyor':' · Yarım kalan gönderim'):''}</p></div>
+   <div><strong>{item.title||(item.entity==='taskPlan'?ui("Görev planı","Task plan"):'Bekleyen işlem')}</strong><p>{names[item.entity]}{item.rejected?' · Sunucu reddetti':item.pending?(item.pendingAction==='delete'?' · Onaylanmış silme bekliyor':' · Yarım kalan gönderim'):''}</p></div>
    {item.rejected?<button className="secondary-button" disabled={busy} onClick={()=>void run(()=>discard(item))}>Reddedilen isteği kaldır</button>
-    :<span>{item.dirty||item.pending?'Bekliyor':'Güncel'}</span>}
+    :<span>{item.dirty||item.pending?ui("Bekliyor","Waiting"):'Güncel'}</span>}
   </li>)}</ul>
-  <div className="workspace-quick-links"><button disabled={busy||offset===0} className="text-button" onClick={()=>void run(()=>load(Math.max(0,offset-50)))}>Önceki</button><button disabled={busy||items.length<50} className="text-button" onClick={()=>void run(()=>load(offset+50))}>Sonraki</button></div>
+  <div className="workspace-quick-links"><button disabled={busy||offset===0} className="text-button" onClick={()=>void run(()=>load(Math.max(0,offset-50)))}>{ui("Önceki","Previous")}</button><button disabled={busy||items.length<50} className="text-button" onClick={()=>void run(()=>load(offset+50))}>{ui("Sonraki","Next")}</button></div>
  </article>;
 }

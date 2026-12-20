@@ -1,20 +1,21 @@
+import {dateLocale,ui} from '../ui/language';
 import type {Task} from '../tasks/client';
 import type {CalendarEvent} from './client';
 
-export const views={month:'Ay',week:'Hafta',day:'Gün',year:'Yıl',agenda:'Ajanda'};
+export const views={month:ui('Ay','Month'),week:ui('Hafta','Week'),day:ui('Gün','Day'),year:ui('Yıl','Year'),agenda:ui('Ajanda','Agenda')};
 export type View=keyof typeof views;
 export type Day={date:string;events:CalendarEvent[];tasks:Task[]};
 export const pad=(n:number)=>String(n).padStart(2,'0');
 export const iso=(d:Date)=>String(d.getFullYear()).padStart(4,'0')+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 export const local=(date:string)=>new Date(date+'T12:00:00');
-export const label=(date:string,options:Intl.DateTimeFormatOptions)=>local(date).toLocaleDateString('tr-TR',options);
+export const label=(date:string,options:Intl.DateTimeFormatOptions)=>local(date).toLocaleDateString(dateLocale,options);
 export const fullDate=(day:string)=>label(day,{day:'numeric',month:'long',weekday:'long'});
 export const keyOf=(e:CalendarEvent)=>e.id+'-'+(e.occurrenceDate??e.eventDate);
 export const isBlock=(e:CalendarEvent)=>e.plan?.category==='block';
 export const repeating=(e:CalendarEvent)=>!!e.plan&&e.plan.recurrence.frequency!=='none';
 export const toTime=(n:number)=>pad(Math.floor(n/60))+':'+pad(n%60);
 export const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
-export const timeLabel=(e:CalendarEvent)=>!e.startTime?'Tüm gün':e.startTime+(e.endTime?' – '+e.endTime:'')+
+export const timeLabel=(e:CalendarEvent)=>!e.startTime?ui('Tüm gün','All day'):e.startTime+(e.endTime?' – '+e.endTime:'')+
   (e.endDate&&e.endDate!==e.eventDate?' · '+label(e.endDate,{day:'numeric',month:'short'}):'');
 
 export function clock(zone:string,now:Date){

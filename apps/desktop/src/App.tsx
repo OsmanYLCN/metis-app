@@ -1,3 +1,5 @@
+import {PageLoading} from './ui/PageLoading';
+import {ui} from './ui/language';
 import {lazy,Suspense,useLayoutEffect,useState,useSyncExternalStore} from 'react';
 import {DeviceGate} from './identity/DeviceLock';
 import {InteractionHost} from './ui/Interactions';
@@ -41,7 +43,7 @@ export function App() {
   }
   return <DeviceGate key={session.userId} restored={!session.fresh} owner={{projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:session.userId.toLowerCase()}}>
     <ScreenBoundary route={session.userId} startup>
-      <Suspense fallback={<><WindowBar/><p role="status">Metis açılıyor…</p></>}>
+      <Suspense fallback={<><WindowBar/><PageLoading>{ui("Metis açılıyor…","Opening Metis…")}</PageLoading></>}>
         <Workspace theme={theme} setTheme={setTheme} themeError={themeError}/>
       </Suspense>
     </ScreenBoundary>

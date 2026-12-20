@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {Reports,Assets,Scenarios,DailyLimit} from './Reports';
 import {ExchangePanel} from './ExchangePanel';
 import {planChanged} from './planCloud';
@@ -57,38 +58,38 @@ export function PlanView({owner,view,month,select,overview}:Props){
     const skip=rule.skip.includes(month)?rule.skip.filter(m=>m!==month):[...rule.skip,month];
     save({...plan,rules:plan.rules.map(r=>r.id===rule.id?{...r,skip}:r)}).catch(e=>setError(e.message));
   }
-  if(!snapshot)return error?<p role="alert">{error} <button className="text-button" onClick={()=>setReload(n=>n+1)}>Yenile</button></p>:<p role="status">Finans planı hazırlanıyor…</p>;
+  if(!snapshot)return error?<p role="alert">{error} <button className="text-button" onClick={()=>setReload(n=>n+1)}>{ui("Yenile","Refresh")}</button></p>:<p role="status">{ui("Finans planı hazırlanıyor…","Preparing financial plan…")}</p>;
   const tracking=view==='people'||view==='savings';
   const settings=view==='settings';
   const props={plan,row,data,select,edit,ledger:snapshot.ledger,save,busy:saving};
   return <section className="fp" aria-busy={saving}>
     <header className="fp-toolbar">
-      {settings?<h2>Plan ayarları</h2>:<div className="fp-tools">
-        <button aria-label="Önceki ay" className="text-button" disabled={month<='1900-01'} onClick={()=>select(adjacentMonth(month,-1))}><ChevronLeft size={17}/></button>
-        <select aria-label="Görüntülenen ay" value={month} onChange={e=>select(e.target.value)}>
+      {settings?<h2>{ui("Plan ayarları","Plan settings")}</h2>:<div className="fp-tools">
+        <button aria-label={ui("Önceki ay","Previous month")} className="text-button" disabled={month<='1900-01'} onClick={()=>select(adjacentMonth(month,-1))}><ChevronLeft size={17}/></button>
+        <select aria-label={ui("Görüntülenen ay","Month shown")} value={month} onChange={e=>select(e.target.value)}>
           {data.year.map(r=><option value={r.month} key={r.month}>{monthTitle(r.month).split(' ')[0]}</option>)}
         </select>
         <select aria-label="Görüntülenen yıl" value={year} onChange={e=>select(e.target.value+month.slice(4))}>
           {Array.from({length:lastYear-1899},(_,i)=><option key={i} value={lastYear-i}>{lastYear-i}</option>)}
         </select>
         <button aria-label="Sonraki ay" className="text-button" disabled={month>=lastYear+'-12'} onClick={()=>select(adjacentMonth(month,1))}><ChevronRight size={17}/></button>
-        {month!==current&&<button className="text-button" onClick={()=>select(current)}>Bu ay</button>}
+        {month!==current&&<button className="text-button" onClick={()=>select(current)}>{ui("Bu ay","This month")}</button>}
       </div>}
       <div className="fp-tools">
-        <button aria-label="Planı yenile" title="Yenile" className="text-button" disabled={saving} onClick={()=>{setSnapshot(undefined);setReload(n=>n+1)}}><RotateCw size={15}/></button>
+        <button aria-label="Planı yenile" title={ui("Yenile","Refresh")} className="text-button" disabled={saving} onClick={()=>{setSnapshot(undefined);setReload(n=>n+1)}}><RotateCw size={15}/></button>
         {tracking||['reports','invest','scenario','exchange'].includes(view)?null:view==='sources'?<button className="primary-button" onClick={()=>edit({type:'rule',income:true})}>Gelir ekle</button>:settings?<button className="secondary-button" onClick={()=>edit({type:'settings'})}>Ayarları düzenle</button>:
          view==='salaries'?<button className="primary-button" onClick={()=>edit({type:'salary',month})}><Plus size={16}/> Net maaş gir</button>:
-         view==='debts'?<button className="primary-button" onClick={()=>edit({type:'debt'})}><Plus size={16}/> Borç ekle</button>:
-         <button className="primary-button" onClick={()=>edit({type:'rule'})}><Plus size={16}/> Hareket planla</button>}
+         view==='debts'?<button className="primary-button" onClick={()=>edit({type:'debt'})}><Plus size={16}/> {ui("Borç ekle","Add debt")}</button>:
+         <button className="primary-button" onClick={()=>edit({type:'rule'})}><Plus size={16}/> {ui("Hareket planla","Plan transaction")}</button>}
       </div>
     </header>
     {(error||message)&&<p role="alert">{error||message}</p>}
     {data.warnings.map(w=><p role="status" key={w}>{w}</p>)}
     {settings?<section className="fp-settings">
       <dl>
-        <div><dt>Devir ayı</dt><dd>{monthTitle(plan.start)}</dd></div>
+        <div><dt>{ui("Devir ayı","Carryover month")}</dt><dd>{monthTitle(plan.start)}</dd></div>
         <div><dt>Banka devri</dt><dd>{plan.opening===null?'Otomatik · ':''}{money(plan.opening??data.calculatedOpening)}</dd></div>
-        <div><dt>Maaş günü</dt><dd>{plan.payday}</dd></div>
+        <div><dt>{ui("Maaş günü","Payday")}</dt><dd>{plan.payday}</dd></div>
         <div><dt>Kart harcamaları</dt><dd>{plan.autoCard?'Hesap kartlarında kesim tarihine göre, diğerlerinde sonraki ayın '+plan.cardDay+'. günü':'Otomatik ödeme tahmini kapalı'}</dd></div>
       </dl>
       <h3>Nasıl kullanılır?</h3>

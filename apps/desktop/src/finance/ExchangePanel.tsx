@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useState} from 'react';
 import {columns,csv,entries,fields,parseCsv,readSheet,workbook} from './exchange';
 import {call,money} from './money';
@@ -43,16 +44,16 @@ export function ExchangePanel({owner,ledger,month,refresh}:{owner:TaskOwner;ledg
   return <section data-workspace-dirty={!!preview?.items.length}>
     <h2>Gelir ve gider kayıtları</h2><p>TL hesap hareketleri · Transferler, taksit planları, iptal edilenler ve hesap ayrıntıları dahil edilmez.</p>
     <div className="fp-tools"><label><input type="checkbox" checked={all} onChange={e=>include(e.target.checked)}/> Tüm aylar</label>
-      <span>{selected.length} kayıt</span>
+      <span>{selected.length} {ui("kayıt","items")}</span>
       <button className="secondary-button" onClick={()=>download(true)}>Excel indir</button>
       <button className="secondary-button" onClick={()=>download(false)}>CSV indir</button></div>
     <h3>İçe aktar</h3><p>Tarih (YYYY-AA-GG), Tür (Gelir veya Gider), Başlık, Kategori, Tutar. En fazla 500 satır. Yeni hareketler hesaba bağlanmadan eklenir.</p>
     <div className="fp-tools"><button className="text-button" onClick={()=>download(true,true)}>Excel şablonu</button>
       <input type="file" aria-label="Excel veya CSV seç" accept=".xlsx,.csv" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void open(f)}}/></div>
-    <p role="status">{busy?'İşleniyor…':message}</p>
+    <p role="status">{busy?ui("İşleniyor…","Processing…"):message}</p>
     {preview&&<><p>{preview.items.length} yeni kayıt · {preview.duplicates} aynı satır atlandı</p>
       <button className="primary-button" disabled={busy||!preview.items.length} onClick={apply}>Onayla ve ekle</button>
-      <button className="text-button" disabled={busy} onClick={()=>set(undefined)}>Vazgeç</button>
+      <button className="text-button" disabled={busy} onClick={()=>set(undefined)}>{ui("Vazgeç","Cancel")}</button>
       {preview.items.map((p,i)=><div className="fp-event" key={i}><span>{p.entryDate}</span><span>{p.title} · {p.category}</span><b>{p.direction==='income'?'+':'−'}{money(p.amountCents)}</b></div>)}</>}
   </section>
 }

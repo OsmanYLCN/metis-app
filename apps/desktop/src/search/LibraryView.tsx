@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Archive,ArchiveRestore,ArrowRight,CalendarDays,CheckCheck,File,Folder,FolderKanban,History,Link2,
   ListFilter,Pin,RefreshCw,Search,Star,StickyNote,Tag,Target,Trash2,Unlink,Wallet,X} from 'lucide-react';
@@ -8,7 +9,7 @@ import {SearchTools} from './SearchTools';
 import {canArchive,canTrash,connectRecords,destination,modify,type Edit} from './operations';
 import {connections,empty,fileKey,keyOf,preferences,readLists,routeOf,routes,types,update,type Criteria,type Row} from './library';
 
-const tabs={all:'Tümü',stars:'Favoriler',pins:'Sabitler',recent:'Son görüntülenenler',archived:'Arşiv',trashed:'Çöp kutusu'};
+const tabs={all:ui("Tümü","All"),stars:ui("Favoriler","Favorites"),pins:ui("Sabitler","Pinned"),recent:ui("Son görüntülenenler","Recently viewed"),archived:ui("Arşiv","Archive"),trashed:ui("Çöp kutusu","Trash")};
 const icons:Record<string,typeof File>={task:CheckCheck,note:StickyNote,project:FolderKanban,goal:Target,event:CalendarDays,finance:Wallet,folder:Folder};
 const size=50;
 type Props={owner:TaskOwner;layout:Layout;change:(l:Layout)=>void;navigate:(route:string)=>void};
@@ -45,7 +46,7 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
       try{
         const all=await load(owner,empty);
         if(active){setIndex(all);setPrefs(preferences(owner))}
-      }catch{if(active)setError('Kayıtlar okunamadı. Yeniden dene.')}
+      }catch{if(active)setError(ui("Kayıtlar okunamadı. Yeniden dene.","Could not load records. Try again."))}
       finally{if(active)setLoading(false)}
     },0);
     return()=>{active=false;clearTimeout(timer)};
@@ -97,7 +98,7 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
     const key=keyOf(r),add=!stars.has(key);
     try{
       if(isQuickKind(r.kind)){
-        if(add&&layout.favorites.length>=12){notifyError('Genel bakışta 12 favori var. Önce birini kaldır.');return}
+        if(add&&layout.favorites.length>=12){notifyError(ui("Genel bakışta 12 favori var. Önce birini kaldır.","Your overview has 12 favorites. Remove one first."));return}
         change({...layout,favorites:add?[...layout.favorites,{kind:r.kind,id:r.id}]:layout.favorites.filter(f=>keyOf(f)!==key)});
       }else if(r.kind==='file'){
         const k=fileKey(owner),list=readLists(k);
@@ -105,11 +106,11 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
         localStorage.setItem(k,JSON.stringify(list));setFiles(list.favorites);
       }else setPrefs(update(owner,p=>{p.stars=add?[key,...p.stars]:p.stars.filter(k=>k!==key)}));
       setSelected(a=>a.filter(k=>k!==key));show('');
-    }catch{notifyError('Favoriler kaydedilemedi.')}
+    }catch{notifyError(ui("Favoriler kaydedilemedi.","Could not save favorites."))}
   }
   async function apply(edit:Edit,items=chosen){
     if(!items.length||busy)return;
-    if(edit.type==='life'&&edit.value==='trashed'&&!await confirmAction(items.length+' kayıt çöp kutusuna taşınsın mı? Daha sonra geri yükleyebilirsin.','Çöpe taşı'))return;
+    if(edit.type==='life'&&edit.value==='trashed'&&!await confirmAction(items.length+ui(" kayıt çöp kutusuna taşınsın mı? Daha sonra geri yükleyebilirsin."," items to trash? You can restore them later."),ui("Çöpe taşı","Move to trash")))return;
     if(!alive.current)return;
     setBusy(true);
     const failed:string[]=[];
@@ -119,101 +120,101 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
     }
     if(!alive.current)return;
     setBusy(false);show('');setSelected(failed);
-    if(failed.length)notifyError((items.length-failed.length)+' kayıt güncellendi. '+failed.length+' kayıt değişmiş veya işlem engellenmiş olabilir. Seçili kayıtları kontrol et.');
-    else {notify(items.length+' kayıt güncellendi.');if(edit.type==='untag'&&label===edit.value)setLabel('')}
+    if(failed.length)notifyError((items.length-failed.length)+ui(" kayıt güncellendi. "," items updated. ")+failed.length+' kayıt değişmiş veya işlem engellenmiş olabilir. Seçili kayıtları kontrol et.');
+    else {notify(items.length+ui(" kayıt güncellendi."," items updated."));if(edit.type==='untag'&&label===edit.value)setLabel('')}
     refresh();
   }
   async function link(other:Row,remove:boolean){
     if(busy||!first)return;
     setBusy(true);
-    try{await connectRecords(owner,first,other,remove);notify(remove?'Bağlantı kaldırıldı.':'Kayıtlar bağlandı.');setValue('')}
-    catch{notifyError('Bağlantı değiştirilemedi. Kayıtları kontrol et.')}
+    try{await connectRecords(owner,first,other,remove);notify(remove?ui("Bağlantı kaldırıldı.","Link removed."):ui("Kayıtlar bağlandı.","Records linked."));setValue('')}
+    catch{notifyError(ui("Bağlantı değiştirilemedi. Kayıtları kontrol et.","Could not change link. Check the items."))}
     finally{setBusy(false);refresh()}
   }
   const normalized=value.trim().toLocaleLowerCase('tr-TR');
   const options=tool==='link'&&first?index.filter(r=>r.lifecycle==='active'&&keyOf(r)!==keyOf(first)&&!attached?.has(keyOf(r))&&r.title.toLocaleLowerCase('tr-TR').includes(normalized)).slice(0,10):[];
   const allPinned=chosen.every(r=>pins.has(keyOf(r)));
-  return <section className="library" aria-label="Kayıtları düzenle" aria-busy={busy}>
+  return <section className="library" aria-label={ui("Kayıtları düzenle","Organize records")} aria-busy={busy}>
     <fieldset disabled={busy}>
-    <nav className="pref-tabs section-tabs" aria-label="Kayıt görünümleri">{(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=>
+    <nav className="pref-tabs section-tabs" aria-label={ui("Kayıt görünümleri","Library views")}>{(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=>
       <button key={t} aria-current={tab===t?'page':undefined} onClick={()=>{setTab(t);reset()}}>{tabs[t]}</button>)}</nav>
     <div className="lib-line lib-bar">
-      <label><Search size={17}/><input aria-label="Kayıtlarda ara" type="search" maxLength={100} placeholder="Kayıtlarda ara" value={criteria.query} onChange={e=>{reset();setCriteria({...criteria,query:e.target.value})}}/></label>
-      <select aria-label="Kayıt türü" value={criteria.kind} onChange={e=>{reset();setCriteria({...criteria,kind:e.target.value})}}>
-        <option value="all">Tüm türler</option>{Object.entries(types).map(([k,t])=><option key={k} value={k}>{t}</option>)}
+      <label><Search size={17}/><input aria-label={ui("Kayıtlarda ara","Search records")} type="search" maxLength={100} placeholder={ui("Kayıtlarda ara","Search records")} value={criteria.query} onChange={e=>{reset();setCriteria({...criteria,query:e.target.value})}}/></label>
+      <select aria-label={ui("Kayıt türü","Item type")} value={criteria.kind} onChange={e=>{reset();setCriteria({...criteria,kind:e.target.value})}}>
+        <option value="all">{ui("Tüm türler","All types")}</option>{Object.entries(types).map(([k,t])=><option key={k} value={k}>{t}</option>)}
       </select>
-      <select aria-label="Etikete göre filtrele" value={label} onChange={e=>{reset();setLabel(e.target.value)}}>
-        <option value="">Tüm etiketler</option>{[...new Set([...labels,...(label?[label]:[])])].map(t=><option key={t}>{t}</option>)}
+      <select aria-label={ui("Etikete göre filtrele","Filter by tag")} value={label} onChange={e=>{reset();setLabel(e.target.value)}}>
+        <option value="">{ui("Tüm etiketler","All tags")}</option>{[...new Set([...labels,...(label?[label]:[])])].map(t=><option key={t}>{t}</option>)}
       </select>
-      <button className="text-button" aria-expanded={filters} onClick={()=>setFilters(!filters)}><ListFilter size={16}/>{criteria.from||criteria.to?'Tarih seçili':'Filtreler'}</button>
-      <button className="icon-button" aria-label="Kayıtları yenile" onClick={()=>{reset();refresh()}}><RefreshCw size={16}/></button>
+      <button className="text-button" aria-expanded={filters} onClick={()=>setFilters(!filters)}><ListFilter size={16}/>{criteria.from||criteria.to?ui("Tarih seçili","Date selected"):ui("Filtreler","Filters")}</button>
+      <button className="icon-button" aria-label={ui("Kayıtları yenile","Refresh records")} onClick={()=>{reset();refresh()}}><RefreshCw size={16}/></button>
     </div>
     {filters&&<SearchTools owner={owner} value={criteria} change={filter}/>}
     {tab==='recent'&&prefs.recent.length>0&&<button className="text-button" onClick={()=>{
-      try{setPrefs(update(owner,p=>{p.recent=[]}));reset()}catch{notifyError('Geçmiş temizlenemedi.')}
-    }}><History size={15}/>Görüntüleme geçmişini temizle</button>}
-    {error||searchError?<p role="alert">{error||'Arama tamamlanamadı. Yeniden dene.'}</p>:invalid?<p role="alert">Tarih aralığını kontrol et.</p>:waiting?<p role="status">Kayıtlar aranıyor…</p>:!shown.length?
-      <p className="lib-empty">{criteria.query||criteria.kind!=='all'||label||criteria.from||criteria.to?'Bu filtrelerle eşleşen kayıt yok.':tab==='stars'?'Bir kaydı favorilere eklemek için yıldızı seç.':tab==='pins'?'Üstte tutmak istediğin kayıtları iğneyle sabitle.':tab==='recent'?'Açtığın kayıtlar burada görünecek.':'Bu bölümde henüz kayıt yok.'}</p>:
+      try{setPrefs(update(owner,p=>{p.recent=[]}));reset()}catch{notifyError(ui("Geçmiş temizlenemedi.","Could not clear history."))}
+    }}><History size={15}/>{ui("Görüntüleme geçmişini temizle","Clear viewing history")}</button>}
+    {error||searchError?<p role="alert">{error||'Arama tamamlanamadı. Yeniden dene.'}</p>:invalid?<p role="alert">{ui("Tarih aralığını kontrol et.","Check date range.")}</p>:waiting?<p role="status">{ui("Kayıtlar aranıyor…","Searching records…")}</p>:!shown.length?
+      <p className="lib-empty">{criteria.query||criteria.kind!=='all'||label||criteria.from||criteria.to?ui("Bu filtrelerle eşleşen kayıt yok.","No matches for these filters."):tab==='stars'?ui("Bir kaydı favorilere eklemek için yıldızı seç.","Select the star to add an item to favorites."):tab==='pins'?ui("Üstte tutmak istediğin kayıtları iğneyle sabitle.","Pin items to keep them at the top."):tab==='recent'?ui("Açtığın kayıtlar burada görünecek.","Items you open will appear here."):ui("Bu bölümde henüz kayıt yok.","No records here yet.")}</p>:
     <>
       <div className="lib-line lib-selection">
-        <input type="checkbox" aria-label="Bu sayfadakileri seç" checked={shown.every(r=>selected.includes(keyOf(r)))} onChange={e=>{show('');setSelected(e.target.checked?shown.map(keyOf):[])}}/>
-        {!chosen.length?<small>{rows.length} kayıt · Toplu işlem için seç</small>:<>
-          <strong>{chosen.length} seçili</strong>
+        <input type="checkbox" aria-label={ui("Bu sayfadakileri seç","Select this page")} checked={shown.every(r=>selected.includes(keyOf(r)))} onChange={e=>{show('');setSelected(e.target.checked?shown.map(keyOf):[])}}/>
+        {!chosen.length?<small>{rows.length} {ui("kayıt · Toplu işlem için seç","records · Select for bulk actions")}</small>:<>
+          <strong>{chosen.length} {ui("seçili","selected")}</strong>
           {live&&<>
-            <button className="text-button" onClick={()=>show('tag')}><Tag size={15}/>Etiket</button>
-            {target&&<button className="text-button" onClick={()=>show('move')}><ArrowRight size={15}/>Taşı</button>}
-            <button className="text-button" onClick={()=>void apply({type:'pin',value:!allPinned})}><Pin size={15}/>{allPinned?'Sabiti kaldır':'Sabitle'}</button>
-            {chosen.length===1&&<button className="text-button" onClick={()=>show('link')}><Link2 size={15}/>Bağlantılar</button>}
-            {chosen.every(canArchive)&&<button className="text-button" onClick={()=>void apply({type:'life',value:'archived'})}><Archive size={15}/>Arşivle</button>}
+            <button className="text-button" onClick={()=>show('tag')}><Tag size={15}/>{ui("Etiket","Tag")}</button>
+            {target&&<button className="text-button" onClick={()=>show('move')}><ArrowRight size={15}/>{ui("Taşı","Move")}</button>}
+            <button className="text-button" onClick={()=>void apply({type:'pin',value:!allPinned})}><Pin size={15}/>{allPinned?ui("Sabiti kaldır","Unpin"):ui("Sabitle","Pin")}</button>
+            {chosen.length===1&&<button className="text-button" onClick={()=>show('link')}><Link2 size={15}/>{ui("Bağlantılar","Links")}</button>}
+            {chosen.every(canArchive)&&<button className="text-button" onClick={()=>void apply({type:'life',value:'archived'})}><Archive size={15}/>{ui("Arşivle","Archive")}</button>}
           </>}
-          {!live&&<button className="text-button" onClick={()=>void apply({type:'life',value:'active'})}><ArchiveRestore size={15}/>Geri yükle</button>}
-          {tab!=='trashed'&&chosen.every(canTrash)&&<button className="text-button" onClick={()=>void apply({type:'life',value:'trashed'})}><Trash2 size={15}/>Çöpe taşı</button>}
-          <button className="icon-button" aria-label="Seçimi kaldır" onClick={()=>{show('');setSelected([])}}><X size={16}/></button>
+          {!live&&<button className="text-button" onClick={()=>void apply({type:'life',value:'active'})}><ArchiveRestore size={15}/>{ui("Geri yükle","Restore")}</button>}
+          {tab!=='trashed'&&chosen.every(canTrash)&&<button className="text-button" onClick={()=>void apply({type:'life',value:'trashed'})}><Trash2 size={15}/>{ui("Çöpe taşı","Move to trash")}</button>}
+          <button className="icon-button" aria-label={ui("Seçimi kaldır","Deselect")} onClick={()=>{show('');setSelected([])}}><X size={16}/></button>
         </>}
       </div>
 
-      {chosen.some(r=>r.kind==='automation')&&<small>Çöpten geri yüklenen otomasyonlar kapalı kalır.</small>}
+      {chosen.some(r=>r.kind==='automation')&&<small>{ui("Çöpten geri yüklenen otomasyonlar kapalı kalır.","Restored automations stay off.")}</small>}
       {chosen.length>0&&live&&!chosen.every(canTrash)&&<small>Bu seçimdeki bazı kayıtlar için geri alınabilir silme yok. Silme işlemi kapalı.</small>}
       {chosen.length>0&&tool&&<div className="lib-editor">
         {tool==='tag'&&<form className="lib-line" onSubmit={e=>{e.preventDefault();if(value.trim())void apply({type:'tag',value:value.trim()})}}>
-          <input aria-label="Etiket adı" placeholder="Etiket adı" maxLength={40} list="lib-tags" autoFocus value={value} onChange={e=>setValue(e.target.value)}/>
+          <input aria-label={ui("Etiket adı","Tag name")} placeholder={ui("Etiket adı","Tag name")} maxLength={40} list="lib-tags" autoFocus value={value} onChange={e=>setValue(e.target.value)}/>
           <datalist id="lib-tags">{labels.map(t=><option key={t}>{t}</option>)}</datalist>
-          <button className="secondary-button" disabled={!value.trim()}>Etiket ekle</button>
-          <button className="text-button" type="button" disabled={!value.trim()} onClick={()=>void apply({type:'untag',value:value.trim()})}>Etiketi kaldır</button>
+          <button className="secondary-button" disabled={!value.trim()}>{ui("Etiket ekle","Add tag")}</button>
+          <button className="text-button" type="button" disabled={!value.trim()} onClick={()=>void apply({type:'untag',value:value.trim()})}>{ui("Etiketi kaldır","Remove tag")}</button>
         </form>}
         {tool==='move'&&<form className="lib-line" onSubmit={e=>{e.preventDefault();void apply({type:'move',value:value.trim()})}}>
           <strong>{target}</strong>
           {target==='Koleksiyon'?<>
-            <input aria-label="Koleksiyon adı" list="lib-collections" autoFocus value={value} placeholder="Koleksiyonsuz" maxLength={80} onChange={e=>setValue(e.target.value)}/>
+            <input aria-label={ui("Koleksiyon adı","Collection name")} list="lib-collections" autoFocus value={value} placeholder={ui("Koleksiyonsuz","No collection")} maxLength={80} onChange={e=>setValue(e.target.value)}/>
             <datalist id="lib-collections">{[...new Set(index.filter(r=>r.kind==='note'&&r.collection).map(r=>r.collection))].map(c=><option key={c}>{c}</option>)}</datalist>
           </>:<select aria-label={target} value={value} onChange={e=>setValue(e.target.value)}>
-            <option value="">{target==='Proje'?'Projesiz':'Ana klasör'}</option>
+            <option value="">{target==='Proje'?ui("Projesiz","No project"):ui("Ana klasör","Root folder")}</option>
             {index.filter(r=>r.kind===(target==='Proje'?'project':'folder')&&r.lifecycle==='active'&&!selected.includes(keyOf(r))).map(r=><option key={r.id} value={r.id}>{r.title}</option>)}
           </select>}
-          <button className="secondary-button">Buraya taşı</button>
+          <button className="secondary-button">{ui("Buraya taşı","Move here")}</button>
         </form>}
         {tool==='link'&&<>
-          <strong>Bağlı kayıtlar</strong>
-          {!attached?.size&&<small>Henüz bir bağlantı yok.</small>}
+          <strong>{ui("Bağlı kayıtlar","Linked records")}</strong>
+          {!attached?.size&&<small>{ui("Henüz bir bağlantı yok.","No links yet.")}</small>}
           {[...(attached??[])].map(k=>{
             const r=byKey.get(k);
             if(!r)return null;
             return <div key={k} className="lib-line">
               <button className="text-button" disabled={r.lifecycle!=='active'} onClick={()=>navigate(routeOf(r))}>{types[r.kind]} · {r.title}</button>
-              {r.lifecycle==='active'?<button className="icon-button" aria-label={r.title+' bağlantısını kaldır'} onClick={()=>void link(r,true)}><Unlink size={15}/></button>:<small>Etkin değil</small>}
+              {r.lifecycle==='active'?<button className="icon-button" aria-label={r.title+ui(" bağlantısını kaldır"," unlink")} onClick={()=>void link(r,true)}><Unlink size={15}/></button>:<small>{ui("Etkin değil","Inactive")}</small>}
             </div>
           })}
-          <input type="search" placeholder="Bağlamak için bir başlık ara" aria-label="Bağlanacak kaydı ara" value={value} onChange={e=>setValue(e.target.value)}/>
+          <input type="search" placeholder={ui("Bağlamak için bir başlık ara","Search for a title to link")} aria-label={ui("Bağlanacak kaydı ara","Find record to link")} value={value} onChange={e=>setValue(e.target.value)}/>
           {options.map(r=><button key={keyOf(r)} className="text-button" onClick={()=>void link(r,false)}><Link2 size={15}/>{types[r.kind]} · {r.title}</button>)}
-          {!options.length&&<small>Bağlanabilecek başka kayıt bulunamadı.</small>}
+          {!options.length&&<small>{ui("Bağlanabilecek başka kayıt bulunamadı.","No other items to link.")}</small>}
         </>}
-        <button className="text-button" onClick={()=>show('')}>Kapat</button>
+        <button className="text-button" onClick={()=>show('')}>{ui("Kapat","Close")}</button>
       </div>}
       <ul className="lib-rows">{shown.map(r=>{
         const k=keyOf(r),Icon=icons[r.kind]??File,star=stars.has(k),pin=pins.has(k);
         const parent=r.kind==='note'?r.collection:byKey.get('folder:'+r.collection)?.title;
         return <li key={k} data-selected={selected.includes(k)}>
-          <input type="checkbox" aria-label={r.title+' seç'} checked={selected.includes(k)} onChange={e=>{show('');setSelected(e.target.checked?[...selected,k]:selected.filter(i=>i!==k))}}/>
+          <input type="checkbox" aria-label={r.title+ui(" seç"," select")} checked={selected.includes(k)} onChange={e=>{show('');setSelected(e.target.checked?[...selected,k]:selected.filter(i=>i!==k))}}/>
           <Icon size={17}/>
           <div className="lib-name">
             <button disabled={!live} title={r.title} onClick={()=>navigate(routeOf(r))}>{r.title}</button>
@@ -221,17 +222,17 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
           </div>
           <div className="lib-tags">{tags(r).map(t=><button key={t} title={t} onClick={()=>{reset();setLabel(t)}}>#{t}</button>)}</div>
           {live?<div className="lib-icons">
-            <button className="icon-button" title="Bağlantılar" aria-label={r.title+' bağlantıları'} onClick={()=>{setSelected([k]);show('link');document.querySelector('.lib-selection')?.scrollIntoView({block:'center'})}}><Link2 size={16}/>{linked.get(k)?.size||''}</button>
-            <button className="icon-button" aria-label={r.title+' sabitle'} aria-pressed={pin} title={pin?'Sabiti kaldır':'Sabitle'} onClick={()=>void apply({type:'pin',value:!pin},[r])}><Pin size={16} fill={pin?'currentColor':'none'}/></button>
-            <button className="icon-button" aria-label={r.title+' favori'} aria-pressed={star} title={star?'Favorilerden kaldır':'Favorilere ekle'} onClick={()=>favorite(r)}><Star size={17} fill={star?'currentColor':'none'}/></button>
-          </div>:<button className="text-button" onClick={()=>void apply({type:'life',value:'active'},[r])}><ArchiveRestore size={15}/>Geri yükle</button>}
+            <button className="icon-button" title={ui("Bağlantılar","Links")} aria-label={r.title+ui(" bağlantıları"," links")} onClick={()=>{setSelected([k]);show('link');document.querySelector('.lib-selection')?.scrollIntoView({block:'center'})}}><Link2 size={16}/>{linked.get(k)?.size||''}</button>
+            <button className="icon-button" aria-label={r.title+' sabitle'} aria-pressed={pin} title={pin?ui("Sabiti kaldır","Unpin"):ui("Sabitle","Pin")} onClick={()=>void apply({type:'pin',value:!pin},[r])}><Pin size={16} fill={pin?'currentColor':'none'}/></button>
+            <button className="icon-button" aria-label={r.title+' favori'} aria-pressed={star} title={star?ui("Favorilerden kaldır","Remove from favorites"):ui("Favorilere ekle","Add to favorites")} onClick={()=>favorite(r)}><Star size={17} fill={star?'currentColor':'none'}/></button>
+          </div>:<button className="text-button" onClick={()=>void apply({type:'life',value:'active'},[r])}><ArchiveRestore size={15}/>{ui("Geri yükle","Restore")}</button>}
         </li>
       })}</ul>
       {rows.length>size&&<div className="lib-line lib-pages">{current+1} / {Math.ceil(rows.length/size)}
-        {[-1,1].map(d=><button key={d} className="text-button" disabled={current+d<0||(current+d)*size>=rows.length} onClick={()=>{reset();setPage(current+d);document.querySelector('.lib-bar')?.scrollIntoView({block:'center'})}}>{d===1?'Sonraki':'Önceki'}</button>)}
+        {[-1,1].map(d=><button key={d} className="text-button" disabled={current+d<0||(current+d)*size>=rows.length} onClick={()=>{reset();setPage(current+d);document.querySelector('.lib-bar')?.scrollIntoView({block:'center'})}}>{d===1?ui("Sonraki","Next"):ui("Önceki","Previous")}</button>)}
       </div>}
     </>}
-    <details className="lib-help"><summary>Kayıtlarım nasıl düzenlenir?</summary>
+    <details className="lib-help"><summary>{ui("Kayıtlarım nasıl düzenlenir?","How do I organize my records?")}</summary>
       <p>Notları koleksiyonlara, görevleri projelere, dosyaları klasörlere taşıyabilirsin. Aynı türü seçtiğinde taşıma açılır. Çöp kutusu kalıcı silme yapmaz.</p>
       <p>Not, görev ve proje etiketleri, not sabitleri ve desteklenen görev ve proje bağlantıları kaydın parçasıdır. Diğer etiket, sabit ve bağlantılar ile favoriler, son görüntülenenler ve kayıtlı aramalar bu cihazda hesabına özel tutulur.</p>
       <p>Aramalar metni, türü ve tarih aralığını kaydeder. Etiket ve görünüm seçimleri ayrı çalışır.</p>

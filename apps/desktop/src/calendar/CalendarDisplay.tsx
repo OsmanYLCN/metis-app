@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {drag,type Reschedule} from './drag';
 import {useLayoutEffect,useRef,type CSSProperties} from 'react';
 import {ArrowUpRight,Check,CheckCheck,ChevronRight,Copy,Plus,Repeat2} from 'lucide-react';
@@ -18,7 +19,7 @@ const taskClass=(task:Task)=>task.completed?'cal-task cal-done':'cal-task';
 
 export function MonthGrid({days,selected,today,controls}:Display){
   return <>
-    <div className="cal-weekdays">{['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(v=><span key={v}>{v}</span>)}</div>
+    <div className="cal-weekdays">{[ui("Pzt","Mon"),ui("Sal","Tue"),ui("Çar","Wed"),ui("Per","Thu"),ui("Cum","Fri"),ui("Cmt","Sat"),ui("Paz","Sun")].map(v=><span key={v}>{v}</span>)}</div>
     <div className="calendar-grid cal-grid">{days.map(({date,events,tasks},i)=>{
       const count=events.length+tasks.length;
       const title=fullDate(date);
@@ -36,10 +37,10 @@ export function MonthGrid({days,selected,today,controls}:Display){
           <button aria-label={title+' etkinlik ekle'} onClick={()=>controls.add(date)}><Plus size={14}/></button></div>
         <div className="cal-lines">
           {events.slice(0,shown).map(e=><button key={keyOf(e)} style={controls.tone(e)} className={eventClass(e)} title={timeLabel(e)+' · '+e.title}
-            aria-label={'Etkinliği aç · '+e.title} onClick={()=>controls.open(e)}>{e.startTime&&<b>{e.startTime} </b>}{e.title}</button>)}
+            aria-label={ui("Etkinliği aç · ","Open event · ")+e.title} onClick={()=>controls.open(e)}>{e.startTime&&<b>{e.startTime} </b>}{e.title}</button>)}
           {tasks.slice(0,2-Math.min(shown,events.length)).map(t=><button key={t.id} className={taskClass(t)}
             title={t.title} onClick={()=>controls.tasks('record:'+t.id)}>{t.title}</button>)}
-          {count>2&&<button className="cal-more" onClick={()=>controls.detail(date)}>+{count-2} daha</button>}
+          {count>2&&<button className="cal-more" onClick={()=>controls.detail(date)}>+{count-2} {ui("daha","more")}</button>}
         </div>
         {count>0&&<div className="cal-dots">{events.some(e=>!isBlock(e))&&<i className="cal-event"/>}
           {events.some(isBlock)&&<i className="cal-block"/>}{tasks.length>0&&<i className="cal-task"/>}</div>}
@@ -65,14 +66,14 @@ export function TimeGrid({days,selected,today,controls,minute}:Display&{minute:n
   const columns={ '--cal-days':days.length } as CSSProperties;
   return <div className="cal-time" style={columns}>
     <div className="cal-time-head" ref={headings}><div className="cal-time-row">
-      <span>Tüm gün</span>{days.map(day=><div key={day.date} data-selected={selected===day.date}>
+      <span>{ui("Tüm gün","All day")}</span>{days.map(day=><div key={day.date} data-selected={selected===day.date}>
         <button className="cal-col-title" aria-current={today===day.date?'date':undefined}
           onClick={()=>controls.detail(day.date)}>{label(day.date,{weekday:'short',day:'numeric'})}</button>
         {day.events.filter(e=>!e.startTime).slice(0,2).map(e=><button style={controls.tone(e)} className={'cal-strip '+eventClass(e)} key={keyOf(e)}
           title={e.title} onClick={()=>controls.open(e)}>{e.title}</button>)}
-        {day.events.filter(e=>!e.startTime).length>2&&<button className="cal-strip" onClick={()=>controls.detail(day.date)}>Tümü ↗</button>}
+        {day.events.filter(e=>!e.startTime).length>2&&<button className="cal-strip" onClick={()=>controls.detail(day.date)}>{ui("Tümü ↗","All ↗")}</button>}
         {day.tasks.length>0&&<button className="cal-strip cal-task" onClick={()=>controls.detail(day.date)}>
-          <CheckCheck size={13}/> {day.tasks.length} görev</button>}
+          <CheckCheck size={13}/> {day.tasks.length} {ui("görev","tasks")}</button>}
       </div>)}
     </div></div>
     <div className="cal-hours" ref={scroll} onScroll={e=>{if(headings.current)headings.current.scrollLeft=e.currentTarget.scrollLeft}}>
@@ -96,7 +97,7 @@ export function TimeGrid({days,selected,today,controls,minute}:Display&{minute:n
               onPointerDown={e=>{if(!controls.busy)drag(e,event,controls.reschedule)}}
               style={{...controls.tone(event),top:start,height:Math.max(14,end-start-1),left:100*column/columns+'%',width:100/columns+'%'}}
               aria-label={timeLabel(event)+' '+event.title} title={timeLabel(event)+' · '+event.title}>
-              <span className="cal-resize" title="Bitişi sürükle"/><strong>{event.title}</strong>{end-start>=40&&<small>{event.startTime}<span className="cal-end">{timeLabel(event).slice(5)}</span></small>}
+              <span className="cal-resize" title={ui("Bitişi sürükle","Drag end")}/><strong>{event.title}</strong>{end-start>=40&&<small>{event.startTime}<span className="cal-end">{timeLabel(event).slice(5)}</span></small>}
             </button>)}
           {day.date===today&&<span className="cal-clock" style={{top:minute}}/>}
         </div>)}
@@ -107,12 +108,12 @@ export function TimeGrid({days,selected,today,controls,minute}:Display&{minute:n
 
 function TaskLine({task,controls,project}:{task:Task;controls:Controls;project?:string}){
   return <div className="cal-item">
-    <button aria-label={task.completed?task.title+' görevini yeniden aç':task.title+' görevini tamamla'}
+    <button aria-label={task.completed?task.title+ui(" görevini yeniden aç"," reopen task"):task.title+ui(" görevini tamamla"," complete task")}
       className="cal-check" aria-pressed={task.completed} disabled={controls.busy} onClick={()=>controls.toggle(task)}>
       {task.completed&&<Check size={13}/>}</button>
     <button className="cal-name" onClick={()=>controls.tasks('record:'+task.id)}>
       <strong className={taskClass(task)}>{task.title}</strong>
-      {(project||task.priority>0)&&<small>{[project,['','Düşük','Yüksek','Kritik'][task.priority]].filter(Boolean).join(' · ')}</small>}
+      {(project||task.priority>0)&&<small>{[project,['',ui("Düşük","Low"),ui("Yüksek","High"),ui("Kritik","Critical")][task.priority]].filter(Boolean).join(' · ')}</small>}
     </button>
   </div>
 }
@@ -123,15 +124,15 @@ function EventLine({event,controls,copy}:{event:CalendarEvent;controls:Controls;
       <small>{timeLabel(event)}{isBlock(event)&&' · Odak'}{event.plan?.category==='reminder'&&' · Hatırlatma'} {repeating(event)&&<Repeat2 size={13}/>}</small>
       <strong>{event.title}</strong>
       {event.details&&<span>{event.details}</span>}
-      {event.adjusted&&<small>Yaz saati geçişine uyarlandı</small>}
+      {event.adjusted&&<small>{ui("Yaz saati geçişine uyarlandı","Adjusted for daylight saving time")}</small>}
     </button>
-    {copy&&!event.id.startsWith("remote-")&&!event.id.startsWith("holiday-")&&<button className="cal-icon" title="Kopyala" aria-label={event.title+' etkinliğini kopyala'} onClick={()=>copy(event)}><Copy size={15}/></button>}
+    {copy&&!event.id.startsWith("remote-")&&!event.id.startsWith("holiday-")&&<button className="cal-icon" title={ui("Kopyala","Copy")} aria-label={event.title+ui(" etkinliğini kopyala"," duplicate event")} onClick={()=>copy(event)}><Copy size={15}/></button>}
   </div>
 }
 
 export function Agenda({days,selected,today,controls}:Display){
   const active=days.filter(d=>d.events.length+d.tasks.length);
-  if(!active.length)return <p className="cal-empty">Bu ay gösterilecek plan yok.</p>;
+  if(!active.length)return <p className="cal-empty">{ui("Bu ay gösterilecek plan yok.","No plans this month.")}</p>;
   return <div className="cal-list">{active.map(day=>
     <section key={day.date} data-selected={day.date===selected}>
       <button aria-current={day.date===today?'date':undefined} onClick={()=>controls.select(day.date)}>
@@ -146,15 +147,15 @@ export function DayPlan({owner,day,controls,copy,projects,filtered,reset,hideCad
   filtered:boolean;reset:()=>void;hideCadence:boolean;
 }){
   return <>
-    <header><h2>{fullDate(day.date)}</h2><button className="cal-icon" title="Gün görünümü" aria-label="Gün görünümünü aç" onClick={()=>controls.detail(day.date)}><ArrowUpRight size={16}/></button></header>
+    <header><h2>{fullDate(day.date)}</h2><button className="cal-icon" title={ui("Gün görünümü","Day view")} aria-label={ui("Gün görünümünü aç","Open day view")} onClick={()=>controls.detail(day.date)}><ArrowUpRight size={16}/></button></header>
     {day.events.map(e=><EventLine key={keyOf(e)} event={e} controls={controls} copy={copy}/>)}
-    {!!day.tasks.length&&<h3>Görevler <small>{day.tasks.filter(t=>t.completed).length} / {day.tasks.length}</small></h3>}
+    {!!day.tasks.length&&<h3>{ui("Görevler","Tasks")} <small>{day.tasks.filter(t=>t.completed).length} / {day.tasks.length}</small></h3>}
     {day.tasks.map(t=><TaskLine key={t.id} task={t} controls={controls} project={projects.get(t.projectId??'')}/>)}
-    {!day.events.length&&!day.tasks.length&&<p>{filtered?'Bu gün için eşleşme yok.':'Bu gün için plan yok.'}
-      {filtered&&<button className="text-button" onClick={reset}>Filtreleri temizle</button>}</p>}
-    <div className="cal-adds"><button className="text-button" onClick={()=>controls.add(day.date)}><Plus size={15}/> Etkinlik ekle</button>
-      <button className="text-button" onClick={()=>controls.tasks('new-date:'+day.date)}><Plus size={15}/> Görev ekle</button>
-      <button className="text-button" onClick={()=>controls.tasks()}>Tüm görevler <ArrowUpRight size={13}/></button></div>
+    {!day.events.length&&!day.tasks.length&&<p>{filtered?ui("Bu gün için eşleşme yok.","No matches today."):ui("Bu gün için plan yok.","Nothing planned for this day.")}
+      {filtered&&<button className="text-button" onClick={reset}>{ui("Filtreleri temizle","Clear filters")}</button>}</p>}
+    <div className="cal-adds"><button className="text-button" onClick={()=>controls.add(day.date)}><Plus size={15}/> {ui("Etkinlik ekle","Add event")}</button>
+      <button className="text-button" onClick={()=>controls.tasks('new-date:'+day.date)}><Plus size={15}/> {ui("Görev ekle","Add task")}</button>
+      <button className="text-button" onClick={()=>controls.tasks()}>{ui("Tüm görevler","All tasks")} <ArrowUpRight size={13}/></button></div>
     {!hideCadence&&<CadenceDay owner={owner} day={day.date} hideEmpty/>}
   </>
 }

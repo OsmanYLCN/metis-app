@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useMemo,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,RefreshCw} from 'lucide-react';
 import {confirmAction,notify} from '../ui/Interactions';
@@ -10,7 +11,7 @@ import {build,dateLabel,names,areas,shift,show,startOf,sum,useJournal,type Perio
 import './journal.css';
 
 type Range=Period|'month'|'year'|'details';
-const labels={day:'Günlük',week:'Haftalık',month:'Aylık',year:'Yıllık',details:'Ayrıntılar'};
+const labels={day:ui("Günlük","Daily"),week:ui("Haftalık","Weekly"),month:ui("Aylık","Monthly"),year:ui("Yıllık","Yearly"),details:'Ayrıntılar'};
 function move(day:string,range:Range,n:number){
   if(range==='day'||range==='week')return shift(day,n*(range==='day'?1:7));
   const d=new Date(day.slice(0,7)+'-01T12:00:00Z');
@@ -29,7 +30,7 @@ export default function JournalView({owner,mode,legacy}:{owner:TaskOwner;mode:st
   const previous=move(day,range,-1),next=move(day,range,1);
   async function proceed(){
     return !busy&&(!root.current?.querySelector('[data-workspace-dirty="true"]')||
-      await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Vazgeç ve devam et'));
+      await confirmAction(ui("Kaydedilmemiş değişikliklerden vazgeçilsin mi?","Discard unsaved changes?"),'Vazgeç ve devam et'));
   }
   async function choose(d:string,r=range){
     if(d<'1901-01-01'||d>today||d.length!==10||(day===d&&range===r)||!await proceed())return;
@@ -40,13 +41,13 @@ export default function JournalView({owner,mode,legacy}:{owner:TaskOwner;mode:st
       {!!options.length&&<div className="tr-line tr-options">{options.map(r=>
         <button key={r} disabled={busy} aria-pressed={range===r} onClick={()=>choose(day,r)}>{labels[r]}</button>)}</div>}
       {range!=='details'&&<div className="tr-line">
-        <button className="tr-icon" aria-label="Önceki dönem" disabled={busy||previous<'1901-01-01'} onClick={()=>choose(previous)}><ChevronLeft size={17}/></button>
+        <button className="tr-icon" aria-label={ui("Önceki dönem","Previous period")} disabled={busy||previous<'1901-01-01'} onClick={()=>choose(previous)}><ChevronLeft size={17}/></button>
         <TemporalField aria-label="Dönemi seç" type={stats?'month':'date'} value={stats?day.slice(0,7):day}
           disabled={busy} min={stats?'1901-01':'1901-01-01'} max={stats?today.slice(0,7):today}
           onChange={e=>{const d=e.target.value;if(d)void choose(stats?d+'-01':d)}}/>
-        <button className="tr-icon" aria-label="Sonraki dönem" disabled={busy||next>today&&(range!=='week'||startOf(next,'week')>today)} onClick={()=>choose(next>today?today:next)}><ChevronRight size={17}/></button>
-        <button className="text-button" disabled={busy} onClick={()=>choose(today)}>Bugün</button>
-        <button className="tr-icon" aria-label="Yenile" disabled={busy} onClick={async()=>{if(await proceed())reload()}}><RefreshCw size={15}/></button>
+        <button className="tr-icon" aria-label={ui("Sonraki dönem","Next period")} disabled={busy||next>today&&(range!=='week'||startOf(next,'week')>today)} onClick={()=>choose(next>today?today:next)}><ChevronRight size={17}/></button>
+        <button className="text-button" disabled={busy} onClick={()=>choose(today)}>{ui("Bugün","Today")}</button>
+        <button className="tr-icon" aria-label={ui("Yenile","Refresh")} disabled={busy} onClick={async()=>{if(await proceed())reload()}}><RefreshCw size={15}/></button>
       </div>}
     </div>
     {range==='details'?legacy:<>
@@ -54,7 +55,7 @@ export default function JournalView({owner,mode,legacy}:{owner:TaskOwner;mode:st
       {data&&model?metrics?<Measurements {...{day,save,busy,...data,values:model.values,select:choose}}/>:
         range==='month'||range==='year'?<Report {...{day,range,today,save,busy,rows:data.rows,days:model.days}}/>:
         <Reflection key={range+startOf(day,range)} {...{day,range,today,save,busy,rows:data.rows,days:model.days,choose}}/>:
-        !error&&<p role="status">Yükleniyor…</p>}
+        !error&&<p role="status">{ui("Yükleniyor…","Loading…")}</p>}
       <p className="jr-foot">Ölçümler, adımlar ve değerlendirmeler bu cihazda saklanır ve yerel yedeğe eklenir.</p>
     </>}
   </section>
@@ -71,7 +72,7 @@ function Reflection({day,today,range,days,rows,save,busy,choose}:{
   const dirty=(Object.keys(blank) as (keyof Review)[]).some(k=>draft[k]!== (existing??blank)[k]);
   const filled=!!(draft.rating||draft.wins.trim()||draft.challenge.trim()||draft.next.trim());
   return <>
-    <div className="tr-line tr-tools"><h2>{range==='day'?'Günün':'Haftanın'} değerlendirmesi</h2>
+    <div className="tr-line tr-tools"><h2>{range==='day'?ui("Günün","Day"):'Haftanın'} değerlendirmesi</h2>
       <small>{dateLabel(start)}{end!==start?' – '+dateLabel(end):''}</small></div>
     <div className="jr-totals">{areas.filter(a=>a!=='reviews').map(a=>
       <span key={a}><strong>{show(sum(days[a],start,end))}</strong> {names[a]}</span>)}</div>
@@ -80,7 +81,7 @@ function Reflection({day,today,range,days,rows,save,busy,choose}:{
     }}>
       <fieldset className="tr-fields" disabled={busy}>
         <div className="tr-line tr-options" role="group" aria-label="Değerlendirme puanı">
-          {range==='day'?'Günün':'Haftan'} nasıl geçti?
+          {range==='day'?ui("Günün","Day"):'Haftan'} nasıl geçti?
           {[1,2,3,4,5].map(n=><button key={n} type="button" aria-pressed={draft.rating===n}
             onClick={()=>set({...draft,rating:draft.rating===n?0:n})}>{n}</button>)}
           <small>1 zor · 5 çok iyi</small>
@@ -89,10 +90,10 @@ function Reflection({day,today,range,days,rows,save,busy,choose}:{
           {['Neler iyi gitti?','Seni ne zorladı?',range==='day'?'Yarın neye odaklanacaksın?':'Gelecek hafta neye odaklanacaksın?'][i]}
           <textarea maxLength={4000} rows={2} value={draft[key]} onChange={e=>set({...draft,[key]:e.target.value})}/>
         </label>)}
-        <div className="tr-line"><button className="primary-button" disabled={!dirty||!filled}>Kaydet</button>
+        <div className="tr-line"><button className="primary-button" disabled={!dirty||!filled}>{ui("Kaydet","Save")}</button>
           {existing&&<button type="button" className="text-button" onClick={async()=>{
-            if(await confirmAction('Bu değerlendirme silinsin mi?','Sil')&&await save(id,null))set(blank);
-          }}>Sil</button>}
+            if(await confirmAction('Bu değerlendirme silinsin mi?',ui("Sil","Delete"))&&await save(id,null))set(blank);
+          }}>{ui("Sil","Delete")}</button>}
         </div>
       </fieldset>
     </form>
@@ -101,7 +102,7 @@ function Reflection({day,today,range,days,rows,save,busy,choose}:{
         <button className="text-button" disabled={busy||r.id===id} onClick={()=>choose(r.id.split(':')[1],range)}>{dateLabel(r.id.split(':')[1])}</button>
         {!!r.payload.rating&&<strong>{r.payload.rating}/5</strong>}<span>{(r.payload.next||r.payload.wins||r.payload.challenge).slice(0,100)}</span>
       </div>)}
-      {reviews.length>limit&&<button className="text-button" onClick={()=>more(limit+10)}>Daha fazla göster</button>}
+      {reviews.length>limit&&<button className="text-button" onClick={()=>more(limit+10)}>{ui("Daha fazla göster","Show more")}</button>}
     </details>
   </>
 }

@@ -1,10 +1,11 @@
+import {ui} from './ui/language';
 // Record links keep their original names so saved searches and reminders still resolve.
 export const sections:Record<string,[string,string][]> = {
-  Tasks:[['Tasks','Görevlerim'],['Projects','Projeler'],['Tasks:board','Pano'],['Tasks:focus','Odak'],['Tasks:stats','İstatistikler']],
-  Habits:[['Habits','Alışkanlıklar'],['Habits:routines','Rutinler'],['Goals','Hedefler'],['Habits:repeat','Tekrarlayan görevler'],['Habits:metrics','Ölçümler'],['Habits:reviews','Değerlendirme'],['Habits:stats','İstatistikler']],
-  Notes:[['Notes','Tüm notlar'],['Notes:pinned','Sabitlenenler'],['Notes:collections','Koleksiyonlar'],['Notes:archive','Arşiv'],['Notes:trash','Çöp kutusu']],
-  Finance:[['Finance','Özet'],['Finance:transactions','İşlemler'],['Finance:salaries','Maaşlar'],['Finance:debts','Borçlar'],['Finance:accounts','Hesaplar'],['Finance:budgets','Bütçeler'],['Finance:reports','Raporlar'],['Finance:settings','Plan ayarları']],
-  Files:[['Files','Tüm dosyalar'],['Files:people','Rehber'],['Files:links','Okuma listesi'],['Files:recent','Son kullanılanlar'],['Files:favorites','Favoriler'],['Files:trash','Çöp kutusu']],
+  Tasks:[['Tasks',ui("Görevlerim","My tasks")],['Projects',ui("Projeler","Projects")],['Tasks:board',ui("Pano","Board")],['Tasks:focus',ui("Odak","Focus")],['Tasks:stats',ui("İstatistikler","Statistics")]],
+  Habits:[['Habits',ui("Alışkanlıklar","Habits")],['Habits:routines',ui("Rutinler","Routines")],['Goals',ui("Hedefler","Goals")],['Habits:repeat',ui("Tekrarlayan görevler","Recurring tasks")],['Habits:metrics',ui("Ölçümler","Measurements")],['Habits:reviews',ui("Değerlendirme","Review")],['Habits:stats',ui("İstatistikler","Statistics")]],
+  Notes:[['Notes',ui("Tüm notlar","All notes")],['Notes:pinned',ui("Sabitlenenler","Pinned")],['Notes:collections',ui("Koleksiyonlar","Collections")],['Notes:archive',ui("Arşiv","Archive")],['Notes:trash',ui("Çöp kutusu","Trash")]],
+  Finance:[['Finance',ui("Özet","Summary")],['Finance:transactions',ui("İşlemler","Transactions")],['Finance:salaries',ui("Maaşlar","Salaries")],['Finance:debts',ui("Borçlar","Debts")],['Finance:accounts',ui("Hesaplar","Accounts")],['Finance:budgets',ui("Bütçeler","Budgets")],['Finance:reports',ui("Raporlar","Reports")],['Finance:settings',ui("Plan ayarları","Plan settings")]],
+  Files:[['Files',ui("Tüm dosyalar","All files")],['Files:people',ui("Rehber","Contacts")],['Files:links',ui("Okuma listesi","Reading list")],['Files:recent',ui("Son kullanılanlar","Recent")],['Files:favorites',ui("Favoriler","Favorites")],['Files:trash',ui("Çöp kutusu","Trash")]],
 };
 
 export function sectionFor(route:string){

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 export type Profile={firstName:string;lastName:string};
 
 export function cleanName(value:unknown){
@@ -7,7 +8,7 @@ export function cleanName(value:unknown){
 }
 export function profileData(profile:Profile){
   const first_name=cleanName(profile.firstName),last_name=cleanName(profile.lastName);
-  if(!first_name||!last_name)throw new Error('Adını ve soyadını kontrol et.');
+  if(!first_name||!last_name)throw new Error(ui("Adını ve soyadını kontrol et.","Check your first and last names."));
   return {first_name,last_name,full_name:first_name+' '+last_name};
 }
 export function readProfile(user:unknown,userId:string):Profile|undefined{

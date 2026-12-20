@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.98.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.99.0** · Ön sürüm · Türkçe ve İngilizce (ön izleme)
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -17,6 +17,8 @@ Görseller Windows arayüzünden örnek kayıtlarla alındı. Tam boyutta incele
 [1.0 yol haritası](docs/roadmap-1.0.md) · [Başlarken](#başlarken) · [Özellikler](#özellikler) · [Veriler ve yedekler](#veriler-ve-yedekler) · [Geliştirici kurulumu](#geliştirici-kurulumu) · [Mimari](#mimari)
 
 ## Başlarken
+
+Bir sayfadayken **F1** ile o sayfanın ipuçlarını açabilirsin. Dil seçimi, metin boyutu, yüksek kontrast ve geri bildirim için [kısa kullanım rehberine](docs/usage.md) bak.
 
 **Paylaşılabilir Windows ön izlemesi** için ZIP’i ayıkla ve `Metis.exe` dosyasını aç. Bu sürüm Windows x64 ve WebView2 ile çalışır. Hesap işlemleri Supabase üzerinden yapılır. Çalışma kayıtları ayrı bir yerel klasörde kalır. Bulut eşitlemesi, dosya aktarımı ve çevrimiçi asistan kapalıdır. [Ön izleme rehberi](docs/preview.txt)
 

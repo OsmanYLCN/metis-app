@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,useState} from 'react';
 import {SlidersHorizontal,Search,X,CornerDownLeft,Plus,ArrowUpRight} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -5,7 +6,7 @@ import {captureTypes,type CaptureKind} from '../dashboard/preferences';
 
 import {types,routes,routeOf,preferences} from './library';
 import {SearchTools} from './SearchTools';
-const kinds:Record<string,string>={all:'Tümü',commands:'Komutlar',...types};
+const kinds:Record<string,string>={all:ui("Tümü","All"),commands:ui("Komutlar","Commands"),...types};
 type Result={id:string;title:string;text:string;kind:string;route:string;date:string};
 type Command={title:string;hint:string;run:()=>void;icon:'add'|'route'|'record'};
 type Props={expanded:boolean;expand:()=>void;owner:TaskOwner|null;onClose:()=>void;navigate:(route:string)=>void;quick:(k:CaptureKind)=>void;modules:{name:string;label:string}[]};
@@ -44,16 +45,17 @@ export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modul
    return()=>{active=false;clearTimeout(timer)};
  },[owner?.projectRef,owner?.userId,query,kind,offset,refresh,searching,dates,expanded,commandOnly]);
  const commands:Command[]=[
-   ...(Object.keys(captureTypes) as CaptureKind[]).map(k=>({title:k==='inbox'?'Gelen kutusunu aç':captureTypes[k]+' ekle',hint:'Hızlı ekle',run:()=>quick(k),icon:'add' as const})),
+   ...(Object.keys(captureTypes) as CaptureKind[]).map(k=>({title:k==='inbox'?ui("Gelen kutusunu aç","Open inbox"):captureTypes[k]+' ekle',hint:ui("Hızlı ekle","Quick add"),run:()=>quick(k),icon:'add' as const})),
    ...[...modules,
-     {name:'Settings:account',label:'Hesap ve bağlantı'},
-     {name:'Settings:appearance',label:'Görünüm, tema ve içerik boyutu'},
-     {name:'Settings:menu',label:'Sol menüyü düzenle'},
-     {name:'Settings:overview',label:'Genel bakış bölümleri'},
-     {name:'Settings:notifications',label:'Bildirim ayarları ve sessiz saatler'},
-     {name:'Settings:assistant',label:'Asistan ayarları ve model'},
-     {name:'Settings:data',label:'Veri ve yedekler, dışa aktarma'},
-     {name:'Tasks:overdue',label:'Geciken görevler'},{name:'Tasks:week',label:'Yaklaşan görevler'}].map(m=>({title:m.label,hint:'Sayfaya git',run:()=>navigate(m.name),icon:'route' as const})),
+     {name:'Settings:account',label:ui("Hesap ve bağlantı","Account and connection")},
+     {name:'Settings:help',label:ui("Yardım ve geri bildirim","Help & feedback")},
+     {name:'Settings:appearance',label:ui("Görünüm, tema ve içerik boyutu","Appearance, theme and content size")},
+     {name:'Settings:menu',label:ui("Sol menüyü düzenle","Customize sidebar")},
+     {name:'Settings:overview',label:ui("Genel bakış bölümleri","Overview sections")},
+     {name:'Settings:notifications',label:ui("Bildirim ayarları ve sessiz saatler","Notifications and quiet hours")},
+     {name:'Settings:assistant',label:ui("Asistan ayarları ve model","Assistant settings and model")},
+     {name:'Settings:data',label:ui("Veri ve yedekler, dışa aktarma","Data, backups and export")},
+     {name:'Tasks:overdue',label:ui("Geciken görevler","Overdue tasks")},{name:'Tasks:week',label:ui("Yaklaşan görevler","Upcoming tasks")}].map(m=>({title:m.label,hint:ui("Sayfaya git","Go to page"),run:()=>navigate(m.name),icon:'route' as const})),
  ];
  const matches=!range&&(kind==='all'||commandOnly)&&offset===0?commands.filter(c=>{
    const text=fold(c.title+' '+c.hint);
@@ -79,10 +81,10 @@ export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modul
  }}>
    <div className="search-field">
      <Search size={16} aria-hidden="true"/>
-     <input ref={field} type="search" role="combobox" aria-label="Metis’te ara" autoComplete="off"
+     <input ref={field} type="search" role="combobox" aria-label={ui("Metis’te ara","Search Metis")} autoComplete="off"
        aria-autocomplete="list" aria-expanded={shown} aria-controls={shown?'instant-results':undefined}
        aria-activedescendant={shown&&suggestions[index]?'instant-'+index:undefined}
-       placeholder="Metis’te ara" maxLength={100} value={query}
+       placeholder={ui("Metis’te ara","Search Metis")} maxLength={100} value={query}
        onFocus={()=>setFocused(true)} onClick={()=>setFocused(true)}
        onChange={e=>{changeQuery(e.target.value);setFocused(true)}}
        onKeyDown={e=>{
@@ -96,25 +98,25 @@ export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modul
            setIndex(next);document.getElementById('instant-'+next)?.scrollIntoView({block:'nearest'});
          }
        }}/>
-     <button className="advanced-trigger" title="Ayrıntılı arama (Ctrl + K)" aria-label="Ayrıntılı arama"
+     <button className="advanced-trigger" title={ui("Ayrıntılı arama (Ctrl + K)","Advanced search (Ctrl + K)")} aria-label={ui("Ayrıntılı arama","Advanced search")}
        aria-haspopup="dialog" onClick={expand}><SlidersHorizontal size={16}/></button>
    </div>
    {shown&&<div className="instant-search" onMouseDown={e=>e.preventDefault()}>
-     <div id="instant-results" role="listbox" aria-label="Arama sonuçları">
+     <div id="instant-results" role="listbox" aria-label={ui("Arama sonuçları","Search results")}>
        {suggestions.map((item,i)=><button type="button" role="option" aria-selected={i===index} key={i}
          tabIndex={-1} id={'instant-'+i} onMouseMove={()=>setIndex(i)} onClick={()=>openResult(item)}>
          {item.icon==='route'?<ArrowUpRight size={16}/>:<Search size={15}/>}
          <span><strong>{item.title}</strong><small>{item.hint}</small></span>
        </button>)}
      </div>
-     {loading?<p role="status">Aranıyor…</p>:error?<p role="alert">Kayıtlar aranamadı.</p>:
-       !suggestions.length?<p role="status">Sonuç bulunamadı.</p>:null}
-     {total>5&&<button className="text-button" onClick={expand}>Tüm kayıtları göster ({total})</button>}
+     {loading?<p role="status">{ui("Aranıyor…","Searching…")}</p>:error?<p role="alert">{ui("Kayıtlar aranamadı.","Could not search records.")}</p>:
+       !suggestions.length?<p role="status">{ui("Sonuç bulunamadı.","No results.")}</p>:null}
+     {total>5&&<button className="text-button" onClick={expand}>{ui("Tüm kayıtları göster (","Show all results (")}{total})</button>}
    </div>}
    {expanded&&<dialog ref={dialog} className="global-search command-palette" aria-labelledby="global-search-title" onCancel={e=>{e.preventDefault();onClose()}}>
-   <div className="section-heading"><h2 id="global-search-title"><Search size={18}/> Ara ve komut çalıştır</h2><button className="icon-button" aria-label="Aramayı kapat" onClick={onClose}><X size={18}/></button></div>
-   <label className="workspace-search"><span className="sr-only">Arama metni</span>
-    <input ref={input} type="search" maxLength={100} value={query} placeholder="Kayıt, sayfa veya komut ara…" aria-controls="palette-results" aria-describedby="palette-help"
+   <div className="section-heading"><h2 id="global-search-title"><Search size={18}/> {ui("Ara ve komut çalıştır","Search and run commands")}</h2><button className="icon-button" aria-label={ui("Aramayı kapat","Close search")} onClick={onClose}><X size={18}/></button></div>
+   <label className="workspace-search"><span className="sr-only">{ui("Arama metni","Search term")}</span>
+    <input ref={input} type="search" maxLength={100} value={query} placeholder={ui("Kayıt, sayfa veya komut ara…","Search records, pages or commands…")} aria-controls="palette-results" aria-describedby="palette-help"
      onChange={e=>changeQuery(e.target.value)}
      onKeyDown={e=>{
        if(e.nativeEvent.isComposing)return;
@@ -126,21 +128,21 @@ export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modul
        }
      }}/>
    </label>
-   <div className="search-kinds" role="group" aria-label="Arama türü">{Object.entries(kinds).map(([key,label])=><button key={key} aria-pressed={kind===key} onClick={()=>chooseKind(key)}>{label}</button>)}</div>
-   <div className="lib-line lib-entry"><button className="text-button" onClick={()=>navigate("Library")}>Kayıtları düzenle ↗</button><small>Ctrl + Shift + K</small></div>
+   <div className="search-kinds" role="group" aria-label={ui("Arama türü","Search type")}>{Object.entries(kinds).map(([key,label])=><button key={key} aria-pressed={kind===key} onClick={()=>chooseKind(key)}>{label}</button>)}</div>
+   <div className="lib-line lib-entry"><button className="text-button" onClick={()=>navigate("Library")}>{ui("Kayıtları düzenle ↗","Organize records ↗")}</button><small>Ctrl + Shift + K</small></div>
    {owner&&!commandOnly&&<SearchTools owner={owner} value={{query,kind,...dates}} change={c=>{setDates({from:c.from,to:c.to});chooseKind(c.kind);changeQuery(c.query)}}/>}
-   <p id="palette-help"><kbd>↑ ↓</kbd> Seç · <kbd>Enter</kbd> Aç · <kbd>&gt;</kbd> Yalnızca komutlar · <kbd>Esc</kbd> Kapat</p>
-   {!owner&&<p>Yerel kayıtlarda arama için Windows uygulamasında oturum aç.</p>}
-   {loading?<p role="status">Aranıyor…</p>:error?<p role="alert">Arama tamamlanamadı. <button className="text-button" onClick={()=>setRefresh(n=>n+1)}>Yeniden dene</button></p>:
-     <small role="status">{!needle&&!commandOnly&&!browse?'Kayıt aramak için yazmaya başla.':matches.length+' komut · '+total+' kayıt'}</small>}
+   <p id="palette-help"><kbd>↑ ↓</kbd> {ui("Seç ·","Select ·")} <kbd>Enter</kbd> {ui("Aç ·","Open ·")} <kbd>&gt;</kbd> {ui("Yalnızca komutlar ·","Commands only ·")} <kbd>Esc</kbd> {ui("Kapat","Close")}</p>
+   {!owner&&<p>{ui("Yerel kayıtlarda arama için Windows uygulamasında oturum aç.","Sign in to the Windows app to search local records.")}</p>}
+   {loading?<p role="status">{ui("Aranıyor…","Searching…")}</p>:error?<p role="alert">{ui("Arama tamamlanamadı.","Search failed.")} <button className="text-button" onClick={()=>setRefresh(n=>n+1)}>{ui("Yeniden dene","Retry")}</button></p>:
+     <small role="status">{!needle&&!commandOnly&&!browse?ui("Kayıt aramak için yazmaya başla.","Start typing to search records."):matches.length+' komut · '+total+ui(" kayıt"," items")}</small>}
    <ul id="palette-results" className="search-results">{results.map((item,i)=><li key={i}>
      <button id={'palette-'+i} className={i===index?'highlighted':''} onClick={()=>openResult(item)} onFocus={()=>setIndex(i)}>
        {item.icon==='add'?<Plus size={16}/>:item.icon==='route'?<ArrowUpRight size={16}/>:<Search size={15}/>}
        <div><strong>{item.title}</strong><small>{item.hint}</small></div>{i===index&&<CornerDownLeft size={14}/>}
      </button>
    </li>)}</ul>
-   {!loading&&!error&&(needle||browse)&&!results.length&&<p>Sonuç bulunamadı. Farklı bir kelime veya tür dene.</p>}
-   <div className="search-pagination">{offset>0&&<button className="secondary-button" onClick={()=>setOffset(n=>Math.max(0,n-50))}>Önceki 50</button>}{more&&<button className="secondary-button" onClick={()=>setOffset(n=>n+50)}>Sonraki 50</button>}</div>
+   {!loading&&!error&&(needle||browse)&&!results.length&&<p>{ui("Sonuç bulunamadı. Farklı bir kelime veya tür dene.","No results. Try a different keyword or type.")}</p>}
+   <div className="search-pagination">{offset>0&&<button className="secondary-button" onClick={()=>setOffset(n=>Math.max(0,n-50))}>{ui("Önceki 50","Previous 50")}</button>}{more&&<button className="secondary-button" onClick={()=>setOffset(n=>n+50)}>{ui("Sonraki 50","Next 50")}</button>}</div>
  </dialog>}
  </div>;
 }

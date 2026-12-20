@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { loginStore } from '../identity/login';
@@ -5,7 +6,7 @@ import { loginStore } from '../identity/login';
 export function CentralReadCard() {
   const session = useSyncExternalStore(loginStore.subscribe, loginStore.getSnapshot);
   return <section className="panel central-read-panel" aria-labelledby="central-read-title">
-    <h2 id="central-read-title">Bulut bağlantısı</h2>
+    <h2 id="central-read-title">{ui("Bulut bağlantısı","Cloud connection")}</h2>
     <p>Hesabının buluttaki görev alanına erişimini kontrol et. Bu işlem görevlerini yüklemez; eşitleme henüz açık değil.</p>
     {session.phase === 'signedIn' && session.expiresAt > Date.now()
       ? <ReadCheck key={`${session.userId}:${session.expiresAt}`} />
@@ -15,8 +16,8 @@ export function CentralReadCard() {
 
 function ReadCheck() {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('Henüz kontrol edilmedi.');
-  const [writeMessage, setWriteMessage] = useState('Henüz kontrol edilmedi.');
+  const [message, setMessage] = useState(ui("Henüz kontrol edilmedi.","Not checked yet."));
+  const [writeMessage, setWriteMessage] = useState(ui("Henüz kontrol edilmedi.","Not checked yet."));
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   async function check() {
@@ -45,13 +46,13 @@ function ReadCheck() {
   }
   return <><p role="status">{message}</p>
     <button className="text-button" onClick={() => void check()} disabled={busy}>
-      <RefreshCw size={14} className={busy ? 'spin' : ''} /> Bulut okumasını kontrol et
+      <RefreshCw size={14} className={busy ? 'spin' : ''} /> {ui("Bulut okumasını kontrol et","Check cloud access")}
     </button>
     <div className="central-write-check">
       <p>İstersen bulutta tek bir “Metis bağlantı kontrolü” görevi oluşturarak writer bağlantısını doğrula. Yerel görevlerin yüklenmez ve eşitleme açılmaz.</p>
       <p role="status">{writeMessage}</p>
       <button className="text-button" onClick={() => void checkWriter()} disabled={busy}>
-        <RefreshCw size={14} className={busy ? 'spin' : ''} /> Bulut yazmasını doğrula
+        <RefreshCw size={14} className={busy ? 'spin' : ''} /> {ui("Bulut yazmasını doğrula","Verify cloud write")}
       </button>
     </div></>;
 }

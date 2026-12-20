@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
 import {keyOf,pair,preferences,types,update,type Row} from '../search/library';
@@ -12,7 +13,7 @@ export function Year({days,today,selected,choose}:{days:Day[];today:string;selec
   const group=days.filter(d=>Number(d.date.slice(5,7))===i+1);
   const first=group[0].date;
   return <section key={first}><button className="year-title" onClick={()=>choose(first,true)}>{label(first,{month:'long'})}</button>
-   <div>{['Pt','Sa','Ça','Pe','Cu','Ct','Pa'].map((v,n)=><small key={n}>{v}</small>)}
+   <div>{[ui("Pt","Mo"),ui("Sa","Tu"),ui("Ça","We"),ui("Pe","Th"),ui("Cu","Fr"),ui("Ct","Sa"),ui("Pa","Su")].map((v,n)=><small key={n}>{v}</small>)}
    {group.map(({date,events,tasks},n)=>{
     const count=events.length+tasks.length;
     return <button key={date} style={n===0?{gridColumnStart:(local(date).getDay()+6)%7+1}:undefined}
@@ -30,22 +31,22 @@ export function RecordLinks({owner,id}:{owner:TaskOwner;id:string}){
   let live=true;
   window.__TAURI__!.core.invoke('workspace_search',{owner,kind:'all',query:'',offset:0,filters:{library:true}}).then(value=>{
    if(live)setRows((value as {items:Row[]}).items.filter(r=>r.lifecycle==='active'&&['finance','practice','goal'].includes(r.kind)));
-  }).catch(()=>{if(live)fail('Kayıtlar okunamadı.')});
+  }).catch(()=>{if(live)fail(ui("Kayıtlar okunamadı.","Could not load records."))});
   return()=>{live=false};
  },[owner.userId,owner.projectRef]);
  const linked=(r:Row)=>links.includes(pair(event,keyOf(r)));
  function toggle(row:Row){
   const k=pair(event,keyOf(row));
   try{setLinks(update(owner,p=>{p.links=p.links.includes(k)?p.links.filter(l=>l!==k):[...p.links,k]}).links)}
-  catch{fail('Bağlantı bu cihaza kaydedilemedi.')}
+  catch{fail(ui("Bağlantı bu cihaza kaydedilemedi.","Could not save the link on this device."))}
  }
- return <details className="cal-links"><summary>Finans, alışkanlık ve hedefler · {rows.filter(linked).length}</summary>
- <small>Bağlantılar bu cihazda hemen kaydedilir.</small>
+ return <details className="cal-links"><summary>{ui("Finans, alışkanlık ve hedefler ·","Finance, habits and goals ·")} {rows.filter(linked).length}</summary>
+ <small>{ui("Bağlantılar bu cihazda hemen kaydedilir.","Links are saved on this device immediately.")}</small>
  {error&&<p role="alert">{error}</p>}
- {rows.filter(linked).map(r=><div key={keyOf(r)}><button type="button" onClick={()=>openRecord(r)}>{types[r.kind]} · {r.title}</button><button type="button" onClick={()=>toggle(r)}>Ayır</button></div>)}
- <input type="search" placeholder="Bağlanacak kayıt ara" value={query} onChange={e=>search(e.target.value)}/>
+ {rows.filter(linked).map(r=><div key={keyOf(r)}><button type="button" onClick={()=>openRecord(r)}>{types[r.kind]} · {r.title}</button><button type="button" onClick={()=>toggle(r)}>{ui("Ayır","Disconnect")}</button></div>)}
+ <input type="search" placeholder={ui("Bağlanacak kayıt ara","Search for a record to link")} value={query} onChange={e=>search(e.target.value)}/>
  {rows.filter(r=>!linked(r)&&(types[r.kind]+' '+r.title).toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr'))).slice(0,8).map(r=>
- <div key={keyOf(r)}>{types[r.kind]} · {r.title}<button type="button" onClick={()=>toggle(r)}>Bağla</button></div>)}
+ <div key={keyOf(r)}>{types[r.kind]} · {r.title}<button type="button" onClick={()=>toggle(r)}>{ui("Bağla","Connect")}</button></div>)}
  </details>
 }
 
@@ -64,8 +65,8 @@ export function CalendarTools({settings,change,owner,events,zone,reload,birthday
   try{
    if(file.size>2_000_000)throw Error();
    const parsed=source.import(await file.text());
-   preview(parsed.drafts);report(parsed.drafts.length+' etkinlik hazır · '+parsed.skipped+' desteklenmeyen kayıt atlandı.');
-  }catch{report('Dosya okunamadı. En fazla 2 MB ve 500 etkinlik içeren bir ICS seç.')}
+   preview(parsed.drafts);report(parsed.drafts.length+ui(" etkinlik hazır · "," events ready · ")+parsed.skipped+ui(" desteklenmeyen kayıt atlandı."," unsupported items skipped."));
+  }catch{report(ui("Dosya okunamadı. En fazla 2 MB ve 500 etkinlik içeren bir ICS seç.","Could not read file. Choose an ICS up to 2 MB with at most 500 events."))}
   finally{setBusy(false)}
  }
  async function commit(){
@@ -85,7 +86,7 @@ export function CalendarTools({settings,change,owner,events,zone,reload,birthday
     }catch{failed.push(d)}
    }
   }finally{
-   preview(failed);report(added+' eklendi · '+duplicates+' dosya içi tekrar · '+failed.length+' mevcut veya kaydedilemedi.');
+   preview(failed);report(added+' eklendi · '+duplicates+ui(" dosya içi tekrar · "," duplicates in file · ")+failed.length+' mevcut veya kaydedilemedi.');
    setBusy(false);reload();
   }
  }
@@ -96,17 +97,17 @@ export function CalendarTools({settings,change,owner,events,zone,reload,birthday
    <label><input type="checkbox" checked={!layer.hidden} onChange={()=>patch({hidden:!layer.hidden})}/>{layer.name}</label></div>
  })}
  <form onSubmit={e=>{e.preventDefault();if(!name.trim())return;change({...settings,layers:[...settings.layers,{id:crypto.randomUUID(),name:name.trim(),color:'#48ae9a',hidden:false}]});setName('')}}>
- <input maxLength={36} value={name} placeholder="Yeni takvim" onChange={e=>setName(e.target.value)}/><button className="text-button" disabled={!name.trim()}>Ekle</button></form>
- <button className="text-button" onClick={birthday}>+ Doğum günü</button></div>
+ <input maxLength={36} value={name} placeholder={ui("Yeni takvim","New calendar")} onChange={e=>setName(e.target.value)}/><button className="text-button" disabled={!name.trim()}>{ui("Ekle","Add")}</button></form>
+ <button className="text-button" onClick={birthday}>{ui("+ Doğum günü","+ Birthday")}</button></div>
  <small>Takvim renkleri ve grupları bu cihaza özel. Türkiye için dinî bayramlar 2025–2028 arasında gösterilir.</small>
- <details><summary>ICS aktarımı · Google Takvim ve Outlook</summary>
+ <details><summary>{ui("ICS aktarımı · Google Takvim ve Outlook","ICS transfer · Google Calendar and Outlook")}</summary>
  <p>Görünen etkinlikler açıklamalarıyla ayrı tarihler olarak aktarılır. Tekrarlar dosyada bağımsız etkinlik olur. Hesaba bağlanılmaz.</p>
- <div className="cal-layers"><select aria-label="Dosya uyumluluğu" value={provider} disabled={busy} onChange={e=>{setProvider(+e.target.value);preview([]);report('')}}>{providers.map((p,i)=><option key={p.name} value={i}>{p.name}</option>)}</select>
- <button className="secondary-button" onClick={download} disabled={!events.length}>ICS indir ({events.length})</button>
- <label>ICS seç<input type="file" disabled={busy} accept=".ics,text/calendar" onChange={e=>{const f=e.target.files?.[0];if(f)void inspect(f);e.target.value=''}}/></label></div>
- <p role="status">{busy?'İşleniyor…':message}</p>
+ <div className="cal-layers"><select aria-label={ui("Dosya uyumluluğu","File compatibility")} value={provider} disabled={busy} onChange={e=>{setProvider(+e.target.value);preview([]);report('')}}>{providers.map((p,i)=><option key={p.name} value={i}>{p.name}</option>)}</select>
+ <button className="secondary-button" onClick={download} disabled={!events.length}>{ui("ICS indir (","Download ICS (")}{events.length})</button>
+ <label>{ui("ICS seç","Choose ICS")}<input type="file" disabled={busy} accept=".ics,text/calendar" onChange={e=>{const f=e.target.files?.[0];if(f)void inspect(f);e.target.value=''}}/></label></div>
+ <p role="status">{busy?ui("İşleniyor…","Processing…"):message}</p>
  {!!drafts.length&&<><div className="ics-preview">{drafts.map((d,i)=><div key={i}>{d.eventDate} {d.startTime} · {d.title} {d.plan?.recurrence.frequency!=='none'?'↻':''}</div>)}</div>
- <button className="primary-button" disabled={busy} onClick={commit}>Kişisel takvime ekle</button>
- <button className="text-button" disabled={busy} onClick={()=>{preview([]);report('')}}>Vazgeç</button></>}
+ <button className="primary-button" disabled={busy} onClick={commit}>{ui("Kişisel takvime ekle","Add to personal calendar")}</button>
+ <button className="text-button" disabled={busy} onClick={()=>{preview([]);report('')}}>{ui("Vazgeç","Cancel")}</button></>}
  </details></div>
 }

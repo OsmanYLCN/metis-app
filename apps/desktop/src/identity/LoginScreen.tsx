@@ -1,3 +1,5 @@
+import {ui} from '../ui/language';
+import {LanguagePicker} from '../ui/LanguagePicker';
 import {Recovery,CodePrompt} from './Recovery';
 import {isPreview} from '../distribution';
 import {cleanName} from './profile';
@@ -43,10 +45,10 @@ export function LoginScreen({session}:{session:LoginView}) {
   const configured = loginSettings.kind === 'ready';
   const notice = session.phase === 'signedOut' && dismissed !== session ? session : null;
   const signup = register && !notice?.confirmation;
-  const message = !configured ? 'Metis hesap bağlantısı yapılandırılmamış. Uygulamanın bağlantı ayarlarını kontrol et.'
+  const message = !configured ? ui("Metis hesap bağlantısı yapılandırılmamış. Uygulamanın bağlantı ayarlarını kontrol et.","Account connection is not configured. Check the app connection settings.")
     : error || notice?.message;
   useEffect(() => {
-    document.title = (signup ? 'Hesap oluştur' : 'Giriş yap') + ' · Metis';
+    document.title = (signup ? ui("Hesap oluştur","Create account") : ui("Giriş yap","Sign in")) + ' · Metis';
   }, [signup]);
   useEffect(() => {
     if (session.phase === 'signedOut' && session.confirmation) setRegister(false);
@@ -72,12 +74,12 @@ export function LoginScreen({session}:{session:LoginView}) {
     const secret = String(data.get('password') ?? '');
     const profile={firstName:cleanName(data.get('firstName')),lastName:cleanName(data.get('lastName'))};
     if(signup&&(!profile.firstName||!profile.lastName)){
-      setError('Adını ve soyadını gir.');
+      setError(ui("Adını ve soyadını gir.","Enter your first and last names."));
       event.currentTarget.querySelector<HTMLInputElement>(profile.firstName?'#account-lastName':'#account-firstName')?.focus();
       return;
     }
     if (signup && data.get('confirm') !== secret) {
-      setError('Parolalar eşleşmiyor. İkinci parolayı kontrol et.');
+      setError(ui("Parolalar eşleşmiyor. İkinci parolayı kontrol et.","Passwords do not match. Check the second password."));
       event.currentTarget.querySelector<HTMLInputElement>('#account-confirm')?.focus();
       return;
     }
@@ -90,24 +92,25 @@ export function LoginScreen({session}:{session:LoginView}) {
 
   return <main className="auth-screen" aria-labelledby="auth-title">
     <Landscape/>
+    {!busy&&!help&&<LanguagePicker login/>}
     <section className={signup?"auth-panel auth-signup":"auth-panel"}>
       <header className="auth-brand">
         <Emblem/>
         <h1 id="auth-title">Metis</h1>
-        <p>{restoring ? 'Oturumun doğrulanıyor…' : leaving ? 'Çıkış yapılıyor…' :
-          isPreview ? 'Ön izleme · Kayıtların yalnızca bu cihazda saklanır.' :
-          signup ? 'Kişisel çalışma alanını oluştur.' : 'Kişisel çalışma alanına giriş yap.'}</p>
+        <p>{restoring ? ui("Oturumun doğrulanıyor…","Verifying your session…") : leaving ? ui("Çıkış yapılıyor…","Signing out…") :
+          isPreview ? ui("Ön izleme · Kayıtların yalnızca bu cihazda saklanır.","Preview · Records are stored only on this device.") :
+          signup ? ui("Kişisel çalışma alanını oluştur.","Create your personal workspace.") : ui("Kişisel çalışma alanına giriş yap.","Sign in to your personal workspace.")}</p>
       </header>
       {session.phase==='signingIn'&&session.challenge?<CodePrompt/>:
        help&&!busy?<Recovery email={email} back={value=>{setEmail(value);setHelp(false);setDismissed(session);setError('')}}/>:
        restoring || leaving ? <div className="auth-wait" role="status">
         <LoaderCircle className="spin" size={22} aria-hidden="true"/>
-        {restoring && <button type="button" onClick={() => loginStore.cancel()}>Girişi iptal et</button>}
+        {restoring && <button type="button" onClick={() => loginStore.cancel()}>{ui("Girişi iptal et","Cancel sign-in")}</button>}
       </div> :
       <form key={signup ? 'signup' : 'login'} className="auth-form" onSubmit={submit} aria-busy={busy}>
         <fieldset disabled={busy || !configured}>
           {signup&&<div className="auth-names">
-            {[['firstName','Ad','given-name'],['lastName','Soyad','family-name']].map(([name,label,complete])=>
+            {[['firstName',ui("Ad","First name"),'given-name'],['lastName',ui("Soyad","Last name"),'family-name']].map(([name,label,complete])=>
               <div className="auth-field" key={name}>
                 <label htmlFor={'account-'+name}>{label}</label>
                 <div className="auth-input"><input id={'account-'+name} name={name} autoComplete={complete}
@@ -115,43 +118,43 @@ export function LoginScreen({session}:{session:LoginView}) {
               </div>)}
           </div>}
           <div className="auth-field">
-            <label htmlFor="account-email">E-posta</label>
+            <label htmlFor="account-email">{ui("E-posta","Email")}</label>
             <div className="auth-input"><Mail size={18}/>
               <input id="account-email" name="email" type="email" value={email} onChange={e=>setEmail(e.target.value)}
                 autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} required/>
             </div>
           </div>
           <div className="auth-field">
-            <label htmlFor="account-password">Parola</label>
+            <label htmlFor="account-password">{ui("Parola","Password")}</label>
             <div className="auth-input"><LockKeyhole size={18}/>
               <input id="account-password" name="password" type={visible&&!busy?'text':'password'}
                 autoComplete={signup?'new-password':'current-password'} maxLength={1024} required/>
-              <button type="button" aria-label={visible?'Parolayı gizle':'Parolayı göster'} aria-pressed={visible}
+              <button type="button" aria-label={visible?ui("Parolayı gizle","Hide password"):ui("Parolayı göster","Show password")} aria-pressed={visible}
                 onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button>
             </div>
           </div>
           {signup ? <div className="auth-field">
-            <label htmlFor="account-confirm">Parola tekrarı</label>
+            <label htmlFor="account-confirm">{ui("Parola tekrarı","Confirm password")}</label>
             <div className="auth-input"><LockKeyhole size={18}/>
               <input id="account-confirm" name="confirm" type={visible&&!busy?'text':'password'} autoComplete="new-password"
                 maxLength={1024} required onChange={()=>setError('')}/>
             </div>
           </div> : loginStore.canRemember() && <label className="auth-remember">
-            <input name="remember" type="checkbox" title="Bu cihazda son doğrulamadan sonra 7 gün çevrimdışı açabilirsin."/> Beni hatırla
+            <input name="remember" type="checkbox" title={ui("Bu cihazda son doğrulamadan sonra 7 gün çevrimdışı açabilirsin.","You can open Metis offline for 7 days after verification on this device.")}/> {ui("Beni hatırla","Remember me")}
           </label>}
-          {message && <div role={notice?.confirmation||notice?.message?.startsWith('Bu cihazdan')?'status':'alert'} className="auth-message">
+          {message && <div role={notice?.confirmation||notice?.retryClear===false&&!error?'status':'alert'} className="auth-message">
             {message}
-            {notice?.retrySaved && <button type="button" onClick={()=>void loginStore.restore()}>Kayıtlı oturumu tekrar dene</button>}
-            {notice?.retryClear && <button type="button" onClick={()=>void loginStore.signOut()}>Cihazdaki oturumu sil</button>}
+            {notice?.retrySaved && <button type="button" onClick={()=>void loginStore.restore()}>{ui("Kayıtlı oturumu tekrar dene","Retry saved session")}</button>}
+            {notice?.retryClear && <button type="button" onClick={()=>void loginStore.signOut()}>{ui("Cihazdaki oturumu sil","Remove session on this device")}</button>}
           </div>}
           <button className="auth-submit" type="submit">
-            {busy ? <><LoaderCircle className="spin" size={18}/>{signup?'Hesap oluşturuluyor…':'Giriş yapılıyor…'}</> :
-              <>{signup?'Hesap oluştur':'Giriş yap'}<ArrowRight size={18}/></>}
+            {busy ? <><LoaderCircle className="spin" size={18}/>{signup?ui("Hesap oluşturuluyor…","Creating account…"):ui("Giriş yapılıyor…","Signing in…")}</> :
+              <>{signup?ui("Hesap oluştur","Create account"):ui("Giriş yap","Sign in")}<ArrowRight size={18}/></>}
           </button>
         </fieldset>
-        {!busy&&!signup&&configured&&<button type="button" className="auth-cancel" onClick={()=>setHelp(true)}>Parolamı unuttum · Doğrulama e-postası</button>}
-        {busy ? <button type="button" className="auth-cancel" onClick={()=>loginStore.cancel()}>İptal et</button> :
-          <p className="auth-switch">{signup?'Zaten hesabın var mı?':'Hesabın yok mu?'} <button type="button" onClick={switchMode}>{signup?'Giriş yap':'Hesap oluştur'}</button></p>}
+        {!busy&&!signup&&configured&&<button type="button" className="auth-cancel" onClick={()=>setHelp(true)}>{ui("Parolamı unuttum · Doğrulama e-postası","Forgot password · Verification email")}</button>}
+        {busy ? <button type="button" className="auth-cancel" onClick={()=>loginStore.cancel()}>{ui("İptal et","Cancel")}</button> :
+          <p className="auth-switch">{signup?ui("Zaten hesabın var mı?","Already have an account?"):ui("Hesabın yok mu?","New to Metis?")} <button type="button" onClick={switchMode}>{signup?ui("Giriş yap","Sign in"):ui("Hesap oluştur","Create account")}</button></p>}
       </form>}
     </section>
   </main>;

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useState} from 'react';
 import {ExternalLink,Plus,Star} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -19,7 +20,7 @@ export function References({owner,item,change}:{item:Item;change:(patch:Partial<
       try{
         const result=await window.__TAURI__!.core.invoke('workspace_search',{owner,kind:'all',query:q.trim(),offset:0,filters:{library:true,from:'',to:''}}) as {items:Row[]};
         if(live)set(result.items.filter(r=>r.lifecycle==='active'&&r.id!==item.id&&['task','project','goal','file','event','note'].includes(r.kind)&&!item.links.some(l=>l.id===r.id&&l.kind===r.kind)).slice(0,6));
-      }catch{if(live)notifyError('Kayıtlar aranamadı.')}
+      }catch{if(live)notifyError(ui("Kayıtlar aranamadı.","Could not search records."))}
     },200);
     return ()=>{live=false;clearTimeout(timer)};
   },[q,item.id,item.links,owner.userId,owner.projectRef]);
@@ -27,11 +28,11 @@ export function References({owner,item,change}:{item:Item;change:(patch:Partial<
     <label>İlişkili kayıtlar<input type="search" maxLength={80} placeholder="Görev, proje, etkinlik, hedef, not veya dosya ara" value={q} onChange={e=>query(e.target.value)}/></label>
     {rows.map(({id,kind,title})=><button key={kind+id} type="button" className="text-button" disabled={item.links.length>=40} onClick={()=>{change({links:[...item.links,{kind,id,title:title.slice(0,300)}]});query('')}}>+ {types[kind]} · {title}</button>)}
     {item.links.map(r=><div key={r.kind+r.id} className="dir-tools"><button type="button" className="text-button" onClick={()=>openRecord(r)}>{types[r.kind]} · {r.title}</button>
-      <button type="button" className="text-button" onClick={()=>change({links:item.links.filter(l=>l!==r)})}>Bağı kaldır</button></div>)}
+      <button type="button" className="text-button" onClick={()=>change({links:item.links.filter(l=>l!==r)})}>{ui("Bağı kaldır","Unlink")}</button></div>)}
   </div>
 }
 export function PeopleSelect({items,item,change}:{items:Item[];item:Item;change:(p:Partial<Item>)=>void}){
-  return <label>Kişi<select value={item.person} onChange={e=>change({person:e.target.value})}><option value="">Bağlantı yok</option>
+  return <label>{ui("Kişi","Contact")}<select value={item.person} onChange={e=>change({person:e.target.value})}><option value="">Bağlantı yok</option>
     {items.filter(i=>i.kind==='person').sort((a,b)=>a.title.localeCompare(b.title,'tr')).map(i=><option value={i.id} key={i.id}>{i.title}</option>)}</select></label>
 }
 export function DirectoryAlerts({owner,navigate}:Props&{navigate:(s:string)=>void}){
@@ -61,7 +62,7 @@ export function DirectoryView({owner,people,initialId}:Props&{people:boolean;ini
   function change(p:Partial<Item>){if(draft)edit({...draft,...p})}
   async function commit(item:Item,remove=false){
     if(busy)return;
-    if(remove&&!await confirmAction('Bu kayıt silinsin mi? Bağlı dosyalar ve çalışma kayıtları korunur.','Sil'))return;
+    if(remove&&!await confirmAction('Bu kayıt silinsin mi? Bağlı dosyalar ve çalışma kayıtları korunur.',ui("Sil","Delete")))return;
     const url=address(item.address);
     if(!people&&!remove&&!url){notifyError('Geçerli bir web adresi gir.');return}
     if(!item.title.trim()&&!remove){notifyError('Ad veya başlık gir.');return}
@@ -71,44 +72,44 @@ export function DirectoryView({owner,people,initialId}:Props&{people:boolean;ini
       edit(undefined);notify(remove?'Silindi.':'Kaydedildi.');
     }catch{notifyError('Kaydedilemedi. Kayıt değişmiş olabilir. Yeniden açıp kontrol et.')}finally{lock(false)}
   }
-  const intro=people?'Kişi':'Bağlantı';
+  const intro=people?ui("Kişi","Contact"):ui("Bağlantı","Link");
   const dirty=draft&&JSON.stringify(draft)!==JSON.stringify(items.find(i=>i.id===draft.id));
   if(draft)return <form className="dir-form" data-workspace-dirty={!!dirty} onSubmit={e=>{e.preventDefault();void commit(draft)}}>
     <fieldset disabled={busy}>
-      <label>{people?'Ad soyad':'Başlık'}<input autoFocus required maxLength={250} value={draft.title} onChange={e=>change({title:e.target.value})}/></label>
-      <label>Kategori<input list="directory-options" value={draft.category} maxLength={100} onChange={e=>change({category:e.target.value})}/></label>
+      <label>{people?'Ad soyad':ui("Başlık","Title")}<input autoFocus required maxLength={250} value={draft.title} onChange={e=>change({title:e.target.value})}/></label>
+      <label>{ui("Kategori","Category")}<input list="directory-options" value={draft.category} maxLength={100} onChange={e=>change({category:e.target.value})}/></label>
       <datalist id="directory-options">{categories.map(c=><option key={c}>{c}</option>)}</datalist>
       {people?<><label>Telefon<input type="tel" maxLength={60} value={draft.phone} onChange={e=>change({phone:e.target.value})}/></label>
-        <label>E-posta<input type="email" maxLength={250} value={draft.email} onChange={e=>change({email:e.target.value})}/></label>
-        <label>Doğum günü<TemporalField type="date" value={draft.birthday} onChange={e=>change({birthday:e.target.value})}/></label></>:
+        <label>{ui("E-posta","Email")}<input type="email" maxLength={250} value={draft.email} onChange={e=>change({email:e.target.value})}/></label>
+        <label>{ui("Doğum günü","Birthday")}<TemporalField type="date" value={draft.birthday} onChange={e=>change({birthday:e.target.value})}/></label></>:
         <PeopleSelect items={items} item={draft} change={change}/>}
-      <label>Hatırlatma<TemporalField type="date" value={draft.due} onChange={e=>change({due:e.target.value})}/></label>
-      <label className="dir-wide">{people?'Adres':'Web adresi'}<input required={!people} maxLength={4096} value={draft.address} onChange={e=>change({address:e.target.value})}/></label>
-      <label className="dir-wide">Notlar<textarea rows={4} maxLength={5000} value={draft.notes} onChange={e=>change({notes:e.target.value})}/></label>
+      <label>{ui("Hatırlatma","Reminder")}<TemporalField type="date" value={draft.due} onChange={e=>change({due:e.target.value})}/></label>
+      <label className="dir-wide">{people?'Adres':ui("Web adresi","Web address")}<input required={!people} maxLength={4096} value={draft.address} onChange={e=>change({address:e.target.value})}/></label>
+      <label className="dir-wide">{ui("Notlar","Notes")}<textarea rows={4} maxLength={5000} value={draft.notes} onChange={e=>change({notes:e.target.value})}/></label>
       <References item={draft} owner={owner} change={change}/>
-      {people&&items.filter(i=>i.person===draft.id).map(i=><button key={i.id} className="text-button" type="button" onClick={()=>i.kind==='document'?openRecord({id:i.id,kind:'file',title:i.title}):void visit(i.address)}>{i.kind==='document'?'Dosya':'Bağlantı'} · {i.title}</button>)}
+      {people&&items.filter(i=>i.person===draft.id).map(i=><button key={i.id} className="text-button" type="button" onClick={()=>i.kind==='document'?openRecord({id:i.id,kind:'file',title:i.title}):void visit(i.address)}>{i.kind==='document'?ui("Dosya","File"):ui("Bağlantı","Link")} · {i.title}</button>)}
     </fieldset>
-    <div className="dir-tools"><button className="primary-button" disabled={busy}>Kaydet</button>
-      <button type="button" className="secondary-button" disabled={busy} onClick={async()=>{if(!dirty||await confirmAction('Kaydedilmemiş değişiklikler silinsin mi?','Vazgeç'))edit(undefined)}}>{dirty?'Vazgeç':'Geri dön'}</button>
-      {draft.digest&&<button type="button" className="text-button" disabled={busy} onClick={()=>commit(draft,true)}>Sil</button>}</div>
+    <div className="dir-tools"><button className="primary-button" disabled={busy}>{ui("Kaydet","Save")}</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={async()=>{if(!dirty||await confirmAction(ui("Kaydedilmemiş değişiklikler silinsin mi?","Discard unsaved changes?"),ui("Vazgeç","Cancel")))edit(undefined)}}>{dirty?ui("Vazgeç","Cancel"):'Geri dön'}</button>
+      {draft.digest&&<button type="button" className="text-button" disabled={busy} onClick={()=>commit(draft,true)}>{ui("Sil","Delete")}</button>}</div>
   </form>
   return <section className="directory">
     <div className="dir-tools"><input type="search" placeholder={intro+' ara'} aria-label={intro+' ara'} value={q} onChange={e=>search(e.target.value)}/>
-      <select aria-label="Kategori" value={category} onChange={e=>select(e.target.value)}><option value="">Tüm kategoriler</option>{categories.map(c=><option key={c}>{c}</option>)}</select>
-      <select aria-label="Liste" value={filter} onChange={e=>mode(e.target.value)}><option value="all">Tümü</option><option value="stars">Favoriler</option>
+      <select aria-label={ui("Kategori","Category")} value={category} onChange={e=>select(e.target.value)}><option value="">Tüm kategoriler</option>{categories.map(c=><option key={c}>{c}</option>)}</select>
+      <select aria-label={ui("Liste","List")} value={filter} onChange={e=>mode(e.target.value)}><option value="all">{ui("Tümü","All")}</option><option value="stars">{ui("Favoriler","Favorites")}</option>
         {!people&&<><option value="later">Okunacaklar</option><option value="read">Okunanlar</option></>}</select>
-      <button className="primary-button" onClick={()=>edit(blank(kind))}><Plus size={16}/>{intro} ekle</button>
+      <button className="primary-button" onClick={()=>edit(blank(kind))}><Plus size={16}/>{intro} {ui("ekle","add")}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
     {!filtered.length&&<p>{all.length?'Eşleşme yok.':people?'İlk kişini ekleyerek başla.':'Daha sonra okumak istediğin bağlantıları buraya ekle.'}</p>}
     {filtered.map(i=><article className="dir-row" key={i.id}>
       <button className="icon-button" aria-label={i.title+' · Favori'} aria-pressed={i.favorite} disabled={busy} onClick={()=>commit({...i,favorite:!i.favorite})}><Star size={16} fill={i.favorite?'currentColor':'none'}/></button>
       <div><button className="text-button" onClick={()=>edit(i)}>{i.title}</button>
-        <small>{[i.category,people?i.phone:new URL(address(i.address)||'about:blank').hostname,people?i.email:'',i.birthday?'Doğum günü '+day(i.birthday):'',i.due?'Hatırlatma '+day(i.due):''].filter(Boolean).join(' · ')}</small>
+        <small>{[i.category,people?i.phone:new URL(address(i.address)||'about:blank').hostname,people?i.email:'',i.birthday?ui("Doğum günü ","Birthday ")+day(i.birthday):'',i.due?ui("Hatırlatma ","Reminder ")+day(i.due):''].filter(Boolean).join(' · ')}</small>
         {!!i.notes&&<p>{i.notes.slice(0,180)}</p>}
         {!people&&<details><summary>Önizleme</summary><p>{i.address}</p>{i.notes}</details>}</div>
       {!people&&<div className="dir-tools"><button className="text-button" disabled={busy} onClick={()=>commit({...i,read:!i.read})}>{i.read?'Okundu ✓':'Okundu işaretle'}</button>
-        <button className="text-button" onClick={()=>visit(i.address)}>Aç <ExternalLink size={14}/></button></div>}
+        <button className="text-button" onClick={()=>visit(i.address)}>{ui("Aç","Open")} <ExternalLink size={14}/></button></div>}
     </article>)}
   </section>
 }

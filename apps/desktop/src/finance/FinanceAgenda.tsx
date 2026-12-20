@@ -1,3 +1,4 @@
+import {dateLocale,ui} from '../ui/language';
 import {useState} from 'react';
 import {dateOf,ruleKinds,type Month,type Plan,type LedgerRow} from './forecast';
 import {money,today} from './money';
@@ -20,20 +21,20 @@ export function FinanceAgenda({row,plan,ledger,edit}:{row:Month;plan:Plan;ledger
     if(date<p.openingDate)continue;
     const due=new Date(date+'T12:00:00');
     due.setDate(due.getDate()+p.card.dueDays);
-    events.push({date,title:p.title,source:'closing',value:'Son ödeme '+due.toLocaleDateString('tr-TR')});
+    events.push({date,title:p.title,source:'closing',value:'Son ödeme '+due.toLocaleDateString(dateLocale)});
   }
   for(const t of plan.tracks??[]){
     const left=t.amount-progress(t,row.month+'-31');
     if(t.due.startsWith(row.month))events.push({date:t.due,title:[t.person,t.title].filter(Boolean).join(' · '),
-      source:'track',detail:names[t.kind],value:left?'Kalan '+display(left,t.currency):'Tamamlandı'});
+      source:'track',detail:names[t.kind],value:left?ui("Kalan ","Remaining ")+display(left,t.currency):ui("Tamamlandı","Completed")});
   }
   const visible=events.filter(e=>!filter||filter===e.source).sort((a,b)=>a.date.localeCompare(b.date));
   return <section>
-    <header><h3>Finans takvimi</h3><select aria-label="Takvimde göster" value={filter} onChange={e=>setFilter(e.target.value)}>
-      <option value="">Tümü</option>{Object.entries(groups).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></header>
-    {!visible.length&&<p>Bu ay için gösterilecek hareket yok.</p>}
+    <header><h3>{ui("Finans takvimi","Finance calendar")}</h3><select aria-label="Takvimde göster" value={filter} onChange={e=>setFilter(e.target.value)}>
+      <option value="">{ui("Tümü","All")}</option>{Object.entries(groups).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></header>
+    {!visible.length&&<p>{ui("Bu ay için gösterilecek hareket yok.","No transactions this month.")}</p>}
     {visible.map((e,i)=><div className="fp-event" key={i}>
-      <time dateTime={e.date} className={e.date===today()?'fp-net':''}>{e.date===today()?'Bugün':new Date(e.date+'T12:00:00').toLocaleDateString('tr-TR',{day:'2-digit',weekday:'short'})}</time>
+      <time dateTime={e.date} className={e.date===today()?'fp-net':''}>{e.date===today()?ui("Bugün","Today"):new Date(e.date+'T12:00:00').toLocaleDateString(dateLocale,{day:'2-digit',weekday:'short'})}</time>
       <span>{e.open?<button className="text-button" onClick={e.open}>{e.title}</button>:e.title}
         <small>{e.detail?e.detail+' · ':''}{groups[e.source]}</small></span><b>{e.value}</b></div>)}
   </section>

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {TemporalField} from '../ui/TemporalField';
@@ -20,7 +21,7 @@ export function Reports({row,ledger,plan}:Props){
   const report=<article className="fp-report">
     <h2>{title(period)} · {title(prior)} karşılaştırması</h2>
     <p>Kayıtlı hareketler · Taksitli alışverişler satın alma gününde tek seferde sayılır. Transferler hariçtir.</p>
-    {([['Gelir',a.income,b.income],['Gider',a.expense,b.expense],['Net',a.net,b.net]] as const).map(([label,x,y])=>
+    {([[ui("Gelir","Income"),a.income,b.income],[ui("Gider","Expense"),a.expense,b.expense],['Net',a.net,b.net]] as const).map(([label,x,y])=>
       <section key={label}><h3>{label} · fark {money(x-y)}</h3>
         {[x,y].map((n,i)=><div className="fp-bars" key={i}><span>{title(i?prior:period)}</span>
           <div><i style={{width:Math.abs(n)/max*100+'%',background:i?'var(--muted)':label==='Gider'||n<0?'var(--part1)':'var(--part3)'}}/></div><b>{money(n)}</b></div>)}</section>)}
@@ -33,11 +34,11 @@ export function Reports({row,ledger,plan}:Props){
     <strong>{money(row.net+assets.value)}</strong>
     <p>Planları içerir. Kişisel takipler hariçtir. Hesaba dahil yatırımı tekrar ekleme.</p>
   </article>;
-  return <><header><div className="fp-tabs">{['Aylık','Yıllık'].map((name,i)=><button key={name} aria-current={annual===!!i?'page':undefined} onClick={()=>set(!!i)}>{name}</button>)}</div>
+  return <><header><div className="fp-tabs">{[ui("Aylık","Monthly"),ui("Yıllık","Yearly")].map((name,i)=><button key={name} aria-current={annual===!!i?'page':undefined} onClick={()=>set(!!i)}>{name}</button>)}</div>
     <button className="secondary-button" onClick={()=>print(true)}>PDF raporu</button></header>{report}
     {printing&&createPortal(<div className="fp-print" role="dialog" aria-label="Rapor önizleme"><header className="fp-tools">
-      <button className="primary-button" onClick={()=>window.print()}>Yazdır / PDF kaydet</button>
-      <button className="secondary-button" onClick={()=>print(false)}>Kapat</button></header>{report}</div>,document.body)}</>
+      <button className="primary-button" onClick={()=>window.print()}>{ui("Yazdır / PDF kaydet","Print / Save PDF")}</button>
+      <button className="secondary-button" onClick={()=>print(false)}>{ui("Kapat","Close")}</button></header>{report}</div>,document.body)}</>
 }
 export function Assets({row,plan,save,busy}:Props){
   const [error,fail]=useState('');
@@ -59,7 +60,7 @@ export function Assets({row,plan,save,busy}:Props){
     <form onSubmit={add} className="fp-tools">
       <label>Yatırım <input list="fp-assets" name="title" maxLength={150} required/></label>
       <datalist id="fp-assets">{totals.assets.map(a=><option key={a.id}>{a.title}</option>)}</datalist>
-      <label>Tarih <TemporalField key={row.month} type="date" name="date" min="1900-01-01" max="9996-12-31" required defaultValue={today().startsWith(row.month)?today():row.month+'-01'}/></label>
+      <label>{ui("Tarih","Date")} <TemporalField key={row.month} type="date" name="date" min="1900-01-01" max="9996-12-31" required defaultValue={today().startsWith(row.month)?today():row.month+'-01'}/></label>
       <label>Maliyet (₺) <input name="cost" required inputMode="decimal"/></label>
       <label>Değer (₺) <input name="value" required inputMode="decimal"/></label>
       <button className="primary-button" disabled={busy}>Değer ekle</button>
@@ -68,8 +69,8 @@ export function Assets({row,plan,save,busy}:Props){
     <details><summary>Değer geçmişi</summary>{[...items].sort((a,b)=>b.date.localeCompare(a.date)).map(a=>
       <div key={a.id} className="fp-event"><span>{a.date} · {a.title}</span><span>{money(a.cost)} → {money(a.value)}</span>
         <button className="text-button" disabled={busy} onClick={async()=>{
-          if(await confirmAction('Bu değer kaydı silinsin mi?','Sil'))save({...plan,assets:items.filter(x=>x!==a)}).catch(e=>fail(e.message));
-        }}>Sil</button></div>)}</details>
+          if(await confirmAction('Bu değer kaydı silinsin mi?',ui("Sil","Delete")))save({...plan,assets:items.filter(x=>x!==a)}).catch(e=>fail(e.message));
+        }}>{ui("Sil","Delete")}</button></div>)}</details>
   </section>
 }
 export function Scenarios({data,plan,row}:Props){
@@ -87,12 +88,12 @@ export function Scenarios({data,plan,row}:Props){
       const end=data.rows.find(r=>r.balances[d.id]<=0);
       return <p key={d.id}>{d.title} · {end?monthTitle(end.month):'36 ay içinde kapanmıyor'}</p>
     })}
-    <h3>Birikim hedefleri</h3>
+    <h3>{ui("Birikim hedefleri","Savings goals")}</h3>
     <p>Seçili ay dahil hedef tarihine kadar her ay ayırman gereken tutar.</p>
     {plan.tracks?.filter(t=>t.kind==='saving'&&t.start<=row.month+'-31').map(t=>{
       const left=t.amount-progress(t,row.month+'-31');
       const months=(+t.due.slice(0,4)-+row.month.slice(0,4))*12+Number(t.due.slice(5,7))-Number(row.month.slice(5))+1;
-      return <p key={t.id}>{t.title} · {!left?'Tamamlandı':months>0?display(Math.ceil(left/months),t.currency)+' / ay':'Hedef tarihi geçti'}</p>
+      return <p key={t.id}>{t.title} · {!left?ui("Tamamlandı","Completed"):months>0?display(Math.ceil(left/months),t.currency)+' / ay':'Hedef tarihi geçti'}</p>
     })}
   </section>
 }
@@ -111,7 +112,7 @@ export function DailyLimit({plan,ledger,row,save,busy}:Props){
   return <section><details open={warning}><summary>Günlük harcama sınırı · {limit?money(limit):'Belirle'}</summary>
     <p>{date} · Kayıtlı harcama {money(spent)}. Bu ayın her günü için geçerlidir. Kaldırmak için boş kaydet.</p>
     <form className="fp-tools" onSubmit={submit}><label>Günlük sınır (₺) <input key={row.month+limit} inputMode="decimal" name="amount" defaultValue={limit?limit/100:''}/></label>
-      <button className="secondary-button" disabled={busy}>Kaydet</button></form>
+      <button className="secondary-button" disabled={busy}>{ui("Kaydet","Save")}</button></form>
     {error&&<p role="alert">{error}</p>}</details>
     {warning&&<strong className="fp-debt" role="status">{spent>=limit?'Günlük sınıra ulaştın.':'Günlük sınırın %80’ine ulaştın.'}</strong>}
   </section>

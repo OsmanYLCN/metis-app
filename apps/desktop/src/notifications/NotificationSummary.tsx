@@ -1,3 +1,4 @@
+import {dateLocale,ui} from '../ui/language';
 import { useEffect,useState,useSyncExternalStore } from 'react';
 import { Bell,ArrowRight } from 'lucide-react';
 import { loginStore } from '../identity/login';
@@ -13,5 +14,5 @@ export function NotificationSummary({onOpen,hideEmpty=false}:{onOpen:()=>void;hi
  reminders(owner).then(page=>{if(active){setItems(page.items.slice(0,3));setTotal(page.total)}}).catch(()=>{if(active)setFailed(true)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}
  },[ready,session.phase==='signedIn'?session.userId:'',refresh]);
  if(!ready||(hideEmpty&&!loading&&!failed&&!items.length))return null;
- return <section className="panel notification-summary"><div className="section-heading"><h2><Bell size={17}/> Hatırlatmalar</h2><button className="text-button" onClick={onOpen}>Tümünü aç <ArrowRight size={14}/></button></div>{loading?<p>Hatırlatmalar yükleniyor…</p>:failed?<p>Hatırlatmalar yüklenemedi. Bildirimler ekranından tekrar dene.</p>:items.length?<><p className="section-description">{total} okunmamış · Gecikenler ve gelecek 30 gün.</p><ul>{items.map(item=><li key={`${item.kind}:${item.id}:${item.due}`}><span>{new Date(`${item.due}T12:00:00`).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><strong>{item.title}</strong></li>)}</ul></>:<p className="section-description">Yeni hatırlatma yok.</p>}</section>;
+ return <section className="panel notification-summary"><div className="section-heading"><h2><Bell size={17}/> {ui("Hatırlatmalar","Reminders")}</h2><button className="text-button" onClick={onOpen}>{ui("Tümünü aç","Open all")} <ArrowRight size={14}/></button></div>{loading?<p>{ui("Hatırlatmalar yükleniyor…","Loading reminders…")}</p>:failed?<p>{ui("Hatırlatmalar yüklenemedi. Bildirimler ekranından tekrar dene.","Could not load reminders. Try again in Notifications.")}</p>:items.length?<><p className="section-description">{total} {ui("okunmamış · Gecikenler ve gelecek 30 gün.","unread · Overdue and next 30 days.")}</p><ul>{items.map(item=><li key={`${item.kind}:${item.id}:${item.due}`}><span>{new Date(`${item.due}T12:00:00`).toLocaleDateString(dateLocale,{day:'numeric',month:'short'})}</span><strong>{item.title}</strong></li>)}</ul></>:<p className="section-description">{ui("Yeni hatırlatma yok.","No new reminders.")}</p>}</section>;
 }

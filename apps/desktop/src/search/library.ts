@@ -1,8 +1,9 @@
+import {ui} from '../ui/language';
 import type {TaskOwner} from '../tasks/client';
 import {quickTypes} from '../dashboard/preferences';
 import type {Link} from '../work/client';
 
-export const types:Record<string,string>={...quickTypes,finance:'Finans',practice:'Alışkanlık',file:'Dosya',folder:'Klasör',automation:'Otomasyon',assistant:'Sohbet'};
+export const types:Record<string,string>={...quickTypes,finance:ui("Finans","Finance"),practice:ui("Alışkanlık","Habit"),file:ui("Dosya","File"),folder:ui("Klasör","Folder"),automation:ui("Otomasyon","Automation"),assistant:ui("Sohbet","Chat")};
 export const routes:Record<string,string>={task:'Tasks',note:'Notes',project:'Projects',goal:'Goals',event:'Calendar',finance:'Finance',practice:'Habits',file:'Files',folder:'Files',automation:'Automations',assistant:'Assistant'};
 export type Life='active'|'archived'|'trashed';
 export type Row=Link&{title:string;route:string;date:string;tags:string[];pinned:boolean;collection:string;lifecycle:Life;links:Link[]};
@@ -93,6 +94,6 @@ export function tagged(current:string[],label:string,remove:boolean){
   const same=(v:string)=>v.toLocaleLowerCase('tr-TR')===label.toLocaleLowerCase('tr-TR');
   if(remove)return current.filter(v=>!same(v));
   if(current.some(same))return current;
-  if(current.length>=20)throw new Error('Etiket sınırına ulaşıldı.');
+  if(current.length>=20)throw new Error(ui("Etiket sınırına ulaşıldı.","Tag limit reached."));
   return [...current,label];
 }

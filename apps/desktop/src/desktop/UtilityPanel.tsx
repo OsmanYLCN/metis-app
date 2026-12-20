@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {Bell, Sparkles, Settings, X} from 'lucide-react';
 import {localCommit} from '../storage/localCommit';
@@ -29,7 +30,7 @@ export function InboxButton({owner,open,show}:{owner:TaskOwner|null;open:boolean
     refresh();
     return ()=>{++generation;clearTimeout(timer);clearInterval(interval);events.forEach(e=>window.removeEventListener(e,refresh))};
   },[projectRef,userId,open]);
-  const label=unread?'Bildirimler · '+unread+' okunmamış':'Bildirimler';
+  const label=unread?ui("Bildirimler · ","Notifications · ")+unread+ui(" okunmamış"," unread"):ui("Bildirimler","Notifications");
   return <button className="icon-button inbox-trigger" aria-label={label} title={label}
     aria-haspopup="dialog" aria-expanded={open} onClick={show}>
     <Bell size={18}/>{unread>0&&<b>{unread>99?'99+':unread}</b>}
@@ -45,14 +46,14 @@ export function UtilityPanel({assistant,settings,close,children}:{
     el.showModal();
     return ()=>el.close();
   },[]);
-  const title=assistant?'Asistan':'Bildirimler';
+  const title=assistant?ui("Asistan","Assistant"):ui("Bildirimler","Notifications");
   const Icon=assistant?Sparkles:Bell;
   return <dialog ref={ref} aria-label={title} className={'utility-panel '+(assistant?'assistant-drawer':'inbox-popup')}
     onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{if(e.target===ref.current)close()}}>
     <div className="utility-body">
-      <header><Icon size={18}/><h2>{title}</h2> {assistant&&<button className="icon-button" aria-label="Asistan ayarları" title="Asistan ayarları" onClick={settings}><Settings size={17}/></button>}
-        <button className="icon-button" aria-label="Kapat" onClick={close}><X size={18}/></button>
+      <header><Icon size={18}/><h2>{title}</h2> {assistant&&<button className="icon-button" aria-label={ui("Asistan ayarları","Assistant settings")} title={ui("Asistan ayarları","Assistant settings")} onClick={settings}><Settings size={17}/></button>}
+        <button className="icon-button" aria-label={ui("Kapat","Close")} onClick={close}><X size={18}/></button>
       </header>
       {children}
     </div>

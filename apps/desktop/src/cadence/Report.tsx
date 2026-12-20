@@ -1,3 +1,4 @@
+import {dateLocale,ui} from '../ui/language';
 import {ArrowDown,ArrowUp,SlidersHorizontal} from 'lucide-react';
 import {areas,build,dateLabel,names,reportDates,show,sum,type Area,type Row,type Save} from './journal';
 
@@ -15,7 +16,7 @@ export function Report({day,today,range,rows,days,save,busy}:Props){
   }
   return <>
     <div className="tr-line tr-tools">
-      <h2>{annual?'Yıllık':'Aylık'} rapor · {annual?from.slice(0,4):new Date(from+'T12:00:00Z').toLocaleDateString('tr-TR',{month:'long',year:'numeric'})}</h2>
+      <h2>{annual?ui("Yıllık","Yearly"):ui("Aylık","Monthly")} rapor · {annual?from.slice(0,4):new Date(from+'T12:00:00Z').toLocaleDateString(dateLocale,{month:'long',year:'numeric'})}</h2>
       <details className="jr-custom">
         <summary><SlidersHorizontal size={14}/> Raporu düzenle</summary>
         {[...active,...areas.filter(a=>!active.includes(a))].map((a,i)=>{
@@ -23,8 +24,8 @@ export function Report({day,today,range,rows,days,save,busy}:Props){
           return <div key={a} className="tr-line">
             <label><input type="checkbox" checked={on} disabled={busy||(on&&active.length===1)} onChange={()=>update(on?active.filter(k=>k!==a):[...active,a])}/> {names[a]}</label>
             {on&&<>
-              <button aria-label={names[a]+' yukarı'} className="tr-icon" disabled={!i||busy} onClick={()=>move(i,-1)}><ArrowUp size={14}/></button>
-              <button aria-label={names[a]+' aşağı'} className="tr-icon" disabled={i===active.length-1||busy} onClick={()=>move(i,1)}><ArrowDown size={14}/></button>
+              <button aria-label={names[a]+ui(" yukarı"," up")} className="tr-icon" disabled={!i||busy} onClick={()=>move(i,-1)}><ArrowUp size={14}/></button>
+              <button aria-label={names[a]+ui(" aşağı"," down")} className="tr-icon" disabled={i===active.length-1||busy} onClick={()=>move(i,1)}><ArrowDown size={14}/></button>
             </>}
           </div>
         })}
@@ -39,11 +40,11 @@ export function Report({day,today,range,rows,days,save,busy}:Props){
       const peak=Math.max(1,...points);
       return <article className="tr-row" key={a}>
         <div className="tr-line tr-tools"><h2>{names[a]}</h2>
-          <div className="tr-line"><strong>{show(total)}</strong><small>Önceki {show(past)} · Fark {total>past?'+':''}{show(total-past)}</small></div>
+          <div className="tr-line"><strong>{show(total)}</strong><small>{ui("Önceki","Previous")} {show(past)} · Fark {total>past?'+':''}{show(total-past)}</small></div>
         </div>
         <div className="jr-scroll"><div className="jr-bars" style={{gridTemplateColumns:'repeat('+(annual?12:Number(last.slice(8)))+',minmax(16px,1fr))'}}>
           {spans.map(({start},i)=>{
-            const label=annual?new Date(start+'T12:00:00Z').toLocaleDateString('tr-TR',{month:'short'}):start.slice(8);
+            const label=annual?new Date(start+'T12:00:00Z').toLocaleDateString(dateLocale,{month:'short'}):start.slice(8);
             const title=(annual?label:dateLabel(start))+' · '+show(points[i]);
             return <div key={start} title={title} role="img" aria-label={title}>
               <i style={{height:points[i]?Math.max(2,points[i]/peak*66):0}}/>
@@ -51,7 +52,7 @@ export function Report({day,today,range,rows,days,save,busy}:Props){
             </div>
           })}
         </div></div>
-        <details><summary>{annual?'Ay':'Gün'} bazında değerler</summary>
+        <details><summary>{annual?ui("Ay","Month"):ui("Gün","Day")} bazında değerler</summary>
           <div className="jr-totals">{spans.map(({start},i)=><span key={start}>{annual?start.slice(0,7):dateLabel(start)} · <strong>{show(points[i])}</strong></span>)}</div>
         </details>
       </article>

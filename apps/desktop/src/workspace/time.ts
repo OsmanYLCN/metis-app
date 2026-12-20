@@ -1,8 +1,9 @@
+import {ui} from '../ui/language';
 import {invokeLocal} from '../storage/localCommit';
 import {listTasks,type TaskOwner} from '../tasks/client';
 import {listEntries} from './client';
 
-export const modes={focus:'Pomodoro',watch:'Kronometre',countdown:'Geri sayım',manual:'Elle ekle'};
+export const modes={focus:ui('Pomodoro','Pomodoro'),watch:ui('Kronometre','Stopwatch'),countdown:ui('Geri sayım','Countdown'),manual:ui('Elle ekle','Manual entry')};
 export type Log={id:string;mode:keyof typeof modes;day:string;seconds:number;label:string;projectId:string;taskId:string};
 export const logs=(owner:TaskOwner,entry:Log|null=null,remove:string|null=null)=>invokeLocal('time_entries',{owner,entry,remove}) as Promise<Log[]>;
 export function day(date=new Date()){

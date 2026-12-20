@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import type {Task,TaskOwner} from './client';
 import {completeTask,getTask} from './client';
 import {getWork,saveWork,type TaskPlan,type Work,type Schedule} from '../work/client';
@@ -5,8 +6,18 @@ import type {Layout,Filters} from './TaskTools';
 
 export const blankPlan=():TaskPlan=>({startDate:'',status:'',group:'',checklist:[],attachments:[]});
 export const scheduleOf=(task:Task):Schedule=>({dueDate:task.dueDate??'',projectId:task.projectId??'',priority:task.priority});
-export const priorityNames=['Normal','Düşük','Yüksek','Kritik'];
+export const priorityNames=['Normal',ui('Düşük','Low'),ui('Yüksek','High'),ui('Kritik','Critical')];
 export const lanes={todo:'Yapılacak',doing:'Devam ediyor',blocked:'Bekliyor',done:'Tamamlandı'};
+// Saved filters and batch mutations use the original lane values.
+export function laneLabel(value:string){
+  switch(value){
+    case lanes.todo:return ui(value,'To do');
+    case lanes.doing:return ui(value,'In progress');
+    case lanes.blocked:return ui(value,'Waiting');
+    case lanes.done:return ui(value,'Completed');
+    default:return value;
+  }
+}
 export const stageName=(t:Task)=>t.completed?lanes.done:t.planning?.status||lanes[t.planning?.stage as keyof typeof lanes]||lanes.todo;
 export function dayKey(d:Date){
   return [String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {Search} from 'lucide-react';
 import {device,providers} from './device';
 import {categories,recipes,summary,search,interpret} from './tools';
@@ -10,7 +11,7 @@ import {loginStore} from '../identity/login';import {loginSettings} from '../ide
 import {call,id,status,answer,label,route,type Ref,type Context,type Turn,type Thread,type Action} from './client';
 export function AssistantView({onAccount,navigate,initialId=""}:{initialId?:string;onAccount:()=>void;navigate:(s:string)=>void}){
  const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
- if(!window.__TAURI__||s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><Sparkles size={32}/><h2>Asistan alanın için giriş yap.</h2><p>Sohbetlerin bu cihazdaki hesabında saklanır.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
+ if(!window.__TAURI__||s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><Sparkles size={32}/><h2>Asistan alanın için giriş yap.</h2><p>Sohbetlerin bu cihazdaki hesabında saklanır.</p><button className="primary-button" onClick={onAccount}>{ui("Hesabıma git","My account")}</button></section>;
  const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <AssistantBoard key={owner.projectRef+owner.userId} owner={owner} navigate={navigate} initialId={initialId}/>;
 }
 export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;owner:TaskOwner;navigate:(s:string)=>void}){
@@ -88,7 +89,7 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
    if(!attaching||!query.trim())return;
    setFinding(true);
    const timer=setTimeout(()=>void search(owner,query,kind,allow,searchOffset)
-    .then(v=>{if(live){setResults(v.items);setSearchMore(v.hasMore);if(!v.items.length)setLookup('Eşleşen kayıt bulunamadı.')}})
+    .then(v=>{if(live){setResults(v.items);setSearchMore(v.hasMore);if(!v.items.length)setLookup(ui("Eşleşen kayıt bulunamadı.","No matching records."))}})
     .catch(e=>{if(live)setLookup(e.message)}).finally(()=>{if(live)setFinding(false)}),250);
    return()=>{live=false;clearTimeout(timer)};
  },[owner.projectRef,owner.userId,query,kind,searchOffset,allow,attaching]);
@@ -101,7 +102,7 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
  async function run(fn:()=>Promise<void>){
    if(lock.current)return;
    lock.current=true;setBusy(true);setError('');setNotice('');
-   try{await fn()}catch(e){if(alive.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}
+   try{await fn()}catch(e){if(alive.current)setError(e instanceof Error?e.message:ui("İşlem tamamlanamadı.","Could not complete the action."))}
    finally{lock.current=false;if(alive.current){setBusy(false);setPending('')}}
  }
  async function complete(t:Thread,turn:Turn){
@@ -164,7 +165,7 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
    });
  }
  async function draftFrom(segment:string,t:Turn,kind:'task'|'note'){
-   if(actionDraft&&!await confirmAction('Açık işlem taslağından vazgeçilsin mi?','Taslağı sil'))return;
+   if(actionDraft&&!await confirmAction('Açık işlem taslağından vazgeçilsin mi?',ui("Taslağı sil","Delete draft")))return;
    setAttaching(false);setReview(false);
    setActionDraft({segment,turnId:t.id,kind,title:Array.from(t.prompt.replace(/[\u0000-\u001f\u007f]/g,' ')).slice(0,200).join('').trim(),body:t.reply,consent:false});
  }
@@ -176,38 +177,38 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
    <div className="chat-feed" role="log" aria-label="Mesaj geçmişi" ref={feed}>
      {hideHistory&&segments.some(t=>t.payload.turns.some(r=>!newIds.has(r.id)))&&<button type="button" className="text-button chat-earlier" disabled={disabled} onClick={()=>{hide(false);requestAnimationFrame(scrollDown)}}>Geçmişi göster</button>}
      {!hideHistory&&older.length>0&&<button className="text-button chat-earlier" disabled={disabled} onClick={()=>void loadOlder()}>Önceki mesajları göster</button>}
-     {loading?<p className="chat-wait">Geçmiş açılıyor…</p>:loadError?<p role="alert">{loadError} <button className="text-button" onClick={()=>setRefresh(n=>n+1)}>Tekrar dene</button></p>:
+     {loading?<p className="chat-wait">Geçmiş açılıyor…</p>:loadError?<p role="alert">{loadError} <button className="text-button" onClick={()=>setRefresh(n=>n+1)}>{ui("Tekrar dene","Try again")}</button></p>:
        !turns.length?<div className="chat-welcome">
          <Sparkles size={32} strokeWidth={1.45}/>
          <h3>Hoş geldin</h3>
          <p>Bugün sana nasıl yardımcı olabilirim?</p>
          <div className="ai-recipes">
-           <button disabled={disabled} onClick={()=>prepare(recipes.plan,allow.includes('task')?'task':undefined)}>Günümü planla</button>
-           <button disabled={disabled} onClick={()=>prepare(recipes.task)}>Görev hazırla</button>
-           {allow.includes('note')&&<button disabled={disabled} onClick={()=>prepare(recipes.note,'note')}>Not özetle</button>}
+           <button disabled={disabled} onClick={()=>prepare(recipes.plan,allow.includes('task')?'task':undefined)}>{ui("Günümü planla","Plan my day")}</button>
+           <button disabled={disabled} onClick={()=>prepare(recipes.task)}>{ui("Görev hazırla","Prepare task")}</button>
+           {allow.includes('note')&&<button disabled={disabled} onClick={()=>prepare(recipes.note,'note')}>{ui("Not özetle","Summarize note")}</button>}
          </div>
        </div>:turns.map(({segment,turn:t})=>
        <article className="chat-turn" data-segment={segment.id} key={segment.id+t.id}>
          <div className="chat-question"><p>{t.prompt}</p>
-           {t.context.length>0&&<details><summary>{t.context.length} kayıt</summary>
+           {t.context.length>0&&<details><summary>{t.context.length} {ui("kayıt","items")}</summary>
              {t.context.map(c=><div key={c.kind+c.id}><button className="text-button" onClick={()=>navigate(route(c))}>{c.title}</button><pre>{c.text}</pre></div>)}
            </details>}
          </div>
          <div className="chat-answer">
-           <small><Sparkles size={14}/> Metis{segment.payload.archived?' · Arşiv':''}{t.provider==='demo'?' · Demo':' · '+(t.model||providers[t.provider])} · {new Date(t.at).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small>
+           <small><Sparkles size={14}/> Metis{segment.payload.archived?ui(" · Arşiv"," · Archive"):''}{t.provider==='demo'?' · Demo':' · '+(t.model||providers[t.provider])} · {new Date(t.at).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small>
            {t.state==='done'?<>
              <p>{t.reply}</p>
              {t.truncated&&<small>Yanıt sınıra ulaştığı için eksik olabilir.</small>}
              <div className="chat-tools">
-               <button className="icon-button" title="Yanıtı kopyala" aria-label="Yanıtı kopyala" onClick={()=>void navigator.clipboard.writeText(t.reply).then(()=>setNotice('Yanıt kopyalandı.')).catch(()=>setError('Kopyalanamadı.'))}><Copy size={15}/></button>
+               <button className="icon-button" title={ui("Yanıtı kopyala","Copy reply")} aria-label={ui("Yanıtı kopyala","Copy reply")} onClick={()=>void navigator.clipboard.writeText(t.reply).then(()=>setNotice('Yanıt kopyalandı.')).catch(()=>setError('Kopyalanamadı.'))}><Copy size={15}/></button>
                {!segment.payload.archived&&(['task','note'] as const).map(k=><button key={k} className="text-button" disabled={busy||segment.payload.actions?.some(a=>a.turnId===t.id&&a.kind===k)} onClick={()=>draftFrom(segment.id,t,k)}>{k==='task'?'Göreve dönüştür':'Nota dönüştür'}</button>)}
              </div>
              {segment.payload.actions?.filter(a=>a.turnId===t.id).map(a=><details className="assistant-action-receipt" key={a.kind}>
-               <summary>{label(a.kind)} oluşturuldu · {a.title}</summary><pre>{a.body}</pre>
+               <summary>{label(a.kind)} {ui("oluşturuldu ·","created ·")} {a.title}</summary><pre>{a.body}</pre>
                <button className="text-button" onClick={()=>navigate(route({kind:a.kind,id:a.targetId}))}>Oluşturulan kaydı aç</button>
              </details>)}
-           </>:pending===t.id?<p>Yanıt hazırlanıyor…</p>:<>
-             <p>Yanıt henüz alınamadı. Mesajın kaydedildi.</p>
+           </>:pending===t.id?<p>{ui("Yanıt hazırlanıyor…","Preparing reply…")}</p>:<>
+             <p>{ui("Yanıt henüz alınamadı. Mesajın kaydedildi.","No response yet. Your message was saved.")}</p>
              {t.provider==='personal'||t.provider==='ollama'?
                <button className="text-button" disabled={busy||!!prompt} onClick={()=>{setPrompt(t.prompt);setNotice('Metni taslağa aldım. Ekleri tekrar seç. Önceki istek işlenmiş olabilir.')}}>Metni taslağa al</button>:
                <button className="text-button" disabled={busy} onClick={()=>void run(()=>complete(segment,t))}>{t.provider==='demo'?'Demo yanıtını tamamla':'Aynı isteğin sonucunu kontrol et'}</button>}
@@ -216,15 +217,15 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
        </article>)}
    </div>
    <div className="chat-footer">
-     {error&&<div role="alert" className="workspace-error">{error} <button className="text-button" disabled={busy} onClick={()=>{setRefs([...refs]);setRefresh(n=>n+1);setError('')}}>Yenile</button></div>}
+     {error&&<div role="alert" className="workspace-error">{error} <button className="text-button" disabled={busy} onClick={()=>{setRefs([...refs]);setRefresh(n=>n+1);setError('')}}>{ui("Yenile","Refresh")}</button></div>}
      {notice&&<small role="status">{notice}</small>}
- {actionDraft&&<form className="panel assistant-action-editor" onSubmit={e=>{e.preventDefault();void applyDraft();}}><h3>{actionDraft.kind==='task'?'Görev oluşturma önizlemesi':'Not oluşturma önizlemesi'}</h3><p>Yalnızca aşağıdaki başlık ve içerikle yeni bir kayıt oluşturulur. Var olan kayıtlar değiştirilmez. Yanıttaki talimatlar çalıştırılmaz.</p><fieldset disabled={busy}><label>Oluşacak başlık<input maxLength={200} required value={actionDraft.title} onChange={e=>setActionDraft({...actionDraft,title:e.target.value,consent:false})}/></label><label>Oluşacak içerik<textarea rows={6} maxLength={6000} value={actionDraft.body} onChange={e=>setActionDraft({...actionDraft,body:e.target.value,consent:false})}/></label><label className="workspace-check"><input type="checkbox" checked={actionDraft.consent} onChange={e=>setActionDraft({...actionDraft,consent:e.target.checked})}/> İncelediğim başlık ve içerikle bu kaydın oluşturulmasını onaylıyorum.</label><div className="work-actions"><button className="primary-button" type="submit" disabled={!actionDraft.consent||!actionDraft.title.trim()}>Onayla ve oluştur</button><button className="secondary-button" type="button" onClick={()=>setActionDraft(null)}>Vazgeç</button></div></fieldset></form>}
+ {actionDraft&&<form className="panel assistant-action-editor" onSubmit={e=>{e.preventDefault();void applyDraft();}}><h3>{actionDraft.kind==='task'?'Görev oluşturma önizlemesi':'Not oluşturma önizlemesi'}</h3><p>Yalnızca aşağıdaki başlık ve içerikle yeni bir kayıt oluşturulur. Var olan kayıtlar değiştirilmez. Yanıttaki talimatlar çalıştırılmaz.</p><fieldset disabled={busy}><label>Oluşacak başlık<input maxLength={200} required value={actionDraft.title} onChange={e=>setActionDraft({...actionDraft,title:e.target.value,consent:false})}/></label><label>Oluşacak içerik<textarea rows={6} maxLength={6000} value={actionDraft.body} onChange={e=>setActionDraft({...actionDraft,body:e.target.value,consent:false})}/></label><label className="workspace-check"><input type="checkbox" checked={actionDraft.consent} onChange={e=>setActionDraft({...actionDraft,consent:e.target.checked})}/> İncelediğim başlık ve içerikle bu kaydın oluşturulmasını onaylıyorum.</label><div className="work-actions"><button className="primary-button" type="submit" disabled={!actionDraft.consent||!actionDraft.title.trim()}>Onayla ve oluştur</button><button className="secondary-button" type="button" onClick={()=>setActionDraft(null)}>{ui("Vazgeç","Cancel")}</button></div></fieldset></form>}
      {!actionDraft&&<form className="chat-form" onSubmit={e=>{e.preventDefault();void send()}}>
        {attaching&&<div className="chat-options">
          <div className="ai-recipes">
-           <button type="button" disabled={disabled} onClick={()=>prepare(recipes.plan,allow.includes('task')?'task':undefined)}>Günümü planla</button>
-           <button type="button" disabled={disabled} onClick={()=>prepare(recipes.task)}>Görev hazırla</button>
-           {allow.includes('note')&&<button type="button" disabled={disabled} onClick={()=>prepare(recipes.note,'note')}>Not özetle</button>}
+           <button type="button" disabled={disabled} onClick={()=>prepare(recipes.plan,allow.includes('task')?'task':undefined)}>{ui("Günümü planla","Plan my day")}</button>
+           <button type="button" disabled={disabled} onClick={()=>prepare(recipes.task)}>{ui("Görev hazırla","Prepare task")}</button>
+           {allow.includes('note')&&<button type="button" disabled={disabled} onClick={()=>prepare(recipes.note,'note')}>{ui("Not özetle","Summarize note")}</button>}
            {allow.includes('file')&&<button type="button" disabled={disabled} onClick={()=>prepare(recipes.file,'file')}>Belge incele</button>}
            {allow.includes('week')&&<button type="button" disabled={disabled} onClick={()=>include('week')}>Haftayı değerlendir</button>}
            {allow.includes('finance')&&<button type="button" disabled={disabled} onClick={()=>include('finance')}>Finansı incele</button>}
@@ -232,22 +233,22 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
          </div>
          {!!allowed.length&&<>
          <div className="assistant-search">
-           <label>Kayıt türü<select disabled={disabled} value={kind} onChange={e=>{setKind(e.target.value as Ref['kind']);setSearchOffset(0)}}>
+           <label>{ui("Kayıt türü","Item type")}<select disabled={disabled} value={kind} onChange={e=>{setKind(e.target.value as Ref['kind']);setSearchOffset(0)}}>
              {allowed.map(k=><option key={k} value={k}>{label(k)}</option>)}
            </select></label>
-           <label>Kayıt ara<input autoFocus type="search" maxLength={100} disabled={disabled} placeholder="Örn. bu haftaki görevlerim" value={query} onChange={e=>{setQuery(e.target.value);setSearchOffset(0)}}/></label>
+           <label>{ui("Kayıt ara","Find a record")}<input autoFocus type="search" maxLength={100} disabled={disabled} placeholder="Örn. bu haftaki görevlerim" value={query} onChange={e=>{setQuery(e.target.value);setSearchOffset(0)}}/></label>
          </div>
-         {query&&<small>{label(interpret(query,kind).kind)} · {finding?'Aranıyor…':lookup||'Eklemek için bir kayıt seç.'}</small>}
+         {query&&<small>{label(interpret(query,kind).kind)} · {finding?ui("Aranıyor…","Searching…"):lookup||'Eklemek için bir kayıt seç.'}</small>}
          {interpret(query,kind).kind==='file'&&<small> Yalnızca Dosyalar’da metni çıkarılmış belgeler eklenebilir.</small>}
          <div className="assistant-results">{results.map(r=>
            <div className="ai-result" key={r.kind+r.id}><button type="button" disabled={disabled||refs.length>=5||refs.some(v=>v.kind===r.kind&&v.id===r.id)}
              onClick={()=>{setRefs([...refs,{kind:r.kind,id:r.id}]);setAttaching(false);input.current?.focus()}}>
              {label(r.kind)} · {r.title} <Plus size={14}/>
-           </button><button type="button" disabled={disabled} aria-label={r.title+' kaydını aç'} onClick={()=>navigate(route(r))}>Aç</button></div>)}
+           </button><button type="button" disabled={disabled} aria-label={r.title+ui(" kaydını aç"," open record")} onClick={()=>navigate(route(r))}>{ui("Aç","Open")}</button></div>)}
          </div>
          {(searchOffset>0||searchMore)&&<div className="work-actions">
-           <button type="button" className="text-button" disabled={!searchOffset} onClick={()=>setSearchOffset(n=>n-50)}>Önceki</button>
-           <button type="button" className="text-button" disabled={!searchMore} onClick={()=>setSearchOffset(n=>n+50)}>Sonraki</button>
+           <button type="button" className="text-button" disabled={!searchOffset} onClick={()=>setSearchOffset(n=>n-50)}>{ui("Önceki","Previous")}</button>
+           <button type="button" className="text-button" disabled={!searchMore} onClick={()=>setSearchOffset(n=>n+50)}>{ui("Sonraki","Next")}</button>
          </div>}
          <small>Görevler son güne, etkinlikler başlangıca, not ve projeler son güncellemeye göre aranır. En fazla 5 kayıt ekleyebilirsin. Her kaydın ilk 3.000 karakteri mesajla saklanır.</small></>}
        </div>}
@@ -258,7 +259,7 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
          {context?.items.map(c=><div key={c.kind+c.id}><strong>{c.title}</strong><pre>{c.text}</pre></div>)}
          {previous.map(t=><div key={t.id}><strong>Önceki mesajlaşma</strong><pre>{t.prompt+'\n\n'+t.reply}</pre></div>)}
          <div className="work-actions">
-           <button className="secondary-button" type="button" disabled={disabled} onClick={()=>setReview(false)}>Vazgeç</button>
+           <button className="secondary-button" type="button" disabled={disabled} onClick={()=>setReview(false)}>{ui("Vazgeç","Cancel")}</button>
            <button className="primary-button" type="button" disabled={disabled||!context} onClick={()=>void send(true)}>Onayla ve gönder</button>
          </div>
        </div>}
@@ -269,7 +270,7 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
          </button>)}</div>}
        {prompt.trim()&&!review&&!attaching&&!!allowed.length&&<button className="text-button ai-find" disabled={disabled} type="button" onClick={find}><Search size={14}/> Mesajı kayıtlarımda ara</button>}
        <div className="chat-input">
-         <button type="button" className="icon-button" title="Kayıt ekle" aria-label="Kayıt ekle" aria-expanded={attaching} disabled={disabled}
+         <button type="button" className="icon-button" title={ui("Kayıt ekle","Add entry")} aria-label={ui("Kayıt ekle","Add entry")} aria-expanded={attaching} disabled={disabled}
            onClick={()=>{setReview(false);setAttaching(!attaching)}}>{attaching?<X size={18}/>:<Plus size={19}/>}</button>
          <textarea required aria-label="Mesajın" placeholder="Metis’e yaz…" maxLength={4000} ref={input} disabled={disabled} rows={1} value={prompt}
            onChange={e=>{setPrompt(e.target.value);setReview(false);setNotice('')}}
@@ -278,9 +279,9 @@ export function AssistantBoard({owner,navigate,initialId=""}:{initialId?:string;
                e.preventDefault();if(!e.repeat&&!review)void send();
              }
            }}/>
-         {pending?<button className="chat-submit" type="button" title="Beklemeyi durdur" aria-label="Beklemeyi durdur"
+         {pending?<button className="chat-submit" type="button" title={ui("Beklemeyi durdur","Stop waiting")} aria-label={ui("Beklemeyi durdur","Stop waiting")}
            onClick={()=>{request.current?.abort();setNotice('Bekleme durduruldu. İstek işlenmiş olabilir.')}}><Square size={14}/></button>:
-           <button className="chat-submit" type="submit" title="Gönder" aria-label="Gönder" disabled={disabled||!context||!prompt.trim()||review}><ArrowUp size={19}/></button>}
+           <button className="chat-submit" type="submit" title={ui("Gönder","Send")} aria-label={ui("Gönder","Send")} disabled={disabled||!context||!prompt.trim()||review}><ArrowUp size={19}/></button>}
        </div>
        <small className="chat-hint">{providers[provider]}{model&&' · '+model}{provider!=='demo'&&' · Onay gerekli'}{thread?.shared?' · Eşitleme açık':''}</small>
      </form>}

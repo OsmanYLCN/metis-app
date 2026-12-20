@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {desktopSessionReady} from '../desktop/session';
 import { useRef, useState } from 'react';
 
@@ -49,10 +50,10 @@ export function PortableBackup({owner,inspect}:{owner:TaskOwner;inspect:(value:R
     {preview && <div>
       <h4>Yeni veri alanı hazır</h4>
       <p>{preview.accounts} hesap · {preview.records} kayıt ve geçmiş satırı · {preview.pending} gönderim günlüğü kaydı.</p>
-      <p>{preview.damaged?'Mevcut veri alanı okunamıyor. Eski alan ayrı klasörde kalacak. Bu yedekle açarsan önceki alandaki diğer hesaplar yeni alanda görünmez.':'Bu cihazın veri alanı boş.'} Onayladığında Metis yeniden başlayacak ve bu hesabın kayıtları ile bekleyen işlemleri açılacak.</p>
+      <p>{preview.damaged?'Mevcut veri alanı okunamıyor. Eski alan ayrı klasörde kalacak. Bu yedekle açarsan önceki alandaki diğer hesaplar yeni alanda görünmez.':ui("Bu cihazın veri alanı boş.","This device has no local data.")} Onayladığında Metis yeniden başlayacak ve bu hesabın kayıtları ile bekleyen işlemleri açılacak.</p>
       <p>İnternet varsa eşitleme otomatik sürer. Aynı kayıtları iki cihazda eşzamanlı düzenlemek çakışma oluşturabilir.</p>
       <label>Onay için {confirmation} yaz<input autoComplete="off" disabled={busy} value={confirm} onChange={e => setConfirm(e.target.value)} /></label>
-      <div className="workspace-quick-links"><button className="secondary-button" disabled={busy} onClick={() => { setPreview(null); setConfirm(''); }}>Vazgeç</button>
+      <div className="workspace-quick-links"><button className="secondary-button" disabled={busy} onClick={() => { setPreview(null); setConfirm(''); }}>{ui("Vazgeç","Cancel")}</button>
         <button className="primary-button" disabled={busy || confirm !== confirmation} onClick={() => void run(async () => { await call('portable_activate', { ticket: preview.ticket,damaged:preview.damaged }); })}>Geri yükle ve yeniden başlat</button></div>
     </div>}
   </article>;

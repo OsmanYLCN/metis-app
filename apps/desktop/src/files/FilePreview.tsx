@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,useState} from 'react';
 import {File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo, Folder} from 'lucide-react';
 import type {TaskOwner} from '../tasks/client';
@@ -52,7 +53,7 @@ export function FilePreview({owner,id,file}:{owner:TaskOwner;id:string;file:File
     });
     return ()=>controller.abort();
   },[owner.projectRef,owner.userId,id,file]);
-  if(!result)return <small role="status">Önizleme hazırlanıyor…</small>;
+  if(!result)return <small role="status">{ui("Önizleme hazırlanıyor…","Preparing preview…")}</small>;
   if(result.error)return <small>{result.error}</small>;
   if(result.image)return <img className="library-image" alt={file.title} src={result.image}
     onError={()=>setResult({error:'Görsel önizlenemiyor.'})}/>;

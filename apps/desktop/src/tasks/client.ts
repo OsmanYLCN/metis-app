@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {invokeLocal} from '../storage/localCommit';
 import { storageMessage } from '../storage/localStorage';
 
@@ -27,9 +28,9 @@ async function invoke(command: string, args: Record<string, unknown>): Promise<u
     return await Promise.race([bridge(command, args), deadline]);
   }
   catch (error) {
-    if (error === 'timeout') throw new Error('İşlemin sonucu henüz alınamadı. Aynı işlemi tekrar dene veya listeyi yenile.');
+    if (error === 'timeout') throw new Error(ui("İşlemin sonucu henüz alınamadı. Aynı işlemi tekrar dene veya listeyi yenile.","No result yet. Retry the same action or refresh the list."));
     if (error === 'invalidInput') throw new Error('Görev başlığı 1–200 karakter olmalı; kontrol karakteri içermemeli.');
-    if (error === 'notFound') throw new Error('Görev bulunamadı. Listeyi yenile.');
+    if (error === 'notFound') throw new Error(ui("Görev bulunamadı. Listeyi yenile.","Task not found. Refresh the list."));
     if (error === 'recoveryRequired') throw new Error('Yedekten geri yükleme sonrası buluta gönderim duraklatıldı. Ayarlar → Veri ve yedekler ekranını aç.');
     if (error === 'conflict') throw new Error('Görev değişmiş veya eşitleniyor olabilir. Listeyi yenile ve güncel durumunu kontrol et.');
     if (isObject(error) && typeof error.storage === 'string') throw new Error(storageMessage(error.storage));
@@ -41,12 +42,12 @@ export async function listTasks(owner: TaskOwner, offset = 0, projectFilter: str
   if (!isObject(value) || !Array.isArray(value.items) || value.items.length > 100 || typeof value.hasMore !== 'boolean')
     throw new Error('Görev listesi okunamadı. Tekrar dene.');
   const items = value.items.map(parseTask);
-  if (new Set(items.map(task => task.id)).size !== items.length) throw new Error('Görev listesi doğrulanamadı.');
+  if (new Set(items.map(task => task.id)).size !== items.length) throw new Error(ui("Görev listesi doğrulanamadı.","Could not verify task list."));
   return { items, hasMore: value.hasMore };
 }
 export async function pendingCount(owner: TaskOwner): Promise<number> {
   const value = await invoke('outbox_count', { owner });
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new Error('Bekleyen kayıt sayısı okunamadı.');
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new Error(ui("Bekleyen kayıt sayısı okunamadı.","Could not load pending count."));
   return value;
 }
 export type CloudStatus = { taskId: string; phase: 'localOnly' | 'pendingCreate' | 'pendingRename' | 'pendingComplete' | 'pendingDelete' | 'sent' | 'conflict'; revision: number | null };
@@ -66,12 +67,12 @@ function parseDelivery(item: unknown): PendingDelivery {
     || !((item.kind === 'create' && item.expectedRevision === 0)
       || (item.kind === 'rename' && Number.isSafeInteger(item.expectedRevision) && (item.expectedRevision as number) > 0))
     || typeof item.title !== 'string' || !item.title.trim() || [...item.title].length > 200)
-    throw new Error('Bekleyen görev doğrulanamadı.');
+    throw new Error(ui("Bekleyen görev doğrulanamadı.","Could not verify the pending task."));
   return item as PendingDelivery;
 }
 export async function pendingDeliveries(owner: TaskOwner, after = 0): Promise<PendingDelivery[]> {
   const value = await invoke('outbox_pending', { owner, after });
-  if (!Array.isArray(value) || value.length > 100) throw new Error('Gönderim kuyruğu okunamadı.');
+  if (!Array.isArray(value) || value.length > 100) throw new Error(ui("Gönderim kuyruğu okunamadı.","Could not read queue."));
   const items = value.map(parseDelivery);
   if (items.some((item, index) => item.sequence <= (index ? items[index - 1].sequence : after)))
     throw new Error('Gönderim kuyruğu sırası doğrulanamadı.');
@@ -88,7 +89,7 @@ export async function beginLocalDelivery(owner: TaskOwner, taskId: string): Prom
   const item = await invoke('outbox_pending_for_task', { owner, taskId });
   if (item === null) return null;
   const parsed = parseDelivery(item);
-  if (parsed.taskId !== taskId) throw new Error('Bekleyen görev doğrulanamadı.');
+  if (parsed.taskId !== taskId) throw new Error(ui("Bekleyen görev doğrulanamadı.","Could not verify the pending task."));
   return beginQueuedDelivery(owner, parsed);
 }
 export async function confirmLocalDelivery(owner: TaskOwner, item: PendingDelivery, outcome: 'applied' | 'replayed', revision: number): Promise<void> {
@@ -140,7 +141,7 @@ export async function scheduledTasks(owner: TaskOwner, from: string, to: string)
 export type ProjectProgress = { projectId: string; total: number; completed: number; overdue: number };
 export async function projectProgress(owner: TaskOwner, today: string): Promise<ProjectProgress[]> {
   const value=await invoke('project_progress',{owner,today});
-  if(!Array.isArray(value)||value.length>200||value.some(item=>!isObject(item)||typeof item.projectId!=='string'||!/^[a-f0-9]{32}$/.test(item.projectId)||![item.total,item.completed,item.overdue].every(number=>Number.isSafeInteger(number)&&Number(number)>=0)||Number(item.completed)>Number(item.total))) throw new Error('Proje ilerlemesi okunamadı.');
+  if(!Array.isArray(value)||value.length>200||value.some(item=>!isObject(item)||typeof item.projectId!=='string'||!/^[a-f0-9]{32}$/.test(item.projectId)||![item.total,item.completed,item.overdue].every(number=>Number.isSafeInteger(number)&&Number(number)>=0)||Number(item.completed)>Number(item.total))) throw new Error(ui("Proje ilerlemesi okunamadı.","Could not load project progress."));
   return value as ProjectProgress[];
 }
 export async function renameTask(owner: TaskOwner, task: Task, title: string): Promise<Task> {

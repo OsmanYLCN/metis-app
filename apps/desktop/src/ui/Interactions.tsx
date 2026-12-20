@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode, type MouseEvent, type KeyboardEvent} from 'react';
 import {CircleAlert, CheckCircle2, X, type LucideIcon} from 'lucide-react';
 
@@ -15,12 +16,12 @@ export function showPopup(popup:Popup) {
   document.dispatchEvent(new CustomEvent('metis-popup',{detail:popup}));
 }
 
-export function confirmAction(message:string,accept='Devam et'):Promise<boolean> {
+export function confirmAction(message:string,accept=ui("Devam et","Continue")):Promise<boolean> {
   return new Promise(resolve=>showPopup({
-    label:'İşlemi onayla', kind:'confirm', cancel:()=>resolve(false),
+    label:ui("İşlemi onayla","Confirm action"), kind:'confirm', cancel:()=>resolve(false),
     content:close=><>
-      <h2>İşlemi onayla</h2><p>{message}</p>
-      <footer><button type="button" className="secondary-button" onClick={close}>İptal</button>
+      <h2>{ui("İşlemi onayla","Confirm action")}</h2><p>{message}</p>
+      <footer><button type="button" className="secondary-button" onClick={close}>{ui("İptal","Cancel")}</button>
         <button type="button" className="primary-button" onClick={()=>{resolve(true);close()}}>{accept}</button></footer>
     </>
   }));
@@ -98,11 +99,11 @@ function Feedback({notice,dismiss}:{notice:Notice;dismiss:Close}){
     if(!notice.undo||used.current)return;
     used.current=true;
     dismiss();
-    void Promise.resolve().then(notice.undo).catch(()=>notifyError('İşlem geri alınamadı. Kaydı kontrol et.'));
+    void Promise.resolve().then(notice.undo).catch(()=>notifyError(ui("İşlem geri alınamadı. Kaydı kontrol et.","Could not undo. Check the item.")));
   }
   useEffect(()=>{
-    if(hover||focus)return;
-    const timer=setTimeout(dismiss,notice.undo||notice.error?8000:3600);
+    if(hover||focus||notice.error)return;
+    const timer=setTimeout(dismiss,notice.undo?12000:4800);
     return ()=>clearTimeout(timer);
   },[hover,focus,notice,dismiss]);
   useEffect(()=>{
@@ -117,8 +118,8 @@ function Feedback({notice,dismiss}:{notice:Notice;dismiss:Close}){
   return <div className="metis-feedback" onPointerEnter={()=>setHover(true)} onPointerLeave={()=>setHover(false)}
     onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}>
     {notice.error?<CircleAlert size={17}/>:<CheckCircle2 size={17}/>}<span role={notice.error?'alert':'status'}>{notice.text}</span>
-    {notice.undo&&<button onClick={undo} title="Ctrl + Z">Geri al</button>}
-    <button onClick={dismiss} aria-label="İşlem bildirimini kapat"><X size={16}/></button>
+    {notice.undo&&<button onClick={undo} title="Ctrl + Z">{ui("Geri al","Undo")}</button>}
+    <button onClick={dismiss} aria-label={ui("İşlem bildirimini kapat","Dismiss notification")}><X size={16}/></button>
   </div>;
 }
 

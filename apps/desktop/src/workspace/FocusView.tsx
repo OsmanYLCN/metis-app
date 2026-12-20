@@ -1,3 +1,4 @@
+import {dateLocale,ui} from '../ui/language';
 import {useEffect,useRef,useState} from 'react';
 import {confirmAction,notify,notifyError} from '../ui/Interactions';
 import type {TaskOwner,Task} from '../tasks/client';
@@ -73,7 +74,7 @@ export function FocusView({owner,visible,project,open}:Props){
   if(clock.rest){change(null);notify('Mola bitti. Yeni bir tur başlatabilirsin.')}
   else void save({...clock.entry,seconds:clock.limit},null,true);
  },[clock,done,failed]);
- if(!visible)return clock?<button className="clock-return secondary-button" onClick={open}>{failed?'Kaydı dene':clock.rest?'Mola':'Odak'} · {duration(clock.entry.mode==='watch'?seconds:clock.limit-seconds)}</button>:null;
+ if(!visible)return clock?<button className="clock-return secondary-button" onClick={open}>{failed?'Kaydı dene':clock.rest?ui("Mola","Break"):ui("Odak","Focus")} · {duration(clock.entry.mode==='watch'?seconds:clock.limit-seconds)}</button>:null;
  const task=tasks.find(t=>t.id===tid);
  const name=(id:string)=>projects.find(p=>p.id===id)?.title||'Eski proje';
  function begin(){
@@ -83,7 +84,7 @@ export function FocusView({owner,visible,project,open}:Props){
  }
  const week=Array.from({length:7},(_,i)=>{
   const d=new Date();d.setDate(d.getDate()+i-6-weeksAgo*7);
-  return {day:day(d),title:d.toLocaleDateString('tr-TR',{weekday:'short'}),seconds:total(items.filter(l=>l.day===day(d)))};
+  return {day:day(d),title:d.toLocaleDateString(dateLocale,{weekday:'short'}),seconds:total(items.filter(l=>l.day===day(d)))};
  });
  const peak=Math.max(1,...week.map(d=>d.seconds));
  const stats=(field:'projectId'|'taskId')=>Array.from(new Set(items.map(l=>l[field]).filter(Boolean))).map(id=>{
@@ -92,34 +93,34 @@ export function FocusView({owner,visible,project,open}:Props){
  }).sort((a,b)=>b.seconds-a.seconds);
  return <section className="productivity">
  <div className={full?'clock-stage immersive':'clock-stage'}>
- <button className="text-button" onClick={()=>setFull(!full)}>{full?'Odaktan çık · Esc':'Odak modu'}</button>
- {clock?<><strong>{clock.rest?'Mola':clock.entry.label}</strong>
+ <button className="text-button" onClick={()=>setFull(!full)}>{full?ui("Odaktan çık · Esc","Exit focus · Esc"):ui("Odak modu","Focus mode")}</button>
+ {clock?<><strong>{clock.rest?ui("Mola","Break"):clock.entry.label}</strong>
  <output aria-live="off">{duration(clock.entry.mode==='watch'?seconds:clock.limit-seconds)}</output>
  <div className="c2-row">
- {!done&&<button disabled={busy} className="secondary-button" onClick={()=>change({...clock,start:clock.start?0:Date.now(),elapsed:elapsed(clock,Date.now())})}>{clock.start?'Duraklat':'Sürdür'}</button>}
+ {!done&&<button disabled={busy} className="secondary-button" onClick={()=>change({...clock,start:clock.start?0:Date.now(),elapsed:elapsed(clock,Date.now())})}>{clock.start?ui("Duraklat","Pause"):ui("Sürdür","Resume")}</button>}
  {!clock.rest&&<button disabled={busy||!seconds} className="primary-button" onClick={()=>void save({...clock.entry,seconds})}>{failed?'Tekrar kaydet':'Bitir ve kaydet'}</button>}
- <button disabled={busy} className="text-button" onClick={async()=>{if(clock.rest||await confirmAction('Bu süre kaydedilmeden silinsin mi?','Sıfırla')){if(!saving.current&&current.current===clock)change(null)}}}>{clock.rest?'Molayı bitir':'Sıfırla'}</button>
+ <button disabled={busy} className="text-button" onClick={async()=>{if(clock.rest||await confirmAction('Bu süre kaydedilmeden silinsin mi?',ui("Sıfırla","Reset"))){if(!saving.current&&current.current===clock)change(null)}}}>{clock.rest?'Molayı bitir':ui("Sıfırla","Reset")}</button>
  </div></>:<>
  <div className="c2-row">{(Object.keys(modes) as Log['mode'][]).map(m=><button className="text-button" key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{modes[m]}</button>)}</div>
  <form onSubmit={e=>{e.preventDefault();begin()}}>
  <div className="c2-row">
- <label>Proje<select value={pid} onChange={e=>{setPid(e.target.value);setTid('')}}><option value="">Projesiz</option>{projects.map(p=><option value={p.id} key={p.id}>{p.title}</option>)}</select></label>
- <label>Görev<select value={tid} onChange={e=>{setTid(e.target.value);const t=tasks.find(t=>t.id===e.target.value);if(t)setPid(t.projectId||'')}}><option value="">Görevsiz</option>{tasks.filter(t=>!pid||t.projectId===pid).map(t=><option value={t.id} key={t.id}>{t.title}</option>)}</select></label>
- <label>Açıklama<input placeholder="İsteğe bağlı" maxLength={200} value={label} onChange={e=>setLabel(e.target.value)}/></label>
+ <label>{ui("Proje","Project")}<select value={pid} onChange={e=>{setPid(e.target.value);setTid('')}}><option value="">{ui("Projesiz","No project")}</option>{projects.map(p=><option value={p.id} key={p.id}>{p.title}</option>)}</select></label>
+ <label>{ui("Görev","Task")}<select value={tid} onChange={e=>{setTid(e.target.value);const t=tasks.find(t=>t.id===e.target.value);if(t)setPid(t.projectId||'')}}><option value="">Görevsiz</option>{tasks.filter(t=>!pid||t.projectId===pid).map(t=><option value={t.id} key={t.id}>{t.title}</option>)}</select></label>
+ <label>{ui("Açıklama","Description")}<input placeholder="İsteğe bağlı" maxLength={200} value={label} onChange={e=>setLabel(e.target.value)}/></label>
  </div><div className="c2-row">
- {mode==='manual'&&<label>Tarih<input type="date" required max={day()} value={date} onChange={e=>setDate(e.target.value)}/></label>}
+ {mode==='manual'&&<label>{ui("Tarih","Date")}<input type="date" required max={day()} value={date} onChange={e=>setDate(e.target.value)}/></label>}
  {mode!=='watch'&&<label>Süre (dk)<input type="number" required min={1} max={1440} value={minutes||''} onChange={e=>setMinutes(+e.target.value)}/></label>}
  {mode==='focus'&&<label>Mola (dk)<input type="number" required min={0} max={60} value={pause} onChange={e=>setPause(+e.target.value)}/></label>}
  <button disabled={busy} className="primary-button">{mode==='manual'?'Süreyi kaydet':'Başlat'}</button></div>
  </form></>}
  </div>
  <div className="c2-row"><button className="text-button" onClick={()=>setWeeksAgo(weeksAgo+1)}>← Önceki hafta</button><button className="text-button" disabled={!weeksAgo} onClick={()=>setWeeksAgo(0)}>Bugüne dön</button><button className="text-button" disabled={!weeksAgo} onClick={()=>setWeeksAgo(weeksAgo-1)}>Sonraki hafta →</button></div>
- <h3>{weeksAgo?week[0].day+' – '+week[6].day:'Bugün · '+duration(week[6].seconds)+'　 Son 7 gün'} · {duration(week.reduce((n,d)=>n+d.seconds,0))}</h3>
+ <h3>{weeksAgo?week[0].day+' – '+week[6].day:ui("Bugün · ","Today · ")+duration(week[6].seconds)+ui("　 Son 7 gün","　 Last 7 days")} · {duration(week.reduce((n,d)=>n+d.seconds,0))}</h3>
  <div className="clock-week">{week.map(d=><div key={d.day} title={d.day}>{duration(d.seconds)}<i style={{height:2+72*d.seconds/peak}}/>{d.title}</div>)}</div>
- {(['projectId','taskId'] as const).map(field=><details key={field}><summary>{field==='projectId'?'Proje':'Görev'} toplamları · Tüm zamanlar</summary>{stats(field).map(s=><div className="c2-line" key={s.id}>{s.title}<b>{duration(s.seconds)}</b></div>)}</details>)}
+ {(['projectId','taskId'] as const).map(field=><details key={field}><summary>{field==='projectId'?ui("Proje","Project"):ui("Görev","Task")} toplamları · Tüm zamanlar</summary>{stats(field).map(s=><div className="c2-line" key={s.id}>{s.title}<b>{duration(s.seconds)}</b></div>)}</details>)}
  <h3>Geçmiş · Bu cihaz</h3>
- {!items.length&&<p>Henüz çalışma kaydı yok.</p>}
- {items.slice(0,limit).map(l=><div className="c2-line" key={l.id}><span>{l.day} · {modes[l.mode]} · {l.label}</span><b>{duration(l.seconds)}</b><button disabled={busy} className="text-button" onClick={async()=>{if(await confirmAction('Süre kaydı silinsin mi?','Sil'))void save(null,l.id)}}>Sil</button></div>)}
- {items.length>limit&&<button className="text-button" onClick={()=>setLimit(limit+20)}>Daha fazla göster</button>}
+ {!items.length&&<p>{ui("Henüz çalışma kaydı yok.","No work sessions yet.")}</p>}
+ {items.slice(0,limit).map(l=><div className="c2-line" key={l.id}><span>{l.day} · {modes[l.mode]} · {l.label}</span><b>{duration(l.seconds)}</b><button disabled={busy} className="text-button" onClick={async()=>{if(await confirmAction('Süre kaydı silinsin mi?',ui("Sil","Delete")))void save(null,l.id)}}>{ui("Sil","Delete")}</button></div>)}
+ {items.length>limit&&<button className="text-button" onClick={()=>setLimit(limit+20)}>{ui("Daha fazla göster","Show more")}</button>}
  </section>
 }

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useState} from 'react';
 import {Bookmark, X,CalendarRange} from 'lucide-react';
 import {preferences,update,types,type Criteria,empty} from './library';
@@ -21,27 +22,27 @@ export function SearchTools({owner,value,change}:{owner:TaskOwner;value:Criteria
         if(index<0)p.saved.unshift(value);else p.saved.splice(index,1);
       });
       setSaved(p.saved);setError('');window.dispatchEvent(new Event('metis-saved-searches'));
-    }catch{setError('Arama bu cihaza kaydedilemedi.')}
+    }catch{setError(ui("Arama bu cihaza kaydedilemedi.","Could not save this search on the device."))}
   }
   return <div className="lib-search-tools">
     <div className="lib-line">
       <CalendarRange size={16} aria-hidden/>
-      <input aria-label="Başlangıç tarihi" type="date" value={from} max={to||undefined} onChange={e=>change({...value,from:e.target.value})}/>
+      <input aria-label={ui("Başlangıç tarihi","Start date")} type="date" value={from} max={to||undefined} onChange={e=>change({...value,from:e.target.value})}/>
       <span>–</span>
-      <input aria-label="Bitiş tarihi" type="date" value={to} min={from||undefined} onChange={e=>change({...value,to:e.target.value})}/>
+      <input aria-label={ui("Bitiş tarihi","End date")} type="date" value={to} min={from||undefined} onChange={e=>change({...value,to:e.target.value})}/>
       <button className="text-button" disabled={invalid||(!query.trim()&&!from&&!to&&kind==='all')||current<0&&saved.length>=30} onClick={()=>save(current)}>
-        <Bookmark size={15} fill={current>=0?'currentColor':'none'}/>{current>=0?'Kaydı kaldır':'Aramayı kaydet'}
+        <Bookmark size={15} fill={current>=0?'currentColor':'none'}/>{current>=0?ui("Kaydı kaldır","Remove item"):ui("Aramayı kaydet","Save search")}
       </button>
-      <button className="text-button" onClick={()=>change(empty)}>Temizle</button>
+      <button className="text-button" onClick={()=>change(empty)}>{ui("Temizle","Clear")}</button>
     </div>
-    <small>{invalid?'Başlangıç tarihi bitişten sonra olamaz.':'Takvimde etkinlik günü, finansta işlem günü, diğerlerinde son güncelleme. Tarihsiz kayıtlar tarih filtresinde gösterilmez.'}</small>
-    {saved.length>0&&<div className="lib-saved lib-line" aria-label="Kaydedilmiş aramalar">
+    <small>{invalid?ui("Başlangıç tarihi bitişten sonra olamaz.","Start date cannot be after end date."):'Takvimde etkinlik günü, finansta işlem günü, diğerlerinde son güncelleme. Tarihsiz kayıtlar tarih filtresinde gösterilmez.'}</small>
+    {saved.length>0&&<div className="lib-saved lib-line" aria-label={ui("Kaydedilmiş aramalar","Saved searches")}>
       {saved.map((c,i)=>{
         const title=[c.query,types[c.kind],c.from||c.to?[c.from||'…',c.to||'…'].join(' – '):''].filter(Boolean).join(' · ');
-        return <span key={i}><button title={title} onClick={()=>change(c)}>{title}</button><button aria-label={title+' aramasını kaldır'} onClick={()=>save(i)}><X size={13}/></button></span>
+        return <span key={i}><button title={title} onClick={()=>change(c)}>{title}</button><button aria-label={title+ui(" aramasını kaldır"," remove search")} onClick={()=>save(i)}><X size={13}/></button></span>
       })}
     </div>}
-    {saved.length>=30&&<small>30 arama kaydettin. Yeni bir arama için birini kaldır.</small>}
+    {saved.length>=30&&<small>{ui("30 arama kaydettin. Yeni bir arama için birini kaldır.","You have 30 saved searches. Remove one to save another.")}</small>}
     {error&&<p role="alert">{error}</p>}
   </div>
 }

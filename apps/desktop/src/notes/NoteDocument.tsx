@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {CustomGrid} from './CustomGrid';
 import {decode,encode,markdown,type Grid} from './grid';
 import {notifyError} from '../ui/Interactions';
@@ -15,9 +16,9 @@ import {call,type Note,type NoteRecord} from './client';
 import {WritingSurface,type Mode} from './WritingSurface';
 
 type Props={pages:Item[];reload:()=>void;open:(id:string)=>void;child:(id:string,collection:string,folder:string)=>void;owner:TaskOwner;initial:NoteRecord;collections:string[];close:()=>void;copy:(value:Note)=>void};
-const modes=[['blocks','Bloklar',Blocks],['edit','Yaz',PenLine],['split','Yan yana',Columns2],['preview','Oku',BookOpen]] as const;
+const modes=[['blocks',ui("Bloklar","Blocks"),Blocks],['edit',ui("Yaz","Write"),PenLine],['split',ui("Yan yana","Side by side"),Columns2],['preview',ui("Oku","Read"),BookOpen]] as const;
 const tagsOf=(value:string)=>value.split(',').map(t=>t.trim()).filter(Boolean);
-const statusLabels={active:'Aktif',archived:'Arşiv',trashed:'Çöp kutusu'};
+const statusLabels={active:ui("Aktif","Active"),archived:ui("Arşiv","Archive"),trashed:ui("Çöp kutusu","Trash")};
 
 export function NoteDocument({pages,reload,open,child,owner,initial,collections,close,copy}:Props){
   const [record,setRecord]=useState(initial),[draft,setDraft]=useState(initial.payload);
@@ -38,7 +39,7 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
   const exportNote=(note:Note)=>{const table=decode(note.body);return table?{...note,body:markdown(table,notes)}:note};
   function updateGrid(next:Grid){
     const body=encode(next);
-    if(pack({...draft,body}).body.length>20000){notifyError('Tablo not sınırına ulaştı.');return false}
+    if(pack({...draft,body}).body.length>20000){notifyError(ui("Tablo not sınırına ulaştı.","Note limit reached."));return false}
     change(body);return true;
   }
   const saved=record.payload;
@@ -50,8 +51,8 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
       if(open){
         if(!window.__TAURI__)throw new Error();
         await window.__TAURI__.core.invoke('open_bookmark',{address:bookmark});
-      }else{await navigator.clipboard.writeText(bookmark);setNotice('Adres kopyalandı.')}
-    }catch{setError(open?'Tarayıcı açılamadı. Adresi kopyalayabilirsin.':'Adres kopyalanamadı. Metinden seçerek kopyala.')}
+      }else{await navigator.clipboard.writeText(bookmark);setNotice(ui("Adres kopyalandı.","Address copied."))}
+    }catch{setError(open?ui("Tarayıcı açılamadı. Adresi kopyalayabilirsin.","Could not open the browser. Copy the address instead."):ui("Adres kopyalanamadı. Metinden seçerek kopyala.","Could not copy the address. Select and copy the text."))}
   }
   const historical=record.history?.find(h=>h.id===version);
   const changedLife=draft.library.lifecycle!==saved.library.lifecycle;
@@ -62,7 +63,7 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
   const size=pack(payload).body.length;
   const canAutoSave=size<=20000&&!manual&&dirty&&valid&&!busy&&!error&&!properties;
   const words=draft.body.trim()?draft.body.trim().split(/\s+/).length:0;
-  const state=busy?'Kaydediliyor…':!record.digest?'Taslak':!dirty?'Kaydedildi':canAutoSave?'Düzenleniyor':'Kaydedilmedi';
+  const state=busy?'Kaydediliyor…':!record.digest?ui("Taslak","Draft"):!dirty?ui("Kaydedildi","Saved"):canAutoSave?ui("Düzenleniyor","Editing"):ui("Kaydedilmedi","Not saved");
 
   useEffect(()=>{
     const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};
@@ -80,14 +81,14 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
 
   async function abandon(){
     return !lock.current&&((!dirty&&!document.querySelector('.note-attachments[data-workspace-dirty="true"]'))||
-      await confirmAction('Kaydedilmemiş değişikliklerden vazgeçilsin mi?','Kaydetmeden devam et'));
+      await confirmAction(ui("Kaydedilmemiş değişikliklerden vazgeçilsin mi?","Discard unsaved changes?"),ui("Kaydetmeden devam et","Continue without saving")));
   }
   async function template(){
     if(busy||!valid)return;
     setBusy(true);
     try{
       await call('notes_save',owner,{id:crypto.randomUUID().replaceAll('-',''),digest:'',payload:{...payload,pinned:false,page:payload.page?{...payload.page,parent:'',folder:''}:undefined,library:{...payload.library,collection:'Şablonlar',lifecycle:'active'}}});
-      reload();setNotice('Şablonlar koleksiyonuna kaydedildi.');
+      reload();setNotice(ui('Şablonlar koleksiyonuna kaydedildi.','Saved to your templates.'));
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function save(){
@@ -107,7 +108,7 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
   }
   function lifecycle(value:Note['library']['lifecycle']){
     setDraft({...draft,library:{...draft.library,lifecycle:value}});
-    setNotice(value===saved.library.lifecycle?'':'Durumu değiştirmek için Kaydet.');
+    setNotice(value===saved.library.lifecycle?'':ui("Durumu değiştirmek için Kaydet.","Save to change status."));
   }
   function change(body:string){
     setTouched(true);
@@ -116,12 +117,12 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
   async function restoreVersion(){
     if(!historical||!await abandon())return;
     setDraft(historical.payload);setTags(historical.payload.library.tags.join(', '));
-    setRestore(true);setMode('edit');setError('');setNotice('Bu sürüm taslakta. Uygulamak için Kaydet.');
+    setRestore(true);setMode('edit');setError('');setNotice(ui("Bu sürüm taslakta. Uygulamak için Kaydet.","This version is a draft. Save to apply it."));
     if(history.current)history.current.open=false;
     form.current?.scrollIntoView({block:'start'});
   }
   async function download(){
-    try{if(await call<boolean>('notes_export',owner,{payload:exportNote(payload)}))setNotice('Not Markdown olarak dışa aktarıldı.')}
+    try{if(await call<boolean>('notes_export',owner,{payload:exportNote(payload)}))setNotice(ui("Not Markdown olarak dışa aktarıldı.","Note exported as Markdown."))}
     catch(e){setError((e as Error).message)}
   }
   function editBody(){
@@ -138,26 +139,26 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
       }
     }}>
       <div className="note-top">
-        <button className="text-button" type="button" aria-label="Kapat" title="Notlara dön" disabled={busy} onClick={async ()=>{if(await abandon())close()}}><ArrowLeft size={16}/> Notlar</button>
-        <button type="button" className="icon-button" aria-label={focused?'Odaktan çık':'Odak modu'} title={focused?'Odaktan çık · Esc':'Odak modu'} onClick={()=>setFocused(!focused)}>{focused?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
+        <button className="text-button" type="button" aria-label={ui("Kapat","Close")} title={ui("Notlara dön","Back to notes")} disabled={busy} onClick={async ()=>{if(await abandon())close()}}><ArrowLeft size={16}/> {ui("Notlar","Notes")}</button>
+        <button type="button" className="icon-button" aria-label={focused?ui("Odaktan çık","Exit focus"):ui("Odak modu","Focus mode")} title={focused?ui("Odaktan çık · Esc","Exit focus · Esc"):ui("Odak modu","Focus mode")} onClick={()=>setFocused(!focused)}>{focused?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
         <span className="note-state" role="status">{!busy&&!dirty&&record.digest&&<Check size={14}/>}{state}</span>
-        <button type="button" className="icon-button" aria-label="Sabitle" title="Sabitle" aria-pressed={draft.pinned} onClick={()=>setDraft({...draft,pinned:!draft.pinned})}><Pin size={16} fill={draft.pinned?'currentColor':'none'}/></button>
-        <button type="button" className="icon-button" hidden={!!grid} disabled={!!grid} aria-label="Bul ve değiştir" title="Bul ve değiştir (Ctrl+F)" aria-expanded={finder} onClick={()=>setFinder(!finder)}><Search size={16}/></button>
+        <button type="button" className="icon-button" aria-label={ui("Sabitle","Pin")} title={ui("Sabitle","Pin")} aria-pressed={draft.pinned} onClick={()=>setDraft({...draft,pinned:!draft.pinned})}><Pin size={16} fill={draft.pinned?'currentColor':'none'}/></button>
+        <button type="button" className="icon-button" hidden={!!grid} disabled={!!grid} aria-label={ui("Bul ve değiştir","Find and replace")} title={ui("Bul ve değiştir (Ctrl+F)","Find and replace (Ctrl+F)")} aria-expanded={finder} onClick={()=>setFinder(!finder)}><Search size={16}/></button>
         <details ref={menu} className="note-menu" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}
           onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
-          <summary title="Diğer işlemler" aria-label="Diğer işlemler"><Ellipsis size={18}/></summary>
+          <summary title={ui("Diğer işlemler","More actions")} aria-label={ui("Diğer işlemler","More actions")}><Ellipsis size={18}/></summary>
           <div className="note-dropdown" onClick={()=>{if(menu.current)menu.current.open=false}}>
-            <button type="button" disabled={busy} onClick={async ()=>{if(await abandon())copy({...payload,library:{...payload.library,lifecycle:'active'}})}}><Copy size={15}/>Kopyasını oluştur</button>
-            <button type="button" disabled={!valid} onClick={()=>print(true)}>PDF dışa aktar</button>
-            <button type="button" disabled={!valid} onClick={()=>void download()}><Download size={15}/>Markdown dışa aktar</button>
-            {!!record.history?.length&&<button type="button" onClick={()=>{if(history.current){history.current.open=true;history.current.scrollIntoView({block:'center'})}}}><History size={15}/>Sürüm geçmişi</button>}
+            <button type="button" disabled={busy} onClick={async ()=>{if(await abandon())copy({...payload,library:{...payload.library,lifecycle:'active'}})}}><Copy size={15}/>{ui("Kopyasını oluştur","Duplicate")}</button>
+            <button type="button" disabled={!valid} onClick={()=>print(true)}>{ui("PDF dışa aktar","Export PDF")}</button>
+            <button type="button" disabled={!valid} onClick={()=>void download()}><Download size={15}/>{ui("Markdown dışa aktar","Export Markdown")}</button>
+            {!!record.history?.length&&<button type="button" onClick={()=>{if(history.current){history.current.open=true;history.current.scrollIntoView({block:'center'})}}}><History size={15}/>{ui("Sürüm geçmişi","Version history")}</button>}
             <hr/>
-            {draft.library.lifecycle!=='active'&&<button type="button" disabled={busy} onClick={()=>lifecycle('active')}><Undo2 size={16}/>Aktif notlara geri al</button>}
-            {draft.library.lifecycle==='active'&&<button type="button" disabled={busy} onClick={()=>lifecycle('archived')}><Archive size={16}/>Arşivle</button>}
-            {draft.library.lifecycle!=='trashed'&&<button type="button" disabled={busy} onClick={()=>lifecycle('trashed')}><Trash2 size={16}/>Çöp kutusu</button>}
+            {draft.library.lifecycle!=='active'&&<button type="button" disabled={busy} onClick={()=>lifecycle('active')}><Undo2 size={16}/>{ui("Aktif notlara geri al","Restore to active notes")}</button>}
+            {draft.library.lifecycle==='active'&&<button type="button" disabled={busy} onClick={()=>lifecycle('archived')}><Archive size={16}/>{ui("Arşivle","Archive")}</button>}
+            {draft.library.lifecycle!=='trashed'&&<button type="button" disabled={busy} onClick={()=>lifecycle('trashed')}><Trash2 size={16}/>{ui("Çöp kutusu","Trash")}</button>}
           </div>
         </details>
-        <button type="submit" className="primary-button" title="Kaydet (Ctrl+S)" disabled={busy||!valid||(!dirty&&!!record.digest)}>Kaydet</button>
+        <button type="submit" className="primary-button" title={ui("Kaydet (Ctrl+S)","Save (Ctrl+S)")} disabled={busy||!valid||(!dirty&&!!record.digest)}>{ui("Kaydet","Save")}</button>
       </div>
       {size>20000&&<p role="alert">Sayfa bilgileriyle birlikte 20.000 karakter sınırını aştın. Metni kısalt.</p>}
       {error&&<p role="alert" className="workspace-error">{error}</p>}
@@ -165,58 +166,58 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
       {bookmark&&mode==='edit'&&<div className="bookmark-line">
         <span title={bookmark}>{bookmark}</span>
         <button type="button" title={bookmark} className="text-button" onClick={()=>handleBookmark(true)}>{new URL(bookmark).hostname} ↗</button>
-        <button type="button" className="text-button" onClick={()=>handleBookmark(false)}><Copy size={14}/> Adresi kopyala</button>
+        <button type="button" className="text-button" onClick={()=>handleBookmark(false)}><Copy size={14}/> {ui("Adresi kopyala","Copy address")}</button>
       </div>}
       {!grid&&finder&&<div className="notes-find" onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}}>
-        <input aria-label="Not içinde bul" placeholder="Bul" value={find} onChange={e=>setFind(e.target.value)}/>
-        <input aria-label="Yerine yaz" placeholder="Yerine yaz" value={replace} onChange={e=>setReplace(e.target.value)}/>
-        <small>{find?draft.body.split(find).length-1:0} eşleşme</small>
+        <input aria-label={ui("Not içinde bul","Find in note")} placeholder={ui("Bul","Find")} value={find} onChange={e=>setFind(e.target.value)}/>
+        <input aria-label={ui("Yerine yaz","Overwrite")} placeholder={ui("Yerine yaz","Overwrite")} value={replace} onChange={e=>setReplace(e.target.value)}/>
+        <small>{find?draft.body.split(find).length-1:0} {ui("eşleşme","matches")}</small>
         <button type="button" className="text-button" disabled={!find||!draft.body.includes(find)} onClick={()=>{
           const count=draft.body.split(find).length-1;
-          if(draft.body.length+count*(replace.length-find.length)>20000)setError('Yeni metin 20.000 karakteri aşıyor.');
+          if(draft.body.length+count*(replace.length-find.length)>20000)setError(ui("Yeni metin 20.000 karakteri aşıyor.","The new text exceeds 20,000 characters."));
           else change(draft.body.split(find).join(replace));
-        }}>Tümünü değiştir</button>
-        <button className="icon-button" type="button" aria-label="Aramayı kapat" onClick={()=>setFinder(false)}><X size={15}/></button>
+        }}>{ui("Tümünü değiştir","Replace all")}</button>
+        <button className="icon-button" type="button" aria-label={ui("Aramayı kapat","Close search")} onClick={()=>setFinder(false)}><X size={15}/></button>
       </div>}
       <div className={'note-page '+(grid?'split':mode)}>
         <PageTools table={!!grid} id={record.id} pages={pages} draft={draft} saved={!!record.digest}
           patch={page=>{setTouched(true);setDraft({...draft,page})}}
           open={async id=>{if(await abandon())open(id)}} template={()=>void template()}
-          append={link=>{const body=draft.body+(draft.body?'\n':'')+link;if(body.length>20000){setError('Not çok uzun.');return}change(body)}}
+          append={link=>{const body=draft.body+(draft.body?'\n':'')+link;if(body.length>20000){setError(ui("Not çok uzun.","Note is too long."));return}change(body)}}
           child={async()=>{if(await abandon())child(record.id,saved.library.collection,saved.page?.folder||'')}}
           go={n=>{setMode('preview');requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('#note-line-'+n)?.scrollIntoView({block:'center'}))}}/>
-        <input className="note-title" aria-label="Not başlığı" placeholder="Başlıksız" required maxLength={200}
+        <input className="note-title" aria-label={ui("Not başlığı","Note title")} placeholder={ui("Başlıksız","Untitled")} required maxLength={200}
           autoFocus={!record.digest} value={draft.title} onChange={e=>{setTouched(true);setDraft({...draft,title:e.target.value})}}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();editBody()}}}/>
         <div className="note-sub">
-          <button type="button" className="text-button" aria-label="Not özellikleri" aria-expanded={properties} onClick={()=>setProperties(!properties)}>
+          <button type="button" className="text-button" aria-label={ui("Not özellikleri","Note properties")} aria-expanded={properties} onClick={()=>setProperties(!properties)}>
             <SlidersHorizontal size={14}/><span>{[draft.library.collection,...tagsOf(tags).map(t=>'#'+t),draft.library.lifecycle!=='active'?statusLabels[draft.library.lifecycle]:''].filter(Boolean).join('   ')||'Özellikler'}</span>
           </button>
-          {!grid&&<div role="group" aria-label="Editör görünümü">{modes.map(([id,name,Icon])=>
+          {!grid&&<div role="group" aria-label={ui("Editör görünümü","Editor view")}>{modes.map(([id,name,Icon])=>
             <button type="button" key={id} aria-pressed={mode===id} title={name} aria-label={name} onClick={()=>setMode(id)}><Icon size={14}/><span>{name}</span></button>)}</div>}
         </div>
         {properties&&<div className="note-filter-options note-properties">
-          <label>Koleksiyon<input list="note-collections" maxLength={80} placeholder="Seç veya oluştur" value={draft.library.collection} onChange={e=>setDraft({...draft,library:{...draft.library,collection:e.target.value}})}/></label>
+          <label>{ui("Koleksiyon","Collection")}<input list="note-collections" maxLength={80} placeholder={ui("Seç veya oluştur","Select or create")} value={draft.library.collection} onChange={e=>setDraft({...draft,library:{...draft.library,collection:e.target.value}})}/></label>
           <datalist id="note-collections">{collections.map(v=><option key={v} value={v}/>)}</datalist>
-          <label>Etiketler<input placeholder="Virgülle ayır" value={tags} maxLength={850} onChange={e=>setTags(e.target.value)}/></label>
-          <label>Not durumu<select disabled={busy} value={draft.library.lifecycle} onChange={e=>lifecycle(e.target.value as Note['library']['lifecycle'])}>
+          <label>{ui("Etiketler","Tags")}<input placeholder={ui("Virgülle ayır","Separate with commas")} value={tags} maxLength={850} onChange={e=>setTags(e.target.value)}/></label>
+          <label>{ui("Not durumu","Note status")}<select disabled={busy} value={draft.library.lifecycle} onChange={e=>lifecycle(e.target.value as Note['library']['lifecycle'])}>
             {Object.entries(statusLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
         </div>}
         {grid?<CustomGrid grid={grid} change={updateGrid} notes={notes} open={async id=>{if(await abandon())open(id)}}/>:mode==='blocks'?<BlockEditor owner={owner} body={draft.body} change={change} warn={setError}/>:<WritingSurface owner={owner} body={draft.body} mode={mode} change={change} warn={setError}/>}
-        <footer className="note-footer"><span>{grid?(20000-size).toLocaleString("tr-TR")+" karakter kaldı":words+" kelime"} · {size.toLocaleString('tr-TR')} / 20.000</span>
-          <span>{manual||properties||error?'Ctrl+S ile kaydet':'Otomatik kayıt açık'}</span></footer>
+        <footer className="note-footer"><span>{grid?(20000-size).toLocaleString("tr-TR")+ui(" karakter kaldı"," characters left"):words+" kelime"} · {size.toLocaleString('tr-TR')} / 20.000</span>
+          <span>{manual||properties||error?'Ctrl+S ile kaydet':ui("Otomatik kayıt açık","Autosave on")}</span></footer>
         {!!record.history?.length&&<details className="notes-versions" ref={history}>
-          <summary>Sürüm geçmişi · {record.history.length}</summary>
-          <select aria-label="Geçmiş sürüm" value={version} onChange={e=>setVersion(e.target.value)}>
-            <option value="">Sürüm seç</option>{record.history.map(h=><option key={h.id} value={h.id}>{h.version} · {new Date(h.at).toLocaleString('tr-TR')} · {h.payload.title}</option>)}
+          <summary>{ui("Sürüm geçmişi ·","Version history ·")} {record.history.length}</summary>
+          <select aria-label={ui("Geçmiş sürüm","Previous version")} value={version} onChange={e=>setVersion(e.target.value)}>
+            <option value="">{ui("Sürüm seç","Select version")}</option>{record.history.map(h=><option key={h.id} value={h.id}>{h.version} · {new Date(h.at).toLocaleString('tr-TR')} · {h.payload.title}</option>)}
           </select>
           {historical&&<><h4>{historical.payload.title}</h4><pre>{exportNote(historical.payload).body}</pre>
-            <button type="button" className="secondary-button" disabled={busy} onClick={restoreVersion}>Bu sürümü taslağa al</button></>}
+            <button type="button" className="secondary-button" disabled={busy} onClick={restoreVersion}>{ui("Bu sürümü taslağa al","Load version as draft")}</button></>}
         </details>}
       </div>
     </form>
     {!!record.digest&&<details className="note-files" onToggle={e=>{if(e.currentTarget.open)setAttachments(true)}}>
-      <summary><Paperclip size={14}/> Dosya ekleri</summary>
+      <summary><Paperclip size={14}/> {ui("Dosya ekleri","Attachments")}</summary>
       {attachments&&<FileBoard owner={owner} noteId={record.id}/>}
     </details>}
     {printing&&<PrintNote owner={owner} note={exportNote(payload)} close={()=>print(false)}/>}

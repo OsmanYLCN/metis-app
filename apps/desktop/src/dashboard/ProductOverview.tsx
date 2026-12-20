@@ -1,3 +1,5 @@
+import {PageLoading} from '../ui/PageLoading';
+import {dateLocale,ui} from '../ui/language';
 import {financeKey} from '../finance/planCloud';
 import {AgendaPreview,FinancePreview,FilesPreview,NotesPreview,TrackingPreview,offsetDay} from './Previews';
 import {call as fileCall,type FilePage} from '../files/client';
@@ -92,7 +94,7 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
       setTasks(todayPage?.items.slice(0,5)??[]);setSoon(soonPage?.items??[]);setEvents(eventItems.today);setAgenda(eventItems.all);
       setSummary(stats);setGoals(goalItems);setNotes(notePage?.items??[]);setRecentNotes(recent?.items??[]);setFiles(filePage);
     })
-      .catch(() => { if (active) setError('Genel bakış yüklenemedi. Yeniden dene.'); })
+      .catch(() => { if (active) setError(ui("Genel bakış yüklenemedi. Yeniden dene.","Could not load overview. Try again.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [owner.projectRef, owner.userId, refresh,today,showFinance,showRecent,showAgenda,showFiles,showToday,needEvents,needSummary,needGoals,needWeek,needNotes,needLate,needProjects]);
@@ -106,9 +108,9 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
     dayProgress:summary&&<DayProgress summary={summary} today={today} navigate={navigate}/>,
     dates:<Dates events={agenda} goals={activeGoals} tasks={soon} today={today} navigate={navigate}/>,
     favorites,
-    metrics:<div className="overview-metrics"><button onClick={() => navigate('Calendar')}><CalendarClock/><span><strong>{(summary?.today ?? 0)+events.length}</strong> bugün</span></button><button onClick={() => navigate('Tasks:overdue')}><CheckCheck/><span><strong>{summary?.overdue ?? 0}</strong> geciken görev</span></button><button onClick={() => navigate('Projects')}><FolderKanban/><span><strong>{summary?.activeProjects ?? 0}</strong> aktif proje</span></button><button onClick={() => navigate('Goals')}><Target/><span><strong>{goals?.active ?? 0}</strong> aktif hedef</span></button></div>,
-    today:<article className="panel"><div className="section-heading"><h2>Bugünün planı</h2><button className="text-button" onClick={() => navigate('Calendar')}>Takvim <ArrowRight size={14}/></button></div>{todayTasks.length || todayEvents.length ? <ul className="overview-list">{todayEvents.slice(0,5).map(event => <li key={`event-${event.id}-${event.occurrenceDate}`}><span>{event.startTime ?? 'Tüm gün'}</span><button className="text-button" onClick={()=>navigate(`Calendar:record:${event.id}`)}>{event.title}</button></li>)}{todayTasks.slice(0,5).map(task => <li key={`task-${task.id}`}><span>Görev</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <button className="text-button plan-today" onClick={()=>navigate('Tasks:new-date:'+today)}>+ Bugüne görev ekle</button>}{((summary?.today ?? 0) > 5 || events.length > 5) && <p className="section-description">Tüm planları takvimde görebilirsin.</p>}</article>,
-    upcoming:<article className="panel"><div className="section-heading"><h2>Sıradaki işler</h2><button className="text-button" onClick={() => navigate('Tasks:week')}>Görevler <ArrowRight size={14}/></button></div>{soon.length ? <ul className="overview-list">{soon.slice(0, 5).map(task => <li key={task.id}><span>{new Date(`${task.dueDate}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <p className="section-description">Yaklaşan görev yok.</p>}</article>,
+    metrics:<div className="overview-metrics"><button onClick={() => navigate('Calendar')}><CalendarClock/><span><strong>{(summary?.today ?? 0)+events.length}</strong> {ui("bugün","today")}</span></button><button onClick={() => navigate('Tasks:overdue')}><CheckCheck/><span><strong>{summary?.overdue ?? 0}</strong> {ui("geciken görev","overdue tasks")}</span></button><button onClick={() => navigate('Projects')}><FolderKanban/><span><strong>{summary?.activeProjects ?? 0}</strong> {ui("aktif proje","active projects")}</span></button><button onClick={() => navigate('Goals')}><Target/><span><strong>{goals?.active ?? 0}</strong> {ui("aktif hedef","active goals")}</span></button></div>,
+    today:<article className="panel"><div className="section-heading"><h2>{ui("Bugünün planı","Today’s plan")}</h2><button className="text-button" onClick={() => navigate('Calendar')}>{ui("Takvim","Calendar")} <ArrowRight size={14}/></button></div>{todayTasks.length || todayEvents.length ? <ul className="overview-list">{todayEvents.slice(0,5).map(event => <li key={`event-${event.id}-${event.occurrenceDate}`}><span>{event.startTime ?? 'Tüm gün'}</span><button className="text-button" onClick={()=>navigate(`Calendar:record:${event.id}`)}>{event.title}</button></li>)}{todayTasks.slice(0,5).map(task => <li key={`task-${task.id}`}><span>{ui("Görev","Task")}</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <button className="text-button plan-today" onClick={()=>navigate('Tasks:new-date:'+today)}>{ui("+ Bugüne görev ekle","+ Add a task for today")}</button>}{((summary?.today ?? 0) > 5 || events.length > 5) && <p className="section-description">{ui("Tüm planları takvimde görebilirsin.","See your full plan in Calendar.")}</p>}</article>,
+    upcoming:<article className="panel"><div className="section-heading"><h2>{ui("Sıradaki işler","Up next")}</h2><button className="text-button" onClick={() => navigate('Tasks:week')}>{ui("Görevler","Tasks")} <ArrowRight size={14}/></button></div>{soon.length ? <ul className="overview-list">{soon.slice(0, 5).map(task => <li key={task.id}><span>{new Date(`${task.dueDate}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' })}</span><button className="text-button" onClick={()=>navigate(`Tasks:record:${task.id}`)}>{task.title}</button></li>)}</ul> : <p className="section-description">{ui("Yaklaşan görev yok.","No upcoming tasks.")}</p>}</article>,
     completion:summary&&<TaskCompletion summary={summary} open={()=>navigate('Tasks:stats')}/>,
     weekly:summary&&<WeekProgress summary={summary} today={today} open={()=>navigate('Calendar')}/>,
     agenda:<AgendaPreview todayVisible={!layout.hidden.includes('today')} today={today} events={agenda} navigate={navigate}/>,
@@ -116,14 +118,14 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
     files:<FilesPreview files={files} navigate={navigate}/>,
     notes:<NotesPreview notes={notes} pinned navigate={navigate}/>,
     recentNotes:<NotesPreview notes={recentNotes} navigate={navigate}/>,
-    goals:<article className="panel analytics-goals"><div className="section-heading"><h2>Öncelikli hedefler</h2><button className="text-button" onClick={() => navigate('Goals')}>Tümü <ArrowRight size={14}/></button></div>{activeGoals.length ? <ul className="overview-list projects">{activeGoals.slice(0, 5).map(goal => <li key={goal.id}><button className="text-button" onClick={()=>navigate(`Goals:record:${goal.id}`)}>{goal.title}</button><span className="goal-meter"><progress aria-label={goal.title} value={goal.source?.percent??goal.progress} max={100}/>%{goal.source?.percent??goal.progress}</span></li>)}</ul> : <p className="section-description">Aktif hedef yok.</p>}</article>,
+    goals:<article className="panel analytics-goals"><div className="section-heading"><h2>{ui("Öncelikli hedefler","Priority goals")}</h2><button className="text-button" onClick={() => navigate('Goals')}>{ui("Tümü","All")} <ArrowRight size={14}/></button></div>{activeGoals.length ? <ul className="overview-list projects">{activeGoals.slice(0, 5).map(goal => <li key={goal.id}><button className="text-button" onClick={()=>navigate(`Goals:record:${goal.id}`)}>{goal.title}</button><span className="goal-meter"><progress aria-label={goal.title} value={goal.source?.percent??goal.progress} max={100}/>%{goal.source?.percent??goal.progress}</span></li>)}</ul> : <p className="section-description">{ui("Aktif hedef yok.","No active goals.")}</p>}</article>,
     habits:<CadenceDay onOpen={()=>navigate('Habits')} hideEmpty={layout.hideEmpty} owner={owner} day={today}/>,
     reminders:<NotificationSummary hideEmpty={layout.hideEmpty} onOpen={()=>navigate('Notifications')}/>,
-    overdue:<article className="panel"><div className="section-heading"><h2>Geciken görevler</h2><button className="text-button" onClick={()=>navigate('Tasks:overdue')}>Tümü →</button></div>
-      {overdue.length?<ul className="overview-list">{overdue.slice(0,5).map(t=><li key={t.id}><span>{new Date(t.dueDate+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><button className="text-button" onClick={()=>navigate('Tasks:record:'+t.id)}>{t.title}</button></li>)}</ul>:<p className="section-description">Geciken görev yok.</p>}</article>,
-    projects:<article className="panel"><div className="section-heading"><h2>Aktif projeler</h2><button className="text-button" onClick={()=>navigate('Projects')}>Tümü →</button></div>
-      {projects.length?<ul className="overview-list projects">{projects.slice(0,5).map(p=><li key={p.id}><button className="text-button" onClick={()=>navigate('Projects:record:'+p.id)}>{p.title}</button><span>{new Date(p.updatedAt).toLocaleDateString('tr-TR')}</span></li>)}</ul>:<p className="section-description">Aktif proje yok.</p>}</article>,
-    finance:!showFinance?<button className="text-button" onClick={()=>navigate('Finance')}>Finans özeti gizli · Finansı aç</button>:money?<FinancePreview money={money} open={()=>navigate('Finance:month:'+today.slice(0,7))}/>:<p role="status">Finans özeti alınamadı. Yeniden dene.</p>,
+    overdue:<article className="panel"><div className="section-heading"><h2>{ui("Geciken görevler","Overdue tasks")}</h2><button className="text-button" onClick={()=>navigate('Tasks:overdue')}>{ui("Tümü →","All →")}</button></div>
+      {overdue.length?<ul className="overview-list">{overdue.slice(0,5).map(t=><li key={t.id}><span>{new Date(t.dueDate+'T12:00:00').toLocaleDateString(dateLocale,{day:'numeric',month:'short'})}</span><button className="text-button" onClick={()=>navigate('Tasks:record:'+t.id)}>{t.title}</button></li>)}</ul>:<p className="section-description">{ui("Geciken görev yok.","No overdue tasks.")}</p>}</article>,
+    projects:<article className="panel"><div className="section-heading"><h2>{ui("Aktif projeler","Active projects")}</h2><button className="text-button" onClick={()=>navigate('Projects')}>{ui("Tümü →","All →")}</button></div>
+      {projects.length?<ul className="overview-list projects">{projects.slice(0,5).map(p=><li key={p.id}><button className="text-button" onClick={()=>navigate('Projects:record:'+p.id)}>{p.title}</button><span>{new Date(p.updatedAt).toLocaleDateString(dateLocale)}</span></li>)}</ul>:<p className="section-description">{ui("Aktif proje yok.","No active projects.")}</p>}</article>,
+    finance:!showFinance?<button className="text-button" onClick={()=>navigate('Finance')}>{ui("Finans özeti gizli · Finansı aç","Financial summary hidden · Open Finance")}</button>:money?<FinancePreview money={money} open={()=>navigate('Finance:month:'+today.slice(0,7))}/>:<p role="status">{ui("Finans özeti alınamadı. Yeniden dene.","Could not load financial summary. Try again.")}</p>,
   };
   const empty:Partial<Record<Widget,boolean>>={
     favorites:!layout.favorites.length,
@@ -136,16 +138,21 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
     <div className="overview-toolbar">
       {layout.showShortcuts&&<Shortcuts actions={layout.actions} navigate={navigate}/>}
       <div className="overview-tools">
-        <button className="icon-button" aria-label="Favorileri düzenle" aria-expanded={adding} title="Favorileri düzenle" onClick={()=>setAdding(!adding)}><Star size={16}/></button>
-        <button className="icon-button" aria-label="Bölümleri düzenle" title="Bölümleri düzenle" aria-expanded={editing} onClick={()=>setEditing(!editing)}><SlidersHorizontal size={17}/></button>
-        <button className="icon-button" aria-label="Yenile" title="Yenile" disabled={loading} onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={16}/></button>
+        <button className="icon-button" aria-label={ui("Favorileri düzenle","Edit favorites")} aria-expanded={adding} title={ui("Favorileri düzenle","Edit favorites")} onClick={()=>setAdding(!adding)}><Star size={16}/></button>
+        <button className="icon-button" aria-label={ui("Bölümleri düzenle","Edit sections")} title={ui("Bölümleri düzenle","Edit sections")} aria-expanded={editing} onClick={()=>setEditing(!editing)}><SlidersHorizontal size={17}/></button>
+        <button className="icon-button" aria-label={ui("Yenile","Refresh")} title={ui("Yenile","Refresh")} disabled={loading} onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={16}/></button>
       </div>
     </div>
     {adding&&favorites}
     {editing&&<LayoutEditor layout={layout} change={change}/>}
-    {error?<p className="workspace-error" role="alert">{error}</p>:loading?<p role="status">Planların okunuyor…</p>:
+    {error?<p className="workspace-error" role="alert">{error}</p>:loading?<PageLoading>{ui("Planların okunuyor…","Loading your plans…")}</PageLoading>:
       <div className="widget-grid">{visible.filter(k=>k!=='favorites'||!adding).map(key=><div key={key} data-wide={layout.wide.includes(key)} className={'widget widget-'+key}>{cards[key]}</div>)}
-        <p className="overview-quiet">Gösterilecek kayıt yok. <button className="text-button" onClick={()=>setEditing(true)}>Düzenle</button></p>
+        <div className="overview-quiet">
+          <p>{ui("Bu görünümde henüz kayıt yok.","No items in this view yet.")}</p>
+          <button className="text-button" onClick={()=>navigate('Tasks:new')}>{ui("Görev ekle","Add task")}</button>
+          <button className="text-button" onClick={()=>navigate('Notes:new')}>{ui("Not yaz","Write note")}</button>
+          <button className="text-button" onClick={()=>setEditing(true)}>{ui("Bölümleri düzenle","Edit sections")}</button>
+        </div>
       </div>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowDown,ArrowUp,Paperclip,Plus,X} from 'lucide-react';
 import {TemporalField} from '../ui/TemporalField';
@@ -8,7 +9,7 @@ import {call as practice,changed,fresh,localDay} from '../cadence/client';
 import {call as files,type FilePage,type FileRecord} from '../files/client';
 import {freshId,getWork,type Schedule,type Detail,type Work,type TaskPlan} from '../work/client';
 import type {Task,TaskOwner} from './client';
-import {blankPlan,lanes,priorityNames,shift,templateOf,writeSet,readSet} from './planner';
+import {blankPlan,lanes,laneLabel,priorityNames,shift,templateOf,writeSet,readSet} from './planner';
 
 type Props={owner:TaskOwner;task:Task;draft:Work;update:(w:Partial<Work>)=>void;schedule:Schedule;setSchedule:(s:Schedule)=>void;detail:Detail;dirty:boolean};
 export function TaskPlanFields({owner,task,draft,update,schedule,setSchedule,detail,dirty}:Props){
@@ -23,36 +24,36 @@ export function TaskPlanFields({owner,task,draft,update,schedule,setSchedule,det
   async function saveTemplate(){
     const name=template.trim();
     if(!name)return;
-    if(readSet(owner,'templates').some(t=>t.name===name)&&!await confirmAction('Bu isimde bir şablon var. Güncellensin mi?','Güncelle'))return;
+    if(readSet(owner,'templates').some(t=>t.name===name)&&!await confirmAction('Bu isimde bir şablon var. Güncellensin mi?',ui("Güncelle","Update")))return;
     try{writeSet(owner,'templates',name,templateOf(name,schedule.priority,draft));setMessage('Yeni görev menüsünde kullanabilirsin.')}
     catch{setMessage('Şablon kaydedilemedi. En fazla 30 şablon saklanabilir.')}
   }
   return <>
     <div className="work-two">
-      <label>Başlangıç<TemporalField type="date" value={plan.startDate} max={schedule.dueDate||'9999-12-31'} onChange={e=>patch({startDate:e.target.value})}/></label>
-      <label>Bitiş<TemporalField type="date" min={plan.startDate||undefined} value={schedule.dueDate} onChange={e=>setSchedule({...schedule,dueDate:e.target.value})}/></label>
-      <label>Öncelik<select value={schedule.priority} onChange={e=>setSchedule({...schedule,priority:Number(e.target.value)})}>{priorityNames.map((v,i)=><option value={i} key={v}>{v}</option>)}</select></label>
-      <label>Grup<input placeholder="Ev, iş, okul…" maxLength={60} value={plan.group} onChange={e=>patch({group:e.target.value})}/></label>
-      <label>Özel durum<input maxLength={60} placeholder={lanes[draft.stage]} value={plan.status} onChange={e=>patch({status:e.target.value})}/></label>
+      <label>{ui("Başlangıç","Start")}<TemporalField type="date" value={plan.startDate} max={schedule.dueDate||'9999-12-31'} onChange={e=>patch({startDate:e.target.value})}/></label>
+      <label>{ui("Bitiş","End")}<TemporalField type="date" min={plan.startDate||undefined} value={schedule.dueDate} onChange={e=>setSchedule({...schedule,dueDate:e.target.value})}/></label>
+      <label>{ui("Öncelik","Priority")}<select value={schedule.priority} onChange={e=>setSchedule({...schedule,priority:Number(e.target.value)})}>{priorityNames.map((v,i)=><option value={i} key={v}>{v}</option>)}</select></label>
+      <label>{ui("Grup","Group")}<input placeholder={ui("Ev, iş, okul…","Home, work, school…")} maxLength={60} value={plan.group} onChange={e=>patch({group:e.target.value})}/></label>
+      <label>{ui("Özel durum","Custom status")}<input maxLength={60} placeholder={laneLabel(lanes[draft.stage])} value={plan.status} onChange={e=>patch({status:e.target.value})}/></label>
     </div>
-    {schedule.dueDate&&schedule.dueDate<plan.startDate&&<small role="alert">Bitiş başlangıçtan önce olamaz.</small>}
-    <details open={plan.checklist.length>0||undefined}><summary>Kontrol listesi · {plan.checklist.filter(s=>s.done).length}/{plan.checklist.length}</summary>
+    {schedule.dueDate&&schedule.dueDate<plan.startDate&&<small role="alert">{ui("Bitiş başlangıçtan önce olamaz.","End cannot be before start.")}</small>}
+    <details open={plan.checklist.length>0||undefined}><summary>{ui("Kontrol listesi ·","Checklist ·")} {plan.checklist.filter(s=>s.done).length}/{plan.checklist.length}</summary>
       {plan.checklist.map((step,i)=><div className="c1-check" key={i}>
-        <input type="checkbox" aria-label={'Adım '+(i+1)+' tamamlandı'} checked={step.done} onChange={e=>patch({checklist:plan.checklist.map((s,n)=>i===n?{...s,done:e.target.checked}:s)})}/>
-        <input aria-label={'Adım '+(i+1)} placeholder="Adım yaz" maxLength={200} value={step.title} onChange={e=>patch({checklist:plan.checklist.map((s,n)=>i===n?{...s,title:e.target.value}:s)})}/>
-        <button type="button" className="icon-button" aria-label="Yukarı taşı" disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={14}/></button>
-        <button type="button" className="icon-button" aria-label="Aşağı taşı" disabled={i===plan.checklist.length-1} onClick={()=>move(i,1)}><ArrowDown size={14}/></button>
-        <button type="button" className="icon-button" aria-label="Adımı kaldır" onClick={()=>patch({checklist:plan.checklist.filter((_,n)=>i!==n)})}><X size={15}/></button>
+        <input type="checkbox" aria-label={ui("Adım ","Step ")+(i+1)+ui(" tamamlandı"," completed")} checked={step.done} onChange={e=>patch({checklist:plan.checklist.map((s,n)=>i===n?{...s,done:e.target.checked}:s)})}/>
+        <input aria-label={ui("Adım ","Step ")+(i+1)} placeholder={ui("Adım yaz","Enter step")} maxLength={200} value={step.title} onChange={e=>patch({checklist:plan.checklist.map((s,n)=>i===n?{...s,title:e.target.value}:s)})}/>
+        <button type="button" className="icon-button" aria-label={ui("Yukarı taşı","Move up")} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={14}/></button>
+        <button type="button" className="icon-button" aria-label={ui("Aşağı taşı","Move down")} disabled={i===plan.checklist.length-1} onClick={()=>move(i,1)}><ArrowDown size={14}/></button>
+        <button type="button" className="icon-button" aria-label={ui("Adımı kaldır","Remove step")} onClick={()=>patch({checklist:plan.checklist.filter((_,n)=>i!==n)})}><X size={15}/></button>
       </div>)}
-      <button type="button" className="text-button" disabled={plan.checklist.length>=100} onClick={()=>patch({checklist:[...plan.checklist,{title:'',done:false}]})}><Plus size={15}/>Adım ekle</button>
+      <button type="button" className="text-button" disabled={plan.checklist.length>=100} onClick={()=>patch({checklist:[...plan.checklist,{title:'',done:false}]})}><Plus size={15}/>{ui("Adım ekle","Add step")}</button>
     </details>
     <Attachments owner={owner} ids={plan.attachments} set={attachments=>patch({attachments})}/>
     <Schedules owner={owner} detail={detail} task={task} dirty={dirty}/>
-    <details><summary>Şablon olarak sakla</summary>
+    <details><summary>{ui("Şablon olarak sakla","Save as template")}</summary>
       <p>Bu cihazda açıklama, durum, grup, süre, öncelik, etiketler ve kontrol listesi saklanır. Yeni görevde tüm adımlar işaretsiz başlar.</p>
-      <div className="work-picker"><input aria-label="Şablon adı" value={template} maxLength={200} onChange={e=>setTemplate(e.target.value)}/>
-        <button type="button" className="secondary-button" disabled={dirty||!template.trim()} onClick={saveTemplate}>Şablonu kaydet</button></div>
-      <small role="status">{dirty?'Önce ayrıntıları kaydet.':message}</small>
+      <div className="work-picker"><input aria-label={ui("Şablon adı","Template name")} value={template} maxLength={200} onChange={e=>setTemplate(e.target.value)}/>
+        <button type="button" className="secondary-button" disabled={dirty||!template.trim()} onClick={saveTemplate}>{ui("Şablonu kaydet","Save template")}</button></div>
+      <small role="status">{dirty?ui("Önce ayrıntıları kaydet.","Save details first."):message}</small>
     </details>
   </>
 }
@@ -65,7 +66,7 @@ function Attachments({owner,ids,set}:{owner:TaskOwner;ids:string[];set:(v:string
     let active=true;
     for(const id of ids)if(!names[id])void files<FileRecord>('files_get',owner,{id,kind:'file'}).then(f=>{
       if(active)setNames(old=>({...old,[id]:f.payload.title+(f.payload.lifecycle==='trashed'?' · Çöpte':'')}));
-    }).catch(()=>{if(active)setNames(old=>({...old,[id]:'Dosya bulunamadı'}))});
+    }).catch(()=>{if(active)setNames(old=>({...old,[id]:ui("Dosya bulunamadı","File not found")}))});
     return()=>{active=false};
   },[open,ids.join()]);
   useEffect(()=>{
@@ -78,10 +79,10 @@ function Attachments({owner,ids,set}:{owner:TaskOwner;ids:string[];set:(v:string
   return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Dosya ekleri · {ids.length}</summary>
     {ids.map(id=><div className="work-reference" key={id}>
       <button type="button" className="text-button" onClick={()=>window.dispatchEvent(new CustomEvent('metis-open-record',{detail:{id,kind:'file'}}))}><Paperclip size={15}/>{names[id]||'Dosya'}</button>
-      <button type="button" className="text-button" onClick={()=>set(ids.filter(v=>v!==id))}>Bağı kaldır</button>
+      <button type="button" className="text-button" onClick={()=>set(ids.filter(v=>v!==id))}>{ui("Bağı kaldır","Unlink")}</button>
     </div>)}
-    <div className="work-picker"><input type="search" value={query} placeholder="Dosyalarda ara" aria-label="Dosyalarda ara" maxLength={100} onChange={e=>setQuery(e.target.value)}/>
-      <select aria-label="Dosya ekle" value="" disabled={ids.length>=20} onChange={e=>{if(e.target.value)set([...ids,e.target.value])}}>
+    <div className="work-picker"><input type="search" value={query} placeholder={ui("Dosyalarda ara","Search files")} aria-label={ui("Dosyalarda ara","Search files")} maxLength={100} onChange={e=>setQuery(e.target.value)}/>
+      <select aria-label={ui("Dosya ekle","Add file")} value="" disabled={ids.length>=20} onChange={e=>{if(e.target.value)set([...ids,e.target.value])}}>
         <option value="">Dosya seç…</option>{choices.filter(f=>!ids.includes(f.id)).map(f=><option key={f.id} value={f.id}>{f.payload.title}</option>)}
       </select></div>
     <small>{error?'Dosyalar yüklenemedi.':'Dosyalar bölümündeki bir belgeyi bağla. Bağı kaldırmak dosyayı silmez.'}</small>
@@ -101,7 +102,7 @@ function Schedules({owner,task,detail,dirty}:Pick<Props,'owner'|'task'|'detail'|
   async function run(action:()=>Promise<void>){
     if(busy||dirty)return;
     setBusy(true);setMsg('');
-    try{await action()}catch(e){setMsg(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{setBusy(false)}
+    try{await action()}catch(e){setMsg(e instanceof Error?e.message:ui("İşlem tamamlanamadı.","Could not complete the action."))}finally{setBusy(false)}
   }
   async function addReminder(){
     await createEvent(owner,reminderId.current,{title:task.title,details:'',eventDate:date,startTime:time,endTime:null,
@@ -120,25 +121,25 @@ function Schedules({owner,task,detail,dirty}:Pick<Props,'owner'|'task'|'detail'|
     <fieldset disabled={busy||dirty} className="c1-schedule">
       {reminders.map(r=><div className="work-reference" key={r.id}>
         <span>{r.date} · {r.time}</span><button type="button" className="text-button" onClick={()=>void run(async()=>{
-          if(!await confirmAction('Bu hatırlatma takvimden silinsin mi?','Sil'))return;
+          if(!await confirmAction('Bu hatırlatma takvimden silinsin mi?',ui("Sil","Delete")))return;
           const current=await getEvent(owner,r.id);
           if(current.plan?.taskId!==task.id||current.plan?.category!=='reminder'||current.startTime!==r.time||current.eventDate!==r.date)throw new Error('Hatırlatma değişmiş. Takvimden kontrol et.');
           await deleteEvent(owner,current);setRelated(prev=>prev.filter(v=>v.id!==r.id));
-        })}>Sil</button>
+        })}>{ui("Sil","Delete")}</button>
       </div>)}
       <div className="work-two">
         <label>Hatırlatma tarihi<TemporalField type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
-        <label>Saat<TemporalField type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
+        <label>{ui("Saat","Time")}<TemporalField type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
       </div>
       <button type="button" className="secondary-button" disabled={!date||!time||reminders.some(r=>r.date===date&&r.time===time)} onClick={()=>void run(addReminder)}>Hatırlatma ekle</button>
       <p>Hatırlatmalar takvime ayrı kaydedilir. Görev tamamlandığında da takvimde kalır.</p>
       <h4>Tekrarlayan görev oluştur</h4>
       <div className="work-two">
         <label>İlk yeni görev<TemporalField type="date" value={start} onChange={e=>setStart(e.target.value)}/></label>
-        <label>Son gün (isteğe bağlı)<TemporalField type="date" min={start} value={until} onChange={e=>setUntil(e.target.value)}/></label>
+        <label>{ui("Son gün (isteğe bağlı)","Last day (optional)")}<TemporalField type="date" min={start} value={until} onChange={e=>setUntil(e.target.value)}/></label>
         <label>Her<input type="number" min={1} max={99} value={interval} onChange={e=>setInterval(Number(e.target.value))}/></label>
         <label>Dönem<select value={frequency} onChange={e=>setFrequency(e.target.value as typeof frequency)}>
-          <option value="daily">Gün</option><option value="weekly">Hafta</option><option value="monthly">Ay</option><option value="yearly">Yıl</option>
+          <option value="daily">{ui("Gün","Day")}</option><option value="weekly">Hafta</option><option value="monthly">{ui("Ay","Month")}</option><option value="yearly">{ui("Yıl","Year")}</option>
         </select></label>
       </div>
       <p>Yeni görevler aynı başlık ve projeyle oluşur. Otomatik oluşturmayı Takip → Tekrarlayan görevler bölümünden yönetebilirsin.</p>

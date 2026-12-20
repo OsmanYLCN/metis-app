@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {desktopSessionReady} from '../desktop/session';
 import {useEffect,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
@@ -87,18 +88,18 @@ export function ProtectionPanel({owner,refresh}:{owner:TaskOwner;refresh:()=>Pro
     <div className="workspace-quick-links">
       <label>Otomatik yedekleme
        <select disabled={busy} value={state.hours} onChange={e=>void run('set',Number(e.target.value),state.keep)}>
-         <option value={0}>Kapalı</option><option value={1}>Saatte bir</option><option value={6}>6 saatte bir</option>
+         <option value={0}>{ui("Kapalı","Off")}</option><option value={1}>Saatte bir</option><option value={6}>6 saatte bir</option>
          <option value={24}>Günde bir</option><option value={168}>Haftada bir</option>
        </select>
       </label>
       <label>Saklanacak otomatik yedek
        <select disabled={busy} value={state.keep} onChange={e=>void run('set',state.hours,Number(e.target.value))}>
-        {[3,7,14,30].map(n=><option key={n} value={n}>Son {n} kopya</option>)}
+        {[3,7,14,30].map(n=><option key={n} value={n}>{ui("Son","Last")} {n} kopya</option>)}
        </select>
       </label>
     </div>
     <p>Metis açıkken değişiklik varsa yedek alınır. Sınırı aşan eski otomatik kopyalar sonraki yedek kontrolünde silinir. Elle oluşturulan ve geri yükleme öncesinde alınan kopyalar korunur.</p>
-    <p>Son otomatik yedek · {state.last?date(state.last):'Henüz yok'}{state.checked>0?' · Son denetim '+date(state.checked*1000):''}</p>
+    <p>Son otomatik yedek · {state.last?date(state.last):ui("Henüz yok","None yet")}{state.checked>0?' · Son denetim '+date(state.checked*1000):''}</p>
     <div className="workspace-quick-links">
       <button disabled={busy} className="secondary-button" onClick={()=>void run('now')}>Değişiklikleri yedekle</button>
       <button disabled={busy} className="text-button" onClick={()=>void run('verify')}>Bütünlüğü doğrula</button>
@@ -111,13 +112,13 @@ export function ProtectionPanel({owner,refresh}:{owner:TaskOwner;refresh:()=>Pro
    }}/> Son açtığım kayıt ve dosyaları hatırla</label>
    {confirm?<div className="workspace-quick-links">
     <span>Bu hesaptaki son kullanılanlar listeleri temizlensin mi? Favoriler ve kayıtlar korunur.</span>
-    <button className="secondary-button" onClick={()=>ask(false)}>Vazgeç</button>
+    <button className="secondary-button" onClick={()=>ask(false)}>{ui("Vazgeç","Cancel")}</button>
     <button className="text-button" onClick={()=>{
      try{clearRecent(owner);ask(false);warn('');show('Son kullanılanlar temizlendi.')}
      catch{warn('Geçmiş tamamen temizlenemedi.')}
-    }}>Temizle</button>
+    }}>{ui("Temizle","Clear")}</button>
    </div>:<button className="text-button" onClick={()=>ask(true)}>Son kullanılanları temizle</button>}
-   {busy&&<p role="status">Kontrol ediliyor…</p>}
+   {busy&&<p role="status">{ui("Kontrol ediliyor…","Checking…")}</p>}
    {message&&<p role="status">{message}</p>}
    {error&&<p className="workspace-error" role="alert">{error}</p>}
  </article>;

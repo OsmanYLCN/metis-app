@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useState} from 'react';
 import {ArrowUpRight,Paperclip} from 'lucide-react';
 import {call,type FileRecord} from '../files/client';
@@ -18,7 +19,7 @@ export function Media({owner,id,title,image}:{owner:TaskOwner;id:string;title:st
  return <div className="note-media">
   {image&&record&&'chunks' in record.payload&&/\.(png|gif|jpe?g|webp)$/i.test(record.payload.title)&&<FilePreview key={id} owner={owner} id={id} file={record.payload}/>}
   <button type="button" className="text-button" onClick={()=>openRecord({kind:'file',id})}><Paperclip size={15}/>{record?.payload.title??title}<ArrowUpRight size={14}/></button>
-  {record===null&&<small>Dosya bu cihazda bulunamadı.</small>}
+  {record===null&&<small>{ui("Dosya bu cihazda bulunamadı.","File not found on this device.")}</small>}
  </div>
 }
 
@@ -31,7 +32,7 @@ export function LinkPreview({url,title}:{url:string;title?:string}){
   <button type="button" title={address} onClick={async()=>{
    try{await window.__TAURI__!.core.invoke('open_bookmark',{address})}catch{setFailed(true)}
   }}><span><strong>{title||target.hostname}</strong><small>{title?target.hostname:decodePath(target.pathname)}</small></span><ArrowUpRight size={16}/></button>
-  {failed&&<small>Tarayıcı açılamadı. {address}</small>}
+  {failed&&<small>{ui("Tarayıcı açılamadı.","Could not open browser.")} {address}</small>}
  </div>
 }
 function decodePath(path:string){try{return decodeURIComponent(path)}catch{return path}}

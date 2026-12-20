@@ -1,9 +1,10 @@
+import {ui} from '../ui/language';
 import type {Provider} from './device';
 import {isPreview} from '../distribution';
 import {call,type Page,type Thread} from './client';
 import type {TaskOwner} from '../tasks/client';
 
-export const permissions={task:'Görevler',note:'Notlar',project:'Projeler',event:'Takvim',goal:'Hedefler',file:'Belge metni',week:'Haftalık takip özeti',finance:'Aylık finans özeti'};
+export const permissions={task:ui('Görevler','Tasks'),note:ui('Notlar','Notes'),project:ui('Projeler','Projects'),event:ui('Takvim','Calendar'),goal:ui('Hedefler','Goals'),file:ui('Belge metni','Document text'),week:ui('Haftalık takip özeti','Weekly tracking summary'),finance:ui('Aylık finans özeti','Monthly finance summary')};
 export type Access=keyof typeof permissions;
 export type Preferences={provider:Provider;withHistory:boolean;hideHistory:boolean;includeArchived:boolean;personal:string;ollama:string;allow:Access[]};
 const defaults:Preferences={provider:'demo',hideHistory:false,withHistory:false,includeArchived:false,personal:'',ollama:'',allow:['task','note','project','event','goal']};

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {remember} from '../search/library';
 import {RuleEditor} from './RuleEditor';
 import {templates,triggers} from './client';
@@ -7,7 +8,7 @@ import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {Workflow,Plus,History as HistoryIcon} from 'lucide-react';
 import {loginStore} from '../identity/login';import {loginSettings} from '../identity/config';import type {TaskOwner} from '../tasks/client';
 import {call,changed,template,actionName,outputRoute,type Rule,type RecordRule,type Page,type Report} from './client';
-export function AutomationsView({onAccount,navigate,initialId=''}:{onAccount:()=>void;navigate:(s:string)=>void;initialId?:string}){const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);if(!window.__TAURI__||s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><Workflow size={30}/><h2>Otomasyonlarını yönetmek için giriş yap.</h2><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <AutomationsBoard key={owner.projectRef+owner.userId} owner={owner} navigate={navigate} initialId={initialId}/>}
+export function AutomationsView({onAccount,navigate,initialId=''}:{onAccount:()=>void;navigate:(s:string)=>void;initialId?:string}){const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);if(!window.__TAURI__||s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><Workflow size={30}/><h2>Otomasyonlarını yönetmek için giriş yap.</h2><button className="primary-button" onClick={onAccount}>{ui("Hesabıma git","My account")}</button></section>;const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};return <AutomationsBoard key={owner.projectRef+owner.userId} owner={owner} navigate={navigate} initialId={initialId}/>}
 export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;navigate:(s:string)=>void;initialId?:string}){
  const [data,setData]=useState<Page|null>(null),[refresh,setRefresh]=useState(0),[offset,setOffset]=useState(0),[query,setQuery]=useState(''),[trash,setTrash]=useState(false),[selected,setSelected]=useState<RecordRule|null>(null),[draft,setDraft]=useState<Rule|null>(null),[preview,setPreview]=useState<Report|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[runtime,setRuntime]=useState('');
  const [status,setStatus]=useState(''),[historyRule,filterRule]=useState('');
@@ -16,8 +17,8 @@ export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;
  useEffect(()=>{alive.current=true;const wake=()=>setRefresh(n=>n+1),report=(e:Event)=>setRuntime((e as CustomEvent<string>).detail);window.addEventListener('metis-automations-changed',wake);window.addEventListener('metis-workspace-updated',wake);window.addEventListener('metis-automation-runtime',report);return()=>{alive.current=false;window.removeEventListener('metis-automations-changed',wake);window.removeEventListener('metis-workspace-updated',wake);window.removeEventListener('metis-automation-runtime',report)}},[]);
  useEffect(()=>{let live=true;void call<Page>('automations_list',owner,{offset,status,rule:historyRule}).then(v=>{if(live){setData(v);if(initialId&&initial.current!==initialId){const r=v.rules.find(r=>r.id===initialId);if(r){setSelected(r);setDraft(structuredClone(r.payload));initial.current=initialId}}}}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[owner.projectRef,owner.userId,refresh,offset,initialId,status,historyRule]);
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
- async function abandon(){return !dirty||await confirmAction('Kaydedilmemiş otomasyon değişikliklerinden vazgeçilsin mi?','Kaydetmeden devam et')}
- async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn()}catch(e){if(alive.current)setError(e instanceof Error?e.message:'İşlem tamamlanamadı.')}finally{lock.current=false;if(alive.current){setBusy(false);setRefresh(n=>n+1)}}}
+ async function abandon(){return !dirty||await confirmAction('Kaydedilmemiş otomasyon değişikliklerinden vazgeçilsin mi?',ui("Kaydetmeden devam et","Continue without saving"))}
+ async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await fn()}catch(e){if(alive.current)setError(e instanceof Error?e.message:ui("İşlem tamamlanamadı.","Could not complete the action."))}finally{lock.current=false;if(alive.current){setBusy(false);setRefresh(n=>n+1)}}}
  async function edit(r:RecordRule){if(!await abandon())return;if(r.digest)remember(owner,'automation',r.id);setSelected(r);setDraft(structuredClone(r.payload));setPreview(null);setNotice('');setError('');focusEditor()}
  async function create(n:number){if(!await abandon())return;const payload=template(n);setSelected({id:crypto.randomUUID().replaceAll('-',''),digest:'',payload});setDraft(payload);setPreview(null);setNotice('');setError('');focusEditor()}
  function focusEditor(){requestAnimationFrame(()=>editor.current?.scrollIntoView({block:'nearest'}))}
@@ -44,7 +45,7 @@ export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;
        draft:mode==='simulate'?clean(draft):undefined,ticket});
      if(!alive.current)return;
      if(mode==='run'){
-       setNotice(r.created+' oluşturuldu · '+r.existing+' mevcut · '+r.blocked+' kontrol bekliyor.');
+       setNotice(r.created+ui(" oluşturuldu · "," created · ")+r.existing+' mevcut · '+r.blocked+' kontrol bekliyor.');
        setOffset(0);changed();window.dispatchEvent(new Event('metis-workspace-updated'));
      }else setPreview(r);
    });
@@ -53,8 +54,8 @@ export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;
    (r.payload.title+' '+triggers[r.payload.trigger]).toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')))??[];
  return <section className="automations-board" data-workspace-dirty={dirty}>
    <div className="workspace-toolbar">
-     <div><h2>Otomasyonlar</h2><p>Bir şablon seç, koşulu dene ve hazır olduğunda etkinleştir.</p></div>
-     <button className="primary-button" disabled={busy} onClick={()=>create(0)}><Plus size={16}/> Yeni kural</button>
+     <div><h2>{ui("Otomasyonlar","Automations")}</h2><p>Bir şablon seç, koşulu dene ve hazır olduğunda etkinleştir.</p></div>
+     <button className="primary-button" disabled={busy} onClick={()=>create(0)}><Plus size={16}/> {ui("Yeni kural","New rule")}</button>
    </div>
    <div className="automation-consent">
      <label className="workspace-check"><input type="checkbox" disabled={busy||!data} checked={data?.automatic??false}
@@ -70,11 +71,11 @@ export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;
    <div className="automation-layout">
      <aside className="automation-library">
        <label>Kural ara<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-       <div className="work-actions"><label className="workspace-check"><input type="checkbox" checked={trash} onChange={e=>setTrash(e.target.checked)}/> Çöp kutusu</label>
+       <div className="work-actions"><label className="workspace-check"><input type="checkbox" checked={trash} onChange={e=>setTrash(e.target.checked)}/> {ui("Çöp kutusu","Trash")}</label>
          <small>{rules.length} kural</small></div>
        {rules.map(r=><button key={r.id} className={'automation-tile'+(selected?.id===r.id?' selected':'')} disabled={busy} onClick={()=>edit(r)}>
          <strong>{r.payload.title}</strong><small>{triggers[r.payload.trigger]}</small>
-         <small>{r.payload.enabled?'Etkin':'Duraklatıldı'} · {r.payload.at} · {actionName(r.payload.action)}</small>
+         <small>{r.payload.enabled?ui("Etkin","Enabled"):ui("Duraklatıldı","Paused")} · {r.payload.at} · {actionName(r.payload.action)}</small>
        </button>)}
      </aside>
      <article className="automation-editor" ref={editor}>
@@ -86,19 +87,19 @@ export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;
      </article>
    </div>
    <section className="automation-history">
-     <div className="section-heading"><h3><HistoryIcon size={17}/> Çalışma geçmişi</h3><button className="text-button" disabled={busy} onClick={()=>setRefresh(n=>n+1)}>Yenile</button></div>
+     <div className="section-heading"><h3><HistoryIcon size={17}/> {ui("Çalışma geçmişi","Run history")}</h3><button className="text-button" disabled={busy} onClick={()=>setRefresh(n=>n+1)}>{ui("Yenile","Refresh")}</button></div>
      <div className="work-actions">
        <select aria-label="Geçmişi kurala göre filtrele" value={historyRule} onChange={e=>{filterRule(e.target.value);setOffset(0)}}>
          <option value="">Tüm kurallar</option>{data?.rules.map(r=><option value={r.id} key={r.id}>{r.payload.title}</option>)}
        </select>
        <select aria-label="Geçmişi sonuca göre filtrele" value={status} onChange={e=>{setStatus(e.target.value);setOffset(0)}}>
-         <option value="">Tüm sonuçlar</option><option value="blocked">Kontrol bekleyenler</option><option value="done">Tamamlananlar</option><option value="existing">Zaten mevcut</option>
+         <option value="">Tüm sonuçlar</option><option value="blocked">Kontrol bekleyenler</option><option value="done">{ui("Tamamlananlar","Completed")}</option><option value="existing">{ui("Zaten mevcut","Already exists")}</option>
        </select>
      </div>
      {data?.history.map(h=>{
        const rule=data.rules.find(r=>r.id===h.ruleId);
        return <article key={h.id}><div><strong>{h.title||rule?.payload.title}</strong>
-         <small>{rule?.payload.title} · {new Date(h.at).toLocaleString('tr-TR')} · {h.status==='blocked'?'Kontrol bekliyor':h.status==='existing'?'Zaten mevcut':'Tamamlandı'}</small>
+         <small>{rule?.payload.title} · {new Date(h.at).toLocaleString('tr-TR')} · {h.status==='blocked'?'Kontrol bekliyor':h.status==='existing'?ui("Zaten mevcut","Already exists"):ui("Tamamlandı","Completed")}</small>
          <p>{h.message}</p></div>
          <div className="work-actions"><button className="text-button" disabled={busy||!rule} onClick={()=>rule&&edit(rule)}>{h.status==='blocked'?'Kuralı incele':'Kuralı aç'}</button>
            {h.status!=='blocked'&&<button className="text-button" onClick={()=>navigate(outputRoute(h.outputKind,h.outputId))}>Sonucu aç</button>}
@@ -106,8 +107,8 @@ export function AutomationsBoard({owner,navigate,initialId=''}:{owner:TaskOwner;
        </article>
      })}
      {!data?.history.length&&<p>Bu görünümde çalışma kaydı yok.</p>}
-     <div className="work-actions"><button className="text-button" disabled={!offset||busy} onClick={()=>setOffset(v=>Math.max(0,v-50))}>Önceki</button>
-       <button className="text-button" disabled={!data?.hasMore||busy} onClick={()=>setOffset(v=>v+50)}>Sonraki</button></div>
+     <div className="work-actions"><button className="text-button" disabled={!offset||busy} onClick={()=>setOffset(v=>Math.max(0,v-50))}>{ui("Önceki","Previous")}</button>
+       <button className="text-button" disabled={!data?.hasMore||busy} onClick={()=>setOffset(v=>v+50)}>{ui("Sonraki","Next")}</button></div>
    </section>
  </section>
 }

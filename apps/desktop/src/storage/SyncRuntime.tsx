@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {Cloud,CloudOff,CloudAlert,RefreshCw} from 'lucide-react';
 import {loginStore} from '../identity/login';
@@ -10,9 +11,9 @@ import type {TaskOwner} from '../tasks/client';
 
 type Phase='local'|'syncing'|'offline'|'waiting'|'service'|'session'|'paused'|'conflict'|'checked';
 const labels:Record<Phase,string>={
-  local:'Cihaza kaydedildi', syncing:'Eşitleniyor', offline:'Çevrimdışı',
-  waiting:'Eşitleme bekliyor', service:'Hizmete ulaşılamıyor', session:'Yerel oturum', paused:'Kurtarma bekliyor',
-  conflict:'İnceleme gerekiyor', checked:'Eşitleme etkin'
+  local:ui("Cihaza kaydedildi","Saved to device"), syncing:ui("Eşitleniyor","Syncing"), offline:ui("Çevrimdışı","Offline"),
+  waiting:ui("Eşitleme bekliyor","Waiting to sync"), service:ui("Hizmete ulaşılamıyor","Service unavailable"), session:ui("Yerel oturum","Local session"), paused:ui("Kurtarma bekliyor","Recovery pending"),
+  conflict:ui("İnceleme gerekiyor","Review needed"), checked:ui("Eşitleme etkin","Sync active")
 };
 const stateEvent='metis-sync-phase';
 const stateKey=(o:TaskOwner)=>o.projectRef+':'+o.userId;
@@ -39,7 +40,7 @@ export function SyncIndicator({owner,open}:{owner:TaskOwner;open:()=>void}){
   },[phase]);
   const Icon=phase==='offline'||phase==='session'?CloudOff:['service','waiting','conflict','paused'].includes(phase)?CloudAlert:spinning?RefreshCw:Cloud;
   const text=labels[phase];
-  return <button className="sync-indicator" onClick={open} title={text+' · Veri ve yedekler'} aria-label={text+' · Veri ayarlarını aç'}>
+  return <button className="sync-indicator" onClick={open} title={text+ui(' · Veri ve yedekler',' · Data and backups')} aria-label={text+ui(" · Veri ayarlarını aç"," · Open data settings")}>
     <Icon size={16} className={spinning?'spin':''}/><span>{text}</span>
   </button>;
 }

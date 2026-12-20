@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {desktopSessionReady} from '../desktop/session';
 import {loginStore} from './login';
@@ -9,7 +10,7 @@ async function invoke(owner:TaskOwner,op:Action,args:object={}){
   await desktopSessionReady();
   try{return await window.__TAURI__!.core.invoke('device_lock',{owner,op,...args}) as Policy|null}
   catch(e){
-    const errors:Record<string,string>={pin:'PIN yanlış.',wait:'Çok fazla deneme. Biraz bekleyip tekrar dene.',hello:'Windows Hello doğrulanamadı. Windows oturum açma seçeneklerini kontrol et.',invalid:'6–12 haneli bir PIN belirle.',busy:'Bir doğrulama sürüyor.'};
+    const errors:Record<string,string>={pin:ui("PIN yanlış.","Incorrect PIN."),wait:ui("Çok fazla deneme. Biraz bekleyip tekrar dene.","Too many attempts. Wait a moment and try again."),hello:ui("Windows Hello doğrulanamadı. Windows oturum açma seçeneklerini kontrol et.","Windows Hello failed. Check your Windows sign-in options."),invalid:'6–12 haneli bir PIN belirle.',busy:ui("Bir doğrulama sürüyor.","Verification in progress.")};
     throw Error(errors[String(e)]??'Kilit bilgisi okunamadı. Oturumunu kontrol et.');
   }
 }
@@ -31,7 +32,7 @@ export function DeviceGate({owner,restored,children}:{owner:TaskOwner;restored:b
       if(!live)return;
       const lock=!!p&&initial.current;
       setPolicy(p);setLocked(lock);setOpened(!lock);
-   }).catch(()=>{if(live)setError('Kilit ayarları alınamadı. Tekrar dene veya oturumu kapat.')});
+   }).catch(()=>{if(live)setError(ui("Kilit ayarları alınamadı. Tekrar dene veya oturumu kapat.","Could not load lock settings. Try again or sign out."))});
    return()=>{live=false};
  },[owner.projectRef,owner.userId,revision]);
  function lock(){seen.current=Date.now();setError('');setLocked(true)}
@@ -67,8 +68,8 @@ export function DeviceGate({owner,restored,children}:{owner:TaskOwner;restored:b
    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
  if(policy===undefined)return <main className="auth-screen"><section className="auth-panel"><h1>Metis</h1>
-   {error?<><p role="alert">{error}</p><button className="text-button" onClick={()=>{setError('');retry(n=>n+1)}}>Tekrar dene</button>
-   <button className="text-button" onClick={()=>void loginStore.signOut()}>Çıkış yap</button></>:<p>Kilit kontrol ediliyor…</p>}
+   {error?<><p role="alert">{error}</p><button className="text-button" onClick={()=>{setError('');retry(n=>n+1)}}>{ui("Tekrar dene","Try again")}</button>
+   <button className="text-button" onClick={()=>void loginStore.signOut()}>{ui("Çıkış yap","Sign out")}</button></>:<p>{ui("Kilit kontrol ediliyor…","Checking lock…")}</p>}
  </section></main>;
  return <LockContext.Provider value={{policy,lock,save:async(remove,args)=>{
    const next=await invoke(owner,remove?'remove':'save',args);seen.current=Date.now();setPolicy(next);
@@ -76,13 +77,13 @@ export function DeviceGate({owner,restored,children}:{owner:TaskOwner;restored:b
    {opened&&<div style={{display:locked?'none':'contents'}} inert={locked}>{children}</div>}
    {locked&&<dialog ref={modal} className="metis-lock" onCancel={e=>e.preventDefault()} onKeyDown={e=>e.stopPropagation()}>
      <form className="auth-form" onSubmit={e=>{e.preventDefault();const pin=String(new FormData(e.currentTarget).get('pin'));e.currentTarget.reset();void unlock(pin)}}>
-       <h1>Metis kilitli</h1>
+       <h1>{ui("Metis kilitli","Metis is locked")}</h1>
        <fieldset disabled={busy}>
-        <label>Bu cihazdaki PIN<span className="auth-input"><input autoFocus required name="pin" type="password" inputMode="numeric" pattern="[0-9]{6,12}" maxLength={12} autoComplete="off"/></span></label>
+        <label>{ui("Bu cihazdaki PIN","PIN for this device")}<span className="auth-input"><input autoFocus required name="pin" type="password" inputMode="numeric" pattern="[0-9]{6,12}" maxLength={12} autoComplete="off"/></span></label>
         {error&&<p role="alert">{error}</p>}
-        <button className="auth-submit">Kilidi aç</button>
-        {policy?.hello&&<button className="auth-cancel" type="button" onClick={()=>void unlock()}>Windows Hello ile aç</button>}
-        <button className="auth-cancel" type="button" onClick={()=>void loginStore.signOut()}>Oturumu kapat</button>
+        <button className="auth-submit">{ui("Kilidi aç","Unlock")}</button>
+        {policy?.hello&&<button className="auth-cancel" type="button" onClick={()=>void unlock()}>{ui("Windows Hello ile aç","Unlock with Windows Hello")}</button>}
+        <button className="auth-cancel" type="button" onClick={()=>void loginStore.signOut()}>{ui("Oturumu kapat","Sign out")}</button>
        </fieldset>
      </form>
    </dialog>}
@@ -95,27 +96,27 @@ export function LockSettings(){
  if(!control||!window.__TAURI__)return null;
  const {policy,lock,save}=control;
  return <details>
-   <summary>Uygulama kilidi · {policy?policy.minutes+' dk':'Kapalı'}</summary>
-   <p>Bu Windows hesabında kayıtlı oturumu ve açık ekranı korur. Yerel dosyaları şifrelemez. Kısayol Ctrl + Shift + L.</p>
-   {policy&&<button className="secondary-button" onClick={lock}>Şimdi kilitle</button>}
+   <summary>{ui("Uygulama kilidi ·","App lock ·")} {policy?policy.minutes+' dk':ui("Kapalı","Off")}</summary>
+   <p>{ui("Bu Windows hesabında kayıtlı oturumu ve açık ekranı korur. Yerel dosyaları şifrelemez. Kısayol Ctrl + Shift + L.","Protects your saved session and screen for this Windows account. Local files remain unchanged. Press Ctrl + Shift + L to lock.")}</p>
+   {policy&&<button className="secondary-button" onClick={lock}>{ui("Şimdi kilitle","Lock now")}</button>}
    <form key={JSON.stringify(policy)} onSubmit={async e=>{
      e.preventDefault();
      const form=e.currentTarget,data=new FormData(form),remove=(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='remove';
-     if(!remove&&data.get('newPin')!==data.get('again')){setText('PIN alanları eşleşmiyor.');return}
+     if(!remove&&data.get('newPin')!==data.get('again')){setText(ui("PIN alanları eşleşmiyor.","PINs do not match."));return}
      setBusy(true);setText('');
      try{
        await save(remove,{pin:data.get('pin'),newPin:data.get('newPin'),minutes:Number(data.get('minutes')),hello:data.has('hello')});
-       form.reset();setText(remove?'Kilit kaldırıldı.':'Kilit ayarları kaydedildi.');
+       form.reset();setText(remove?ui("Kilit kaldırıldı.","Lock removed."):ui("Kilit ayarları kaydedildi.","Lock settings saved."));
      }catch(e){setText((e as Error).message)}finally{setBusy(false)}
    }}>
     <fieldset disabled={busy}>
-     {policy&&<label>Geçerli PIN<input name="pin" required type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{6,12}"/></label>}
-     <label>Yeni PIN · 6–12 rakam {policy&&'(değişmeyecekse boş bırak)'}<input type="password" name="newPin" required={!policy} autoComplete="off" inputMode="numeric" pattern="[0-9]{6,12}" maxLength={12}/></label>
-     <label>PIN tekrarı<input type="password" name="again" required={!policy} autoComplete="off" inputMode="numeric" maxLength={12}/></label>
-     <label>Hareketsiz kalınca kilitle<select name="minutes" defaultValue={policy?.minutes??5}>{[1,5,10,15,30,60].map(n=><option key={n} value={n}>{n} dakika</option>)}</select></label>
-     <label className="workspace-check"><input type="checkbox" name="hello" defaultChecked={policy?.hello}/>Windows Hello ile de aç</label>
-     <div className="work-actions"><button className="primary-button">Kilidi kaydet</button>
-     {policy&&<button className="text-button" value="remove" formNoValidate>Kilidi kaldır</button>}</div>
+     {policy&&<label>{ui("Geçerli PIN","Current PIN")}<input name="pin" required type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{6,12}"/></label>}
+     <label>{ui("Yeni PIN · 6–12 rakam","New PIN · 6–12 digits")} {policy&&'(değişmeyecekse boş bırak)'}<input type="password" name="newPin" required={!policy} autoComplete="off" inputMode="numeric" pattern="[0-9]{6,12}" maxLength={12}/></label>
+     <label>{ui("PIN tekrarı","Confirm PIN")}<input type="password" name="again" required={!policy} autoComplete="off" inputMode="numeric" maxLength={12}/></label>
+     <label>{ui("Hareketsiz kalınca kilitle","Lock after inactivity")}<select name="minutes" defaultValue={policy?.minutes??5}>{[1,5,10,15,30,60].map(n=><option key={n} value={n}>{n} {ui("dakika","minutes")}</option>)}</select></label>
+     <label className="workspace-check"><input type="checkbox" name="hello" defaultChecked={policy?.hello}/>{ui("Windows Hello ile de aç","Allow Windows Hello")}</label>
+     <div className="work-actions"><button className="primary-button">{ui("Kilidi kaydet","Save lock settings")}</button>
+     {policy&&<button className="text-button" value="remove" formNoValidate>{ui("Kilidi kaldır","Remove lock")}</button>}</div>
     </fieldset>
    </form>
    {text&&<p role="status">{text}</p>}

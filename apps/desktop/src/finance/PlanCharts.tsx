@@ -1,9 +1,10 @@
+import {dateLocale,ui} from '../ui/language';
 import {useState} from 'react';
 import {money,today} from './money';
 import {monthTitle,type Month} from './forecast';
 
 const short=(n:number)=>new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1}).format(n/100);
-const monthLabel=(m:string)=>new Date(m+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'short',year:'2-digit'});
+const monthLabel=(m:string)=>new Date(m+'-01T12:00:00').toLocaleDateString(dateLocale,{month:'short',year:'2-digit'});
 export function Trend({history,future,selected,select}:{history:Month[];future:Month[];selected:Month;select:(m:string)=>void}){
   const [outlook,setOutlook]=useState(false);
   const rows=outlook?future:history;
@@ -20,7 +21,7 @@ export function Trend({history,future,selected,select}:{history:Month[];future:M
     <header><select aria-label="Grafik dönemi" value={outlook?'future':'past'} onChange={e=>setOutlook(e.target.value==='future')}>
       <option value="past">Son 12 ay</option><option value="future">36 aylık tahmin</option></select><button className="text-button" onClick={()=>setNet(!net)}>{net?'Banka ve borç':'Net durumu gör'}</button></header>
     <div className="fp-legend"><strong>{monthLabel(active.month)}</strong>{net?<span className="fp-net">Net {money(active.net)}</span>:<>
-      <span className="fp-bank">Banka {money(active.bank)}</span><span className="fp-debt">Borç {money(active.debt)}</span></>}</div>
+      <span className="fp-bank">{ui("Banka","Bank")} {money(active.bank)}</span><span className="fp-debt">{ui("Borç","Debt")} {money(active.debt)}</span></>}</div>
     <div className="fp-plot" onMouseLeave={()=>setHover('')}>
       {[0,.5,1].map(f=><div key={f} className="fp-axis" style={{top:y(low+f*range)+'%'}}><small>{short(low+f*range)}</small></div>)}
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
@@ -47,7 +48,7 @@ export function Daily({row}:{row:Month}){
   const selected=day<0?current:day;
   return <section className="fp-chart">
     <header><h3>Günlük harcama</h3><small>Banka ve kart</small></header>
-    <div className="fp-legend">{selected>=0?<strong>{selected===current?'Bugün':(selected+1)+'. gün'} · {money(row.dailyBars[selected])}</strong>:<strong>{monthTitle(row.month)}</strong>}
+    <div className="fp-legend">{selected>=0?<strong>{selected===current?ui("Bugün","Today"):(selected+1)+'. gün'} · {money(row.dailyBars[selected])}</strong>:<strong>{monthTitle(row.month)}</strong>}
       <span className="fp-net">Limit {row.left?money(row.limit):'—'}</span></div>
     <div className="fp-plot fp-bars" onMouseLeave={()=>setDay(-1)}>
       {!row.dailyBars.some(Boolean)&&<small className="fp-no-bars">Bu ay günlük harcama yok</small>}
@@ -62,7 +63,7 @@ export function Daily({row}:{row:Month}){
 }
 
 export function Breakdown({row}:{row:Month}){
-  const groups=[['Sabit gider',row.fixed],['Borç ödemesi',row.paid],['Günlük',row.daily],['Kalan',Math.max(0,row.remaining)]] as const;
+  const groups=[[ui("Sabit gider","Fixed expense"),row.fixed],[ui("Borç ödemesi","Debt payment"),row.paid],[ui("Günlük","Daily"),row.daily],[ui("Kalan","Remaining"),Math.max(0,row.remaining)]] as const;
   const total=groups.reduce((s,[,v])=>s+v,0);
   let offset=0;
   return <section className="fp-breakdown"><h3>Banka bütçesi</h3>

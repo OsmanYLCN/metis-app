@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {invokeLocal} from '../storage/localCommit';
 import type { TaskOwner } from '../tasks/client';
 export type WorkKind='task'|'project';
@@ -18,7 +19,7 @@ export async function saveWork(owner:TaskOwner,kind:WorkKind,id:string,digest:st
 export const catalog=(owner:TaskOwner,filter:Filter)=>call<{items:WorkItem[];hasMore:boolean}>('work_catalog',{owner,filter});
 export async function lifecycle(owner:TaskOwner,kind:WorkKind,id:string,value:Work['lifecycle']){const d=await getWork(owner,kind,id);await saveWork(owner,kind,id,d.digest,{...d.work,lifecycle:value});}
 export const freshId=()=>crypto.randomUUID().replaceAll('-','');
-export const names:Record<string,string>={task:'Görev',project:'Proje',note:'Not',goal:'Hedef',event:'Takvim',finance:'Finans'};
+export const names:Record<string,string>={task:ui('Görev','Task'),project:ui('Proje','Project'),note:ui('Not','Note'),goal:ui('Hedef','Goal'),event:ui('Takvim','Calendar'),finance:ui('Finans','Finance')};
 export function openRecord(link:Link){window.dispatchEvent(new CustomEvent('metis-open-record',{detail:link}));}
 
 export async function createChild(owner:TaskOwner,parent:string,id:string,title:string){await call<void>('work_create_child',{owner,parent,id,title});window.dispatchEvent(new Event('metis-work-changed'));}

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {Eye,Play,Copy,FlaskConical} from 'lucide-react';
 import {TemporalField} from '../ui/TemporalField';
 import {triggers,switchTrigger,needsProject,notifyOnly,actionName,type Rule,type Trigger,type Page,type Report} from './client';
@@ -22,19 +23,19 @@ export function RuleEditor({draft:d,projects,saved,busy,dirty,preview,change,sav
   d.threshold!==undefined&&(!Number.isInteger(d.threshold)||d.threshold<min||d.threshold>max);
  const due=t==='taskDue'||t==='goalDue'||t==='billDue'||t==='weekly';
  return <form onSubmit={e=>{e.preventDefault();if(!invalid&&dirty)save()}}>
-   <div className="section-heading"><h3>{saved?'Kuralı düzenle':'Yeni kural'}</h3>
-     <div className="work-actions">{saved&&<button className="text-button" type="button" disabled={busy||dirty} onClick={copy}><Copy size={14}/> Kopyala</button>}
-       <small>{dirty?'Kaydedilmedi':'Kaydedildi'}</small></div></div>
+   <div className="section-heading"><h3>{saved?'Kuralı düzenle':ui("Yeni kural","New rule")}</h3>
+     <div className="work-actions">{saved&&<button className="text-button" type="button" disabled={busy||dirty} onClick={copy}><Copy size={14}/> {ui("Kopyala","Copy")}</button>}
+       <small>{dirty?ui("Kaydedilmedi","Not saved"):ui("Kaydedildi","Saved")}</small></div></div>
    <fieldset disabled={busy}>
      <label>Kural adı<input required maxLength={200} value={d.title} onChange={e=>patch({title:e.target.value})}/></label>
-     <h4>Koşul</h4>
-     <label>Tetikleyici<select value={t} onChange={e=>change(switchTrigger(d,e.target.value as Trigger))}>
+     <h4>{ui("Koşul","Condition")}</h4>
+     <label>{ui("Tetikleyici","Trigger")}<select value={t} onChange={e=>change(switchTrigger(d,e.target.value as Trigger))}>
        {Object.entries(triggers).map(([key,title])=><option key={key} value={key}>{title}</option>)}
      </select></label>
-     {needsProject(t)&&<label>{t==='projectProgress'?'Proje':'Proje filtresi ve yeni görevin projesi'}
+     {needsProject(t)&&<label>{t==='projectProgress'?ui("Proje","Project"):'Proje filtresi ve yeni görevin projesi'}
        <select required={t==='projectProgress'} value={d.projectId??''} onChange={e=>patch({projectId:e.target.value||null})}>
          <option value="">{t==='projectProgress'?'Proje seç':'Proje koşulu yok'}</option>
-         {d.projectId&&!projects.some(p=>p.id===d.projectId)&&<option value={d.projectId}>Proje bulunamadı</option>}
+         {d.projectId&&!projects.some(p=>p.id===d.projectId)&&<option value={d.projectId}>{ui("Proje bulunamadı","Project not found")}</option>}
          {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
        </select>
      </label>}
@@ -44,22 +45,22 @@ export function RuleEditor({draft:d,projects,saved,busy,dirty,preview,change,sav
      <small>{descriptions[t]}</small>
      <h4>Zamanlama</h4>
      <div className="automation-fields">
-       <label>Kontrol saati<TemporalField type="time" required value={d.at} onChange={e=>patch({at:e.target.value})}/></label>
-       <label>Saat dilimi<input required list="automation-zones" maxLength={100} value={d.timeZone} onChange={e=>patch({timeZone:e.target.value})}/>
+       <label>{ui("Kontrol saati","Check time")}<TemporalField type="time" required value={d.at} onChange={e=>patch({at:e.target.value})}/></label>
+       <label>{ui("Saat dilimi","Time zone")}<input required list="automation-zones" maxLength={100} value={d.timeZone} onChange={e=>patch({timeZone:e.target.value})}/>
          <datalist id="automation-zones"><option value="Europe/Istanbul"/><option value="UTC"/><option value="Europe/Berlin"/><option value="America/New_York"/></datalist></label>
-       <label>Başlangıç tarihi<TemporalField type="date" required value={d.startDate} onChange={e=>patch({startDate:e.target.value})}/></label>
+       <label>{ui("Başlangıç tarihi","Start date")}<TemporalField type="date" required value={d.startDate} onChange={e=>patch({startDate:e.target.value})}/></label>
        <label>Bitiş günü (isteğe bağlı)<TemporalField type="date" min={d.startDate} value={d.endDate??''} onChange={e=>patch({endDate:e.target.value||undefined})}/></label>
      </div>
      {d.endDate&&d.endDate<d.startDate&&<small role="alert">Bitiş günü başlangıçtan önce olamaz.</small>}
-     <div className="automation-week" aria-label="Çalışma günleri">
-       {['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map((day,i)=><label key={day}><input type="checkbox" checked={d.weekdays.includes(i+1)}
+     <div className="automation-week" aria-label={ui("Çalışma günleri","Working days")}>
+       {[ui("Pzt","Mon"),ui("Sal","Tue"),ui("Çar","Wed"),ui("Per","Thu"),ui("Cum","Fri"),ui("Cmt","Sat"),ui("Paz","Sun")].map((day,i)=><label key={day}><input type="checkbox" checked={d.weekdays.includes(i+1)}
          onChange={e=>patch({weekdays:e.target.checked?[...d.weekdays,i+1].sort():d.weekdays.filter(v=>v!==i+1)})}/>{day}</label>)}
      </div>
-     <div className="work-actions">{['Her gün','Hafta içi','Hafta sonu'].map((label,i)=><button type="button" className="text-button" key={label}
+     <div className="work-actions">{['Her gün',ui("Hafta içi","Weekdays"),ui("Hafta sonu","Weekend")].map((label,i)=><button type="button" className="text-button" key={label}
        onClick={()=>patch({weekdays:[[1,2,3,4,5,6,7],[1,2,3,4,5],[6,7]][i]})}>{label}</button>)}</div>
      {!d.weekdays.length&&<small role="alert">En az bir gün seç.</small>}
-     <h4>İşlem</h4>
-     <label>Eylem<select value={d.action} onChange={e=>patch({action:e.target.value as Rule['action']})}>
+     <h4>{ui("İşlem","Action")}</h4>
+     <label>{ui("Eylem","Action")}<select value={d.action} onChange={e=>patch({action:e.target.value as Rule['action']})}>
        <option value="notify">Uygulama içi bildirim oluştur</option>
        {!notifyOnly(t)&&<><option value="task">Görev oluştur</option><option value="note">Not oluştur</option></>}
      </select></label>
@@ -69,21 +70,21 @@ export function RuleEditor({draft:d,projects,saved,busy,dirty,preview,change,sav
        {t==='weekly'&&' · {plan} açıklamada en fazla 20 görev başlığı'}</small>
      <div className="work-actions">
        <label className="workspace-check"><input type="checkbox" disabled={d.lifecycle==='trashed'} checked={d.enabled} onChange={e=>patch({enabled:e.target.checked})}/> Kural etkin</label>
-       <label>Durum<select value={d.lifecycle} onChange={e=>patch({lifecycle:e.target.value as Rule['lifecycle'],enabled:e.target.value==='active'&&d.enabled})}>
-         <option value="active">Aktif</option><option value="trashed">Çöp kutusu</option></select></label>
+       <label>{ui("Durum","Status")}<select value={d.lifecycle} onChange={e=>patch({lifecycle:e.target.value as Rule['lifecycle'],enabled:e.target.value==='active'&&d.enabled})}>
+         <option value="active">{ui("Aktif","Active")}</option><option value="trashed">{ui("Çöp kutusu","Trash")}</option></select></label>
      </div>
    </fieldset>
    <div className="work-actions">
-     <button className="primary-button" disabled={busy||!dirty||invalid}>Kaydet</button>
+     <button className="primary-button" disabled={busy||!dirty||invalid}>{ui("Kaydet","Save")}</button>
      <button type="button" className="secondary-button" disabled={busy||invalid} onClick={()=>execute('simulate')}><FlaskConical size={15}/> Koşulu dene</button>
-     <button type="button" className="secondary-button" disabled={busy||dirty||!saved} onClick={()=>execute('preview')}><Eye size={15}/> Önizle</button>
-     <button type="button" className="text-button" disabled={busy} onClick={close}>Kapat</button>
+     <button type="button" className="secondary-button" disabled={busy||dirty||!saved} onClick={()=>execute('preview')}><Eye size={15}/> {ui("Önizle","Preview")}</button>
+     <button type="button" className="text-button" disabled={busy} onClick={close}>{ui("Kapat","Close")}</button>
    </div>
    {preview&&<div className="automation-preview" role="status">
      <h4>{preview.simulation?'Koşul denemesi':'Çalışma önizlemesi'}</h4>
      {preview.simulation&&<p>Bugünün kayıtlarıyla, etkinlik ve zamanlama koşulları dışında denendi. Hiçbir kayıt oluşturulmadı.</p>}
      {preview.reason&&<p>{preview.reason}</p>}
-     {!preview.candidates.length&&!preview.reason&&<p>Koşula uyan kayıt yok.</p>}
+     {!preview.candidates.length&&!preview.reason&&<p>{ui("Koşula uyan kayıt yok.","No items match the condition.")}</p>}
      {preview.candidates.map(c=><div key={c.id}><strong>{actionName(c.action)} · {c.title}</strong>
        {c.body&&<p style={{whiteSpace:'pre-wrap'}}>{c.body}</p>}{c.problem&&<p role="alert">{c.problem}</p>}
      </div>)}

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 // Retain the exact source of existing notes. Only an edited block is re-encoded.
 export type Block={raw:string;kind:'line'|'code'|'table'|'fold'};
 const rule=/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
@@ -36,4 +37,4 @@ export const filePattern=/^(!?)\[([^\]\n]+)\]\(metis-file:([a-f0-9]{32})\)$/;
 export function fileMarkup(id:string,title:string,image:boolean){
  return (image?'!':'')+'['+title.replace(/[\r\n\]]/g,' ')+'](metis-file:'+id+')';
 }
-export const colors={blue:'Mavi',violet:'Mor',red:'Kırmızı',green:'Yeşil',orange:'Turuncu'};
+export const colors={blue:ui('Mavi','Blue'),violet:ui('Mor','Purple'),red:ui('Kırmızı','Red'),green:ui('Yeşil','Green'),orange:ui('Turuncu','Orange')};

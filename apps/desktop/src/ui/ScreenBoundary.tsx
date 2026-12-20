@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {Component,type ReactNode} from 'react';
 import {WindowBar} from '../desktop/WindowBar';
 
@@ -13,10 +14,10 @@ export class ScreenBoundary extends Component<{route:string;startup?:boolean;chi
     return <>
       {this.props.startup&&<WindowBar/>}
       <section role="alert" className="screen-recovery">
-        <h2>{this.props.startup?'Çalışma alanı açılamadı':'Bu sayfa görüntülenemedi'}</h2>
-        <p>Kaydedilmemiş değişiklikler kaybolmuş olabilir. {this.props.startup?'Metis’i yeniden açabilirsin.':'Tekrar deneyebilir veya başka bir sayfaya geçebilirsin.'}</p>
+        <h2>{this.props.startup?ui("Çalışma alanı açılamadı","Could not open workspace"):ui("Bu sayfa görüntülenemedi","Could not display this page")}</h2>
+        <p>{ui("Kaydedilmemiş değişiklikler kaybolmuş olabilir.","Unsaved changes may have been lost.")} {this.props.startup?ui("Metis’i yeniden açabilirsin.","You can reopen Metis."):ui("Tekrar deneyebilir veya başka bir sayfaya geçebilirsin.","Try again or open another page.")}</p>
         <button className="secondary-button" onClick={()=>this.props.startup?window.location.reload():this.setState({failed:false})}>
-          {this.props.startup?'Yeniden aç':'Tekrar dene'}
+          {this.props.startup?ui("Yeniden aç","Reopen"):ui("Tekrar dene","Try again")}
         </button>
       </section>
     </>;

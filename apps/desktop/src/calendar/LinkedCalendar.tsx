@@ -1,3 +1,4 @@
+import {dateLocale,ui} from '../ui/language';
 import {useEffect,useState,useRef,type Dispatch,type SetStateAction} from 'react';
 import {desktopSessionReady} from '../desktop/session';
 import type {TaskOwner} from '../tasks/client';
@@ -8,16 +9,16 @@ type Provider='google'|'outlook';
 type Remote={id:string;start:string;end:string;all:boolean;title:string|null};
 type Result={events:Remote[];write:boolean};
 const errors:Record<string,string>={
-  auth:'Oturum yenilenemedi. Hesabı yeniden bağla.',
-  denied:'Takvim izni verilmedi. Hesap izinlerini kontrol edip yeniden bağla.',
+  auth:ui("Oturum yenilenemedi. Hesabı yeniden bağla.","Session refresh failed. Reconnect your account."),
+  denied:ui("Takvim izni verilmedi. Hesap izinlerini kontrol edip yeniden bağla.","Calendar access denied. Check permissions and reconnect."),
   config:'Google için masaüstü istemci dosyasını, Outlook için uygulama kimliğini kontrol et.',
-  cancel:'Dosya seçimi iptal edildi.',timeout:'Giriş süresi doldu. Tekrar bağlan.',
-  callback:'Tarayıcı veya yerel dönüş adresi açılamadı.',
+  cancel:ui("Dosya seçimi iptal edildi.","File selection cancelled."),timeout:ui("Giriş süresi doldu. Tekrar bağlan.","Sign-in timed out. Reconnect."),
+  callback:ui("Tarayıcı veya yerel dönüş adresi açılamadı.","Could not open the browser or local callback."),
   limit:'İstek veya etkinlik sınırına ulaşıldı. Daha dar bir tarih aralığında tekrar dene.',
-  busy:'Bir bağlantı işlemi sürüyor. Biraz sonra tekrar dene.',
-  duplicate:'Bu etkinliğin bir kopyası zaten var.',date:'Tarih, saat veya saat dilimini kontrol et.',
-  storage:'Windows üzerinde bağlantı bilgileri okunamadı veya kaydedilemedi.',
-  owner:'Metis oturumunu yenile.',connection:'Takvime ulaşılamadı. İnternet bağlantını kontrol et.'
+  busy:ui("Bir bağlantı işlemi sürüyor. Biraz sonra tekrar dene.","Already connecting. Try again shortly."),
+  duplicate:ui("Bu etkinliğin bir kopyası zaten var.","This event already has a copy."),date:'Tarih, saat veya saat dilimini kontrol et.',
+  storage:ui("Windows üzerinde bağlantı bilgileri okunamadı veya kaydedilemedi.","Could not read or save connection details on Windows."),
+  owner:ui("Metis oturumunu yenile.","Refresh your Metis session."),connection:ui("Takvime ulaşılamadı. İnternet bağlantını kontrol et.","Cannot reach calendar. Check your connection.")
 };
 export function overlay(provider:Provider,events:Remote[],zone:string,from:string,to:string):CalendarEvent[]{
  const instant=(stamp:string)=>clock(zone,new Date(provider==='outlook'?stamp.replace(/Z?$/,'Z'):stamp));
@@ -38,7 +39,7 @@ export function overlay(provider:Provider,events:Remote[],zone:string,from:strin
 }
 type Props={provider:Provider;owner:TaskOwner;from:string;to:string;zone:string;local:CalendarEvent[];setRows:Dispatch<SetStateAction<CalendarEvent[]>>};
 export function LinkedCalendar({provider,owner,from,to,zone,local,setRows}:Props){
- const google=provider==='google',name=google?'Google Takvim':'Outlook';
+ const google=provider==='google',name=google?ui("Google Takvim","Google Calendar"):'Outlook';
  const [linked,setLinked]=useState(false),[write,setWrite]=useState(false),[requested,setRequested]=useState(false);
  const [sent,setSent]=useState<string[]>([]);
  const [client,setClient]=useState(''),[selected,choose]=useState(''),[busy,setBusy]=useState(false),[stamp,setStamp]=useState('');
@@ -60,14 +61,14 @@ export function LinkedCalendar({provider,owner,from,to,zone,local,setRows}:Props
    let live=true;
    async function sync(){
      if(!live)return;
-     if(!navigator.onLine){setError('Çevrimdışısın. Bağlantı geldiğinde takvim yenilenecek.');return}
+     if(!navigator.onLine){setError(ui("Çevrimdışısın. Bağlantı geldiğinde takvim yenilenecek.","Offline. Calendar will refresh when you reconnect."));return}
      if(pending.current){timer=window.setTimeout(sync,1000);return}
      pending.current=true;
      try{
        const result=await call<Result>('sync',{from,to});
        if(!live)return;
        setRows(overlay(provider,result.events,zone,from,to));setWrite(result.write);
-       setStamp(new Date().toLocaleTimeString('tr-TR'));setError('');
+       setStamp(new Date().toLocaleTimeString(dateLocale));setError('');
      }catch(e){if(live)setError(explain(e));if(live&&(e==='auth'||e==='denied')){setRows([]);setStamp('');setWrite(false)}}finally{pending.current=false}
    }
    let timer=window.setTimeout(sync,350);
@@ -90,31 +91,31 @@ export function LinkedCalendar({provider,owner,from,to,zone,local,setRows}:Props
      }else if(op!=='publish'){
        await call(op,{client:client.trim(),write:requested});
        setRows([]);setError('');setLinked(op==='connect');setSent([]);setWrite(false);setStamp('');choose('');
-       setNotice(op==='connect'?'Hesap bağlandı.':'Bu cihazdaki bağlantı kaldırıldı.');
+       setNotice(op==='connect'?ui("Hesap bağlandı.","Account connected."):ui("Bu cihazdaki bağlantı kaldırıldı.","Connection removed from this device."));
      }
    }catch(e){setActionError(explain(e))}finally{setBusy(false)}
  }
  return <details className="linked-calendar">
-   <summary>{name} · {busy?'İşlem sürüyor…':linked?error?'Kontrol gerekli':stamp?'Son yenileme '+stamp:'Bağlı':'Bağlan'}</summary>
+   <summary>{name} · {busy?ui("İşlem sürüyor…","In progress…"):linked?error?ui("Kontrol gerekli","Needs review"):stamp?ui("Son yenileme ","Last refresh ")+stamp:ui("Bağlı","Connected"):ui("Bağlan","Connect")}</summary>
    {actionError&&<p role="alert">{actionError}</p>}{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
    <fieldset disabled={busy}>
      <p>Birincil takvimdeki etkinlikler görünür dönem için alınır. Takvim açıkken beş dakikada bir yenilenir.</p>
      {linked&&<div className="work-actions">
-       <button className="text-button" onClick={()=>setReload(n=>n+1)}>Yenile</button>
-       <button className="text-button" onClick={()=>void action('disconnect')}>Bu cihazdan kaldır</button>
+       <button className="text-button" onClick={()=>setReload(n=>n+1)}>{ui("Yenile","Refresh")}</button>
+       <button className="text-button" onClick={()=>void action('disconnect')}>{ui("Bu cihazdan kaldır","Remove from this device")}</button>
      </div>}
      {linked&&write&&<div className="work-actions">
-       <label>Tek seferlik etkinliği kopyala<select value={selected} onChange={e=>choose(e.target.value)}>
-         <option value="">Etkinlik seç</option>{options.map(e=><option key={e.id} value={e.id}>{e.eventDate} · {e.title}</option>)}
+       <label>{ui("Tek seferlik etkinliği kopyala","Copy one-time event")}<select value={selected} onChange={e=>choose(e.target.value)}>
+         <option value="">{ui("Etkinlik seç","Select event")}</option>{options.map(e=><option key={e.id} value={e.id}>{e.eventDate} · {e.title}</option>)}
        </select></label>
-       {event&&<><span>{event.eventDate} · {event.startTime?event.startTime+'–'+event.endTime+' '+zone:'Tüm gün'} · Yalnızca başlık ve zaman paylaşılır.</span>
-       <button className="secondary-button" onClick={()=>void action('publish')}>{name} hesabına kopyala</button></>}
+       {event&&<><span>{event.eventDate} · {event.startTime?event.startTime+'–'+event.endTime+' '+zone:ui("Tüm gün","All day")} {ui("· Yalnızca başlık ve zaman paylaşılır.","· Only title and time will be shared.")}</span>
+       <button className="secondary-button" onClick={()=>void action('publish')}>{name} {ui("hesabına kopyala","copy to account")}</button></>}
      </div>}
      {(!linked||error)&&<>
        {google?<p>Google Cloud’dan indirdiğin masaüstü OAuth JSON dosyasını seç. Ardından tarayıcıda izin ver.</p>:
-       <label>Microsoft uygulama kimliği<input value={client} onChange={e=>setClient(e.target.value)} maxLength={36}/></label>}
-       <label className="workspace-check"><input type="checkbox" checked={requested} onChange={e=>setRequested(e.target.checked)}/>Seçtiğim etkinlikleri bu hesaba kopyalamaya izin ver</label>
-       <button className="secondary-button" onClick={()=>void action('connect')}>{google?'Dosya seç ve bağlan':'Tarayıcıda bağlan'}</button>
+       <label>{ui("Microsoft uygulama kimliği","Microsoft application ID")}<input value={client} onChange={e=>setClient(e.target.value)} maxLength={36}/></label>}
+       <label className="workspace-check"><input type="checkbox" checked={requested} onChange={e=>setRequested(e.target.checked)}/>{ui("Seçtiğim etkinlikleri bu hesaba kopyalamaya izin ver","Allow copying selected events to this account")}</label>
+       <button className="secondary-button" onClick={()=>void action('connect')}>{google?ui("Dosya seç ve bağlan","Select file and connect"):ui("Tarayıcıda bağlan","Connect in browser")}</button>
      </>}
    </fieldset>
  </details>

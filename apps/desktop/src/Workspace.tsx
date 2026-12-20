@@ -1,9 +1,13 @@
+import {PageLoading} from './ui/PageLoading';
+import {PageHelp} from './ui/Help';
+import {useWorkspaceKeys} from './ui/navigation';
+import {dateLocale,ui} from './ui/language';
 import {ScreenBoundary} from './ui/ScreenBoundary';
 import {DirectoryAlerts} from './files/DirectoryView';
 import {FinanceGate} from './finance/Privacy';
 import {usePlanCloud} from './finance/planCloud';
 import {FocusView} from './workspace/FocusView';
-import {LibraryBig} from 'lucide-react';
+import {CircleHelp,LibraryBig} from 'lucide-react';
 import {visit} from './search/library';
 import {InteractionHost,notifyError,notify,openMenu,confirmAction} from './ui/Interactions';
 import {isPreview} from './distribution';
@@ -54,30 +58,30 @@ const NotificationsView=lazy(()=>import('./notifications/NotificationsView').the
 
 const LibraryView=lazy(()=>import('./search/LibraryView'));
 const modules = [
-  { name: 'Dashboard', label: 'Genel bakış', icon: House },
-  { name: 'Calendar', label: 'Takvim', icon: CalendarDays },
-  { name: 'Tasks', label: 'Görevler', icon: CheckCheck },
-  { name: 'Projects', label: 'Projeler', icon: FolderKanban },
-  { name: 'Finance', label: 'Finans', icon: Wallet },
-  { name: 'Notes', label: 'Notlar', icon: StickyNote },
-  { name: 'Habits', label: 'Takip', icon: Activity },
-  { name: 'Goals', label: 'Hedefler', icon: Target },
-  { name: 'Files', label: 'Dosyalar', icon: Files },
-  { name: 'Notifications', label: 'Bildirimler', icon: Bell },
-  { name: 'Automations', label: 'Otomasyonlar', icon: Workflow },
-  { name: 'Analytics', label: 'Analizler', icon: ChartNoAxesCombined },
-  { name: 'Assistant', label: 'Asistan', icon: Sparkles },
-  { name: 'Library',label:'Kayıtlar',icon:LibraryBig },
-  { name: 'Settings',label:'Ayarlar',icon:Settings },
+  { name: 'Dashboard', label: ui("Genel bakış","Overview"), icon: House },
+  { name: 'Calendar', label: ui("Takvim","Calendar"), icon: CalendarDays },
+  { name: 'Tasks', label: ui("Görevler","Tasks"), icon: CheckCheck },
+  { name: 'Projects', label: ui("Projeler","Projects"), icon: FolderKanban },
+  { name: 'Finance', label: ui("Finans","Finance"), icon: Wallet },
+  { name: 'Notes', label: ui("Notlar","Notes"), icon: StickyNote },
+  { name: 'Habits', label: ui("Takip","Tracking"), icon: Activity },
+  { name: 'Goals', label: ui("Hedefler","Goals"), icon: Target },
+  { name: 'Files', label: ui("Dosyalar","Files"), icon: Files },
+  { name: 'Notifications', label: ui("Bildirimler","Notifications"), icon: Bell },
+  { name: 'Automations', label: ui("Otomasyonlar","Automations"), icon: Workflow },
+  { name: 'Analytics', label: ui("Analizler","Analytics"), icon: ChartNoAxesCombined },
+  { name: 'Assistant', label: ui("Asistan","Assistant"), icon: Sparkles },
+  { name: 'Library',label:ui("Kayıtlar","Library"),icon:LibraryBig },
+  { name: 'Settings',label:ui("Ayarlar","Settings"),icon:Settings },
 ];
 
 const sidebar=['Dashboard','Calendar','Tasks','Notes','Habits','Finance','Files','Library','Settings'].map(name=>modules.find(m=>m.name===name)!);
 const searchable=[...modules.filter(m=>m.name!=='Analytics'),...sidebar.flatMap(m=>(sections[m.name]??[])
   .filter(([name])=>name.includes(':')||name==='Habits')
   .map(([name,label])=>({name,label:m.label+' · '+label}))),
-  {name:'Tasks:stats',label:'Görev ve proje analizleri'},
-  {name:'Habits:stats',label:'Alışkanlık ve hedef analizleri'},
-  {name:'Finance:reports',label:'Finans analizleri'},
+  {name:'Tasks:stats',label:ui("Görev ve proje analizleri","Task and project analytics")},
+  {name:'Habits:stats',label:ui("Alışkanlık ve hedef analizleri","Habit and goal analytics")},
+  {name:'Finance:reports',label:ui("Finans analizleri","Finance analytics")},
 ];
 
 type Theme = 'light' | 'dark' | 'system';
@@ -156,7 +160,20 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
   const [collapsed,setCollapsed]=useState(()=>{
     try{return localStorage.getItem('metis-sidebar')==='compact'||matchMedia('(max-width:850px)').matches}catch{return false}
   });
+  const [help,setHelp]=useState(false);
+  const [narrow,setNarrow]=useState(()=>matchMedia('(max-width:850px)').matches);
+  useWorkspaceKeys(()=>setHelp(true),()=>setCollapsed(true));
+  useEffect(()=>{
+    const mq=matchMedia('(max-width:850px)');
+    const resize=()=>{
+      setNarrow(mq.matches);
+      try{setCollapsed(mq.matches||localStorage.getItem('metis-sidebar')==='compact')}catch{setCollapsed(mq.matches)}
+    };
+    mq.addEventListener('change',resize);
+    return ()=>mq.removeEventListener('change',resize);
+  },[]);
   function toggleSidebar(){
+    if(narrow){setCollapsed(!collapsed);return}
     try{localStorage.setItem('metis-sidebar',collapsed?'wide':'compact')}catch{/* Keep the change for this session. */}
     setCollapsed(!collapsed);
   }
@@ -195,21 +212,22 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
   useEffect(() => { document.title = `${current.label} · Metis`; }, [current.label]);
   async function allowPanelClose(){
     return !document.querySelector('.utility-panel [data-workspace-dirty="true"]')||
-      await confirmAction('Kaydedilmemiş bir taslak veya bekleyen yanıt var. Vazgeçilsin mi?','Kaydetmeden devam et');
+      await confirmAction(ui("Kaydedilmemiş bir taslak veya bekleyen yanıt var. Vazgeçilsin mi?","You have a draft or pending reply. Discard it?"),ui("Kaydetmeden devam et","Continue without saving"));
   }
   async function navigate(destination:string,backTo?:number) {
     if(setup)return;
+    if(narrow)setCollapsed(true);
     if(destination==='Analytics')destination='Finance:reports';
     if(destination==='Settings:automations')destination='Automations';
     if(destination==='Data')destination='Settings:data';
     if(!modules.some(m=>m.name===destination.split(':')[0]))return;
-    if(document.querySelector('main .library[aria-busy="true"]')){notify('Kayıtlar güncelleniyor. İşlem bitince sayfa değiştirebilirsin.');return}
+    if(document.querySelector('main .library[aria-busy="true"]')){notify(ui("Kayıtlar güncelleniyor. İşlem bitince sayfa değiştirebilirsin.","Records are updating. Wait until they finish before changing pages."));return}
     if(document.querySelector('.quick-add form[aria-busy="true"]'))return;
     const dirtyQuick=document.querySelector('.quick-add [data-workspace-dirty="true"]');
     const overlay=['Assistant','Notifications'].includes(destination.split(':')[0]);
     if(panel===destination||!await allowPanelClose())return;
     const leavingEditor=!overlay&&destination!==route&&document.querySelector('main [data-workspace-dirty="true"]');
-    if((dirtyQuick||leavingEditor)&&!await confirmAction('Kaydedilmemiş değişiklikler var. Değişiklikler silinsin mi?','Kaydetmeden devam et'))return;
+    if((dirtyQuick||leavingEditor)&&!await confirmAction(ui("Kaydedilmemiş değişiklikler var. Değişiklikler silinsin mi?","Discard your unsaved changes?"),ui("Kaydetmeden devam et","Continue without saving")))return;
     setSearchOpen(false);setQuick(null);
     setPanel(overlay?destination:'');
     if(overlay)return;
@@ -223,7 +241,7 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
     if(matchMedia('(max-width:850px)').matches)setCollapsed(true);
 
     requestAnimationFrame(()=>{
-      if(destination!==route){window.scrollTo(0,0);pageTitle.current?.focus({preventScroll:true})}
+      if(destination!==route){window.scrollTo(0,0);(pageTitle.current?.getClientRects().length?pageTitle.current:document.getElementById('main'))?.focus({preventScroll:true})}
     });
   }
   function step(delta:number){
@@ -238,13 +256,20 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
   const firstName=session.phase==='signedIn'?session.profile?.firstName:'';
   const personal=selected==='Dashboard'&&layout.personalGreeting;
   const ThemeIcon=theme==='system'?Monitor:theme==='dark'?Moon:Sun;
-  const dark=theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
-  const themeLabel=({system:'Sistem',light:'Açık',dark:'Koyu'})[theme]+' · '+(dark?'Açık temaya geç':'Koyu temaya geç');
-  const status = { checking: 'Kontrol ediliyor', online: 'Bu cihazdaki Metis hizmeti çalışıyor.', offline: 'Bağlantı kurulamadı. Kayıtların bu cihazda korunuyor.' }[connection];
+  const [systemDark,setSystemDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(()=>{
+    const media=matchMedia('(prefers-color-scheme: dark)');
+    const update=()=>setSystemDark(media.matches);
+    media.addEventListener('change',update);
+    return ()=>media.removeEventListener('change',update);
+  },[]);
+  const dark=theme==='dark'||(theme==='system'&&systemDark);
+  const themeLabel=({system:ui("Sistem","System"),light:ui("Açık","Light"),dark:ui("Koyu","Dark")})[theme]+' · '+(dark?ui("Açık temaya geç","Switch to light mode"):ui("Koyu temaya geç","Switch to dark mode"));
+  const status = { checking: ui("Kontrol ediliyor","Checking"), online: ui("Bu cihazdaki Metis hizmeti çalışıyor.","Metis is running on this device."), offline: ui("Bağlantı kurulamadı. Kayıtların bu cihazda korunuyor.","Could not connect. Your records are safe on this device.") }[connection];
 
   function showQuickMenu(event:React.MouseEvent){
     const icons={task:CheckCheck,note:StickyNote,project:FolderKanban,goal:Target,event:CalendarDays,expense:Wallet,reminder:Bell,link:Link2,inbox:Inbox};
-    openMenu(event,'Kayıt türü',(Object.keys(captureTypes) as CaptureKind[]).map(kind=>({
+    openMenu(event,ui("Kayıt türü","Item type"),(Object.keys(captureTypes) as CaptureKind[]).map(kind=>({
       label:captureTypes[kind],icon:icons[kind],run:()=>setQuick(kind)
     })));
   }
@@ -256,27 +281,27 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
     function updateMenu(next:typeof layout,message:string){
       change(next);
       notify(message,()=>{
-        if(currentLayout.current!==next){notifyError('Menü yeniden değişti. Ayarlar’dan düzenleyebilirsin.');return}
+        if(currentLayout.current!==next){notifyError(ui("Menü yeniden değişti. Ayarlar’dan düzenleyebilirsin.","The menu changed again. You can edit it in Settings."));return}
         change(layout);
-        notify('Önceki düzen geri getirildi.');
+        notify(ui("Önceki düzen geri getirildi.","Previous layout restored."));
       });
     }
     function move(by:number){
       const next=[...layout.pinned];
       next.splice(i+by,0,...next.splice(i,1));
-      updateMenu({...layout,pinned:next},label+' taşındı.');
+      updateMenu({...layout,pinned:next},label+ui(" taşındı."," moved."));
     }
     const menu=(e:React.MouseEvent|React.KeyboardEvent)=>openMenu(e,label,[
-      {label:'Aç',icon:Icon,run:()=>navigate(name)},
-      {label:'Açılış sayfası yap',icon:House,disabled:layout.start===name,
-        run:()=>updateMenu({...layout,start:name},'Açılış sayfan '+label+' oldu.')},
+      {label:ui("Aç","Open"),icon:Icon,run:()=>navigate(name)},
+      {label:ui("Açılış sayfası yap","Set as start page"),icon:House,disabled:layout.start===name,
+        run:()=>updateMenu({...layout,start:name},ui("Açılış sayfan ","Your start page is ")+label+ui(' oldu.','.'))},
       ...(i<0?[]:[
-        {label:'Yukarı taşı',icon:ArrowUp,disabled:i===0,run:()=>move(-1)},
-        {label:'Aşağı taşı',icon:ArrowDown,disabled:i===pinned.length-1,run:()=>move(1)},
-        {label:'Menüden gizle',icon:EyeOff,run:()=>updateMenu({...layout,pinned:layout.pinned.filter(n=>n!==name)},label+' menüden gizlendi.')}
+        {label:ui("Yukarı taşı","Move up"),icon:ArrowUp,disabled:i===0,run:()=>move(-1)},
+        {label:ui("Aşağı taşı","Move down"),icon:ArrowDown,disabled:i===pinned.length-1,run:()=>move(1)},
+        {label:ui("Menüden gizle","Hide from menu"),icon:EyeOff,run:()=>updateMenu({...layout,pinned:layout.pinned.filter(n=>n!==name)},label+ui(" menüden gizlendi."," hidden from menu."))}
       ]),
-      {label:collapsed?'Menüyü genişlet':'Menüyü daralt',icon:PanelLeft,run:toggleSidebar},
-      {label:'Menüyü düzenle',icon:Settings,run:()=>navigate('Settings:menu')}
+      {label:collapsed?ui("Menüyü genişlet","Expand sidebar"):ui("Menüyü daralt","Collapse sidebar"),icon:PanelLeft,run:toggleSidebar},
+      {label:ui("Menüyü düzenle","Edit menu"),icon:Settings,run:()=>navigate('Settings:menu')}
     ]);
     return <button key={name} onContextMenu={menu} onKeyDown={menu} aria-label={label} title={collapsed?label:undefined}
       className={'nav-item'+(active?' active':'')} aria-current={active?'page':undefined}
@@ -295,33 +320,35 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
         }}/>}
       {owner&&<BackupRuntime key={scope} owner={owner}/>}{!isPreview&&<SyncRuntime/>}<DesktopRuntime navigate={navigate}/>
       {quick&&<QuickAdd key={scope} owner={owner} initial={quick} onClose={()=>setQuick(null)} navigate={navigate} saved={saved}/>}
-      <a className="skip-link" href="#main">İçeriğe geç</a>
-      <aside className="sidebar" id="primary-sidebar" aria-label="Ana gezinme">
+      <a className="skip-link" href="#main">{ui("İçeriğe geç","Skip to content")}</a>
+      {help&&<PageHelp current={panel.split(':')[0]|| (mode==='data'?'Data':mode==='account'?'Account':root)} close={()=>setHelp(false)}/>}
+      {narrow&&!collapsed&&<div aria-hidden="true" className="rail-shade" onClick={()=>setCollapsed(true)}/>}
+      <aside className="sidebar" id="primary-sidebar" aria-label={ui("Ana gezinme","Main navigation")}>
         <div className="brand">Metis</div>
-        <nav aria-label="Sayfalar">
+        <nav aria-label={ui("Sayfalar","Pages")}>
           {menuButton(modules[0])}
           {pinned.map(menuButton)}
         </nav>
         {menuButton(modules[modules.length-1])}
-        {owner&&(isPreview ? <button className="sync-indicator" onClick={()=>navigate('Settings:data')} title="Ön izleme · Veri ve yedekler" aria-label="Yalnızca bu cihaz · Veri ve yedekler">
-          <HardDrive size={16}/><span>Yalnızca bu cihaz</span>
+        {owner&&(isPreview ? <button className="sync-indicator" onClick={()=>navigate('Settings:data')} title={ui("Ön izleme · Veri ve yedekler","Preview · Data and backups")} aria-label={ui("Yalnızca bu cihaz · Veri ve yedekler","Device only · Data and backups")}>
+          <HardDrive size={16}/><span>{ui("Yalnızca bu cihaz","Device only")}</span>
         </button> : <SyncIndicator owner={owner} open={()=>navigate('Settings:data')}/>)}
       </aside>
 
-      <div className="main-layout">
+      <div className="main-layout" inert={narrow&&!collapsed}>
         <header className="topbar">
-          <div className="breadcrumb"><button className="icon-button" aria-label="Geri" disabled={!history.pos} onClick={()=>step(-1)}><ArrowLeft size={16}/></button><button className="icon-button" aria-label="İleri" disabled={history.pos===history.paths.length-1} onClick={()=>step(1)}><ArrowRight size={16}/></button><strong>{current.label}</strong></div>
+          <div className="breadcrumb"><button className="icon-button" aria-label={ui("Geri","Back")} disabled={!history.pos} onClick={()=>step(-1)}><ArrowLeft size={16}/></button><button className="icon-button" aria-label={ui("İleri","Forward")} disabled={history.pos===history.paths.length-1} onClick={()=>step(1)}><ArrowRight size={16}/></button><strong>{current.label}</strong></div>
           <div className="topbar-actions">
             <GlobalSearch key={scope+route} expanded={searchOpen} expand={()=>setSearchOpen(true)}
               owner={owner} modules={searchable} onClose={()=>setSearchOpen(false)} navigate={navigate}
               quick={kind=>{setSearchOpen(false);setQuick(kind)}}/>
             <div className="quick-split">
-              <button className="primary-button" aria-label="Hızlı ekle" title={captureTypes[layout.quick]+' ekle · Ctrl + Shift + A'} onClick={()=>setQuick(layout.quick)}>
-                <Plus size={16}/><span>Hızlı ekle</span>
+              <button className="primary-button" aria-label={ui("Hızlı ekle","Quick add")} title={ui(captureTypes[layout.quick]+' ekle','Add '+captureTypes[layout.quick])+' · Ctrl + Shift + A'} onClick={()=>setQuick(layout.quick)}>
+                <Plus size={16}/><span>{ui("Hızlı ekle","Quick add")}</span>
               </button>
-              <button aria-haspopup="menu" aria-label="Kayıt türü seç" title="Kayıt türü seç" onClick={showQuickMenu}><ChevronDown size={15}/></button>
+              <button aria-haspopup="menu" aria-label={ui("Kayıt türü seç","Choose item type")} title={ui("Kayıt türü seç","Choose item type")} onClick={showQuickMenu}><ChevronDown size={15}/></button>
             </div>
-            <button className="icon-button assistant-trigger" aria-label="Asistan" title="Asistan"
+            <button className="icon-button assistant-trigger" aria-label={ui("Asistan","Assistant")} title={ui("Asistan","Assistant")}
               aria-haspopup="dialog" aria-expanded={panel.startsWith('Assistant')} onClick={()=>navigate('Assistant')}><Sparkles size={18}/></button>
             <InboxButton owner={owner} open={panel==='Notifications'} show={()=>navigate('Notifications')}/>
             <button className="icon-button theme-switch"  aria-label={themeLabel} title={themeLabel}
@@ -331,7 +358,7 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
 
         {panel&&<UtilityPanel key={panel} assistant={panel.startsWith('Assistant')} settings={()=>navigate('Settings:assistant')}
           close={async ()=>{if(await allowPanelClose())setPanel('')}}>
-          <Suspense fallback={<p role="status">Açılıyor…</p>}>
+          <Suspense fallback={<PageLoading>{ui("Açılıyor…","Opening…")}</PageLoading>}>
             {panel==='Notifications'?<>{owner&&<DirectoryAlerts owner={owner} navigate={navigate}/>}<NotificationsView navigate={navigate} onAccount={()=>navigate('Settings:account')}/></>:
               <AssistantView initialId={/^Assistant:record:[a-f0-9]{32}$/.test(panel)?panel.split(':')[2]:''}
                 onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}
@@ -339,38 +366,40 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
         </UtilityPanel>}
 
         <main id="main" tabIndex={-1} key={root+viewVersion}>
-          {(volatile||themeError)&&<p role="alert">Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.</p>}
-          {remoteUpdate&&<p role="status">Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>görünümü yenile</button>.</p>}
-          {root==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>Ayarlar</h1>:
+          <button className="icon-button page-help-trigger" aria-label={ui("Sayfa yardımı","Page help")} aria-keyshortcuts="F1"
+            title={ui("Sayfa yardımı · F1","Page help · F1")} onClick={()=>setHelp(true)}><CircleHelp size={17}/></button>
+          {(volatile||themeError)&&<p role="alert">{ui("Tercihler bu oturumda geçerli. Cihaza kaydedilemedi.","Preferences could not be saved. They apply to this session only.")}</p>}
+          {remoteUpdate&&<p role="status">{ui("Çalışma alanı değişti. Açık düzenlemeni kaydettikten sonra","The workspace changed. Save your edits, then")} <button className="text-button" onClick={()=>{if(document.querySelector('[data-workspace-dirty="true"]'))return;setRemoteUpdate(false);setViewVersion(v=>v+1);}}>{ui("görünümü yenile","refresh the view")}</button>.</p>}
+          {root==='Settings'?<h1 className="settings-title" ref={pageTitle} tabIndex={-1}>{ui("Ayarlar","Settings")}</h1>:
           <div className="page-heading"><div>
-            {layout.showDate&&<div className="eyebrow">{now.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}</div>}
+            {layout.showDate&&<div className="eyebrow">{now.toLocaleDateString(dateLocale,{day:'numeric',month:'long',weekday:'long'})}</div>}
             <div className="welcome-line">
-              {personal&&layout.photo&&<button className="profile-link" aria-label="Profilimi düzenle" onClick={()=>navigate('Settings:account')}><img src={layout.photo} alt=""/></button>}
+              {personal&&layout.photo&&<button className="profile-link" aria-label={ui("Profilimi düzenle","Edit profile")} onClick={()=>navigate('Settings:account')}><img src={layout.photo} alt=""/></button>}
               <h1 ref={pageTitle} tabIndex={-1}>{personal?greeting(layout,firstName??'',now.getHours()):current.label}</h1>
             </div>
             {selected==='Dashboard'&&layout.inspire&&<p>{messages[now.getDay()]}</p>}
           </div></div>}
 
-          {!!tabs.length&&<nav aria-label={current.label+' bölümleri'} className="pref-tabs section-tabs">
+          {!!tabs.length&&<nav aria-label={current.label+ui(' bölümleri',' sections')} className="pref-tabs section-tabs">
             {tabs.map(([path,label])=><button key={path} aria-current={activeTab===path?'page':undefined}
               onClick={()=>navigate(path==='Tasks:board'&&mode==='project'?path+':'+record:path)}>{label}</button>)}
           </nav>}
           <ScreenBoundary route={route}>
-          <Suspense fallback={<p role="status">Sayfa açılıyor…</p>}>
+          <Suspense fallback={<PageLoading>{ui("Sayfa açılıyor…","Opening page…")}</PageLoading>}>
           {root === 'Settings' ? <SettingsView layout={layout} change={change} theme={theme} setTheme={setTheme} openSetup={()=>setSetup('edit')}
             modules={sidebar} navigate={navigate} section={selected==='Automations'?'automations':mode} owner={owner} connection={status} refresh={()=>void refresh()}>
             {mode==='assistant'&&owner?<AssistantSettings key={scope} owner={owner} navigate={navigate}/>:
               selected==='Automations'?<AutomationsView key={entryIntent} initialId={entryIntent} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>:
               <DataSafetyView onAccount={()=>navigate('Settings:account')}/>}
-          </SettingsView> : selected==='Library' ? owner?<LibraryView key={scope} owner={owner} layout={layout} change={change} navigate={navigate}/>:<p>Kayıtların için oturum aç.</p> : selected === 'Dashboard' ? <>
+          </SettingsView> : selected==='Library' ? owner?<LibraryView key={scope} owner={owner} layout={layout} change={change} navigate={navigate}/>:<p>{ui("Kayıtların için oturum aç.","Sign in to see your records.")}</p> : selected === 'Dashboard' ? <>
             <ProductOverview navigate={target=>target==='Calendar:new'?setQuick('event'):navigate(target)} layout={layout} change={change}/>
           </> : selected==='Habits'&&['metrics','reviews','stats'].includes(mode) ?
             owner?<JournalView key={scope+mode} owner={owner} mode={mode} legacy={<AnalyticsView area="tracking"
-              defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}/>:<p>Takip kayıtların için oturum aç.</p>
+              defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}/>:<p>{ui("Takip kayıtların için oturum aç.","Sign in to view tracking.")}</p>
           : active==='Tasks:stats' ?
             <AnalyticsView key={active} area={selected==='Tasks'?'tasks':selected==='Habits'?'tracking':'finance'}
               defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>
-          : active==='Tasks:focus' ? owner?null:<p>Süre takibi için oturum aç.</p>
+          : active==='Tasks:focus' ? owner?null:<p>{ui("Süre takibi için oturum aç.","Sign in for time tracking.")}</p>
           : selected === 'Tasks' ?
             <TasksView key={taskIntent} intent={taskIntent} onList={()=>navigate('Tasks')} onAccount={()=>navigate('Settings:account')}/>
           : selected === 'Calendar' ?
@@ -383,7 +412,7 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
           : selected === 'Finance' ?
             owner?<FinanceGate key={scope} owner={owner} settings={active==='Finance:settings'}>
             <FinanceView key={route} legacy={<AnalyticsView area="finance" defaultMonths={layout.months} initialMonth={lastMonth} onAccount={()=>navigate('Settings:account')} navigate={navigate}/>}  view={active.split(':')[1]??'overview'} initialMonth={financeMonth||lastMonth}
-              rememberMonth={setLastMonth} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/></FinanceGate>:<p>Finans için oturum aç.</p>
+              rememberMonth={setLastMonth} initialId={entryIntent} onAccount={()=>navigate('Settings:account')}/></FinanceGate>:<p>{ui("Finans için oturum aç.","Sign in to view finances.")}</p>
           : selected === 'Files' ?
             <FilesView key={route} view={mode} initialId={['people','links'].includes(mode)?record??'':entryIntent} initialKind={detail==='folder'?'folder':'file'}
               onAccount={()=>navigate('Settings:account')} onOpenNote={id=>navigate('Notes:record:'+id)}/>

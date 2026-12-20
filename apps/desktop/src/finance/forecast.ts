@@ -1,9 +1,10 @@
+import {dateLocale,ui} from '../ui/language';
 import type {Fx,Track} from './tracking';
 import {adjacentMonth} from './MonthComparison';
 import type {RecordItem} from './money';
 
-export const debtKinds={card:'Kredi kartı',overdraft:'Ek hesap',loan:'Kredi',tax:'Vergi',other:'Diğer'};
-export const ruleKinds={income:'Gelir',fixed:'Sabit gider',utility:'Fatura',subscription:'Abonelik',daily:'Günlük harcama',payment:'Borç ödemesi'};
+export const debtKinds={card:ui('Kredi kartı','Credit card'),overdraft:ui('Ek hesap','Overdraft'),loan:ui('Kredi','Loan'),tax:ui('Vergi','Tax'),other:ui('Diğer','Other')};
+export const ruleKinds={income:ui('Gelir','Income'),fixed:ui('Sabit gider','Fixed expense'),utility:ui('Fatura','Bill'),subscription:ui('Abonelik','Subscription'),daily:ui('Günlük harcama','Daily spending'),payment:ui('Borç ödemesi','Debt payment')};
 export type Debt={id:string;startDate?:string;title:string;kind:keyof typeof debtKinds;opening:number;limit:number|null;rate:number};
 export type Rule={fx?:Fx;id:string;title:string;kind:keyof typeof ruleKinds;date:string;amount:number;count:number;target:string;memo:string;skip:string[]};
 export type Asset={id:string;title:string;date:string;cost:number;value:number};
@@ -11,7 +12,7 @@ export type Plan={assets?:Asset[];limits?:Record<string,number>;tracks?:Track[];
 export type LedgerRow=Pick<RecordItem,'kind'|'id'|'payload'>&{schedule:[string,number][]};
 export type Snapshot={plan:Plan|null;ledger:LedgerRow[];digest:string};
 export const newPlan=(start:string):Plan=>({start,opening:null,payday:1,cardDay:15,autoCard:true,salaries:{},debts:[],rules:[]});
-export const monthTitle=(month:string)=>new Date(month+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+export const monthTitle=(month:string)=>new Date(month+'-01T12:00:00').toLocaleDateString(dateLocale,{month:'long',year:'numeric'});
 const index=(month:string)=>Number(month.slice(0,4))*12+Number(month.slice(5,7));
 const days=(month:string)=>new Date(+month.slice(0,4),+month.slice(5,7),0).getDate();
 export const dateOf=(m:string,d:number)=>m+'-'+String(Math.min(days(m),d)).padStart(2,'0');

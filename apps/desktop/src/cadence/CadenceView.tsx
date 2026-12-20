@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {remember} from '../search/library';
 import {openTemporalPicker} from '../ui/TemporalField';
 import {confirmAction} from '../ui/Interactions';
@@ -13,11 +14,11 @@ import {Meter,Pages} from './TrackingUI';
 import {isDone,names,weekdays} from './trackingModel';
 import {call,changed,fresh,list,localDay,runtimeMessage,subscribeRuntime,type Practice,type RecordItem,type Page} from './client';
 
-const message=(e:unknown)=>e instanceof Error?e.message:'İşlem tamamlanamadı.';
+const message=(e:unknown)=>e instanceof Error?e.message:ui("İşlem tamamlanamadı.","Could not complete the action.");
 type PracticeTab={initialMode?:Practice['mode'];onMode?:(mode:string)=>void};
 export function CadenceView({initialMode,onMode,onAccount,initialId=''}:PracticeTab&{onAccount:()=>void;initialId?:string}){
  const s=useSyncExternalStore(loginStore.subscribe,loginStore.getSnapshot);
- if(!window.__TAURI__||s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><h2>Ritmini kurmak için giriş yap.</h2><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section>;
+ if(!window.__TAURI__||s.phase!=='signedIn'||s.expiresAt<=Date.now()||loginSettings.kind!=='ready')return <section className="empty-state"><h2>{ui("Ritmini kurmak için giriş yap.","Sign in to start tracking.")}</h2><button className="primary-button" onClick={onAccount}>{ui("Hesabıma git","My account")}</button></section>;
  const owner={projectRef:new URL(loginSettings.config.url).hostname.split('.')[0],userId:s.userId.toLowerCase()};
  return <CadenceBoard initialMode={initialMode} onMode={onMode} key={owner.projectRef+owner.userId} owner={owner} initialId={initialId}/>;
 }
@@ -48,9 +49,9 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
  useEffect(()=>{const wake=()=>setRefresh(n=>n+1);window.addEventListener('metis-cadence-changed',wake);window.addEventListener('metis-workspace-updated',wake);window.addEventListener('focus',wake);return()=>{window.removeEventListener('metis-workspace-updated',wake);window.removeEventListener('metis-cadence-changed',wake);window.removeEventListener('focus',wake)}},[]);
  useEffect(()=>{if(!initialId)return;if(initialId==="new"){open("new");return}let alive=true;call<RecordItem>('cadence_get',owner,{id:initialId}).then(v=>{if(alive){setEditing(v);setMode(v.payload.mode);onMode?.(v.payload.mode);setDraft(v.payload)}}).catch(e=>{if(alive)setError(message(e))});return()=>{alive=false}},[owner.projectRef,owner.userId,initialId]);
  async function run(job:()=>Promise<void>){if(busy)return;setBusy(true);setError('');setNotice('');try{await job();setLoading(true);changed()}catch(e){setError(message(e))}finally{setBusy(false)}}
- async function open(v:RecordItem|'new'){if(busy)return;if(dirty&&!await confirmAction('Kaydedilmemiş plan değişiklikleri silinsin mi?','Kaydetmeden devam et'))return;if(v!=='new')remember(owner,'practice',v.id);setEditing(v);setDraft(v==='new'?blank():structuredClone(v.payload));if(v==='new')newId.current=freshId();setError('');setNotice('')}
+ async function open(v:RecordItem|'new'){if(busy)return;if(dirty&&!await confirmAction(ui("Kaydedilmemiş plan değişiklikleri silinsin mi?","Discard unsaved plan changes?"),ui("Kaydetmeden devam et","Continue without saving")))return;if(v!=='new')remember(owner,'practice',v.id);setEditing(v);setDraft(v==='new'?blank():structuredClone(v.payload));if(v==='new')newId.current=freshId();setError('');setNotice('')}
  const update=(p:Partial<Practice>)=>setDraft(v=>({...v,...p}));
- async function save(){if(!editing)return;const p={...draft,title:draft.title.trim(),unit:draft.unit.trim()};await run(async()=>{await call<RecordItem>('cadence_save',owner,{id:editing==='new'?newId.current:editing.id,digest:editing==='new'?'':editing.digest,payload:p});if(editing==='new'){setOffset(0);setQuery('');setOnlyPlanned(false);setHistory(false);setDate(p.startDate)}setEditing(null);setNotice('Plan kaydedildi.');});}
+ async function save(){if(!editing)return;const p={...draft,title:draft.title.trim(),unit:draft.unit.trim()};await run(async()=>{await call<RecordItem>('cadence_save',owner,{id:editing==='new'?newId.current:editing.id,digest:editing==='new'?'':editing.digest,payload:p});if(editing==='new'){setOffset(0);setQuery('');setOnlyPlanned(false);setHistory(false);setDate(p.startDate)}setEditing(null);setNotice(ui("Plan kaydedildi.","Plan saved."));});}
  async function check(item:RecordItem,step:string,value:number){const log=item.logs.find(v=>v.payload.stepId===step);await run(async()=>{await call('cadence_check',owner,{id:item.id,day:date,step,value,expected:log?.digest??''})})}
  async function generate(id:string){await run(async()=>{const r=await call<{created:number;skipped:number;blocked:number}>('cadence_generate',owner,{id,day:date,automatic:false});if(r.created)window.dispatchEvent(new Event('metis-workspace-updated'));setNotice(`${r.created} görev oluşturuldu · ${r.skipped} daha önce oluşturulmuş · ${r.blocked} kaynak/çakışma kontrolü bekliyor.`)})}
  function selectDate(day:string){
@@ -64,37 +65,37 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
  const isTask=mode==='task';
  const week=datesFor(date,'week');
  const shift=(n:number)=>selectDate(moveDate(date,'day',n*(history?30:7)));
- const close=async ()=>{if(!busy&&(!dirty||await confirmAction('Kaydedilmemiş değişiklikler silinsin mi?','Kaydetmeden devam et'))){setEditing(null);setError('')}};
+ const close=async ()=>{if(!busy&&(!dirty||await confirmAction(ui("Kaydedilmemiş değişiklikler silinsin mi?","Discard unsaved changes?"),ui("Kaydetmeden devam et","Continue without saving")))){setEditing(null);setError('')}};
  const filtered=!!query||onlyPlanned;
  const reset=()=>{setOffset(0);setQuery('');setOnlyPlanned(false)};
  const dayLabel=(day:string)=>label(day,{day:'numeric',month:'long',year:'numeric'});
  return <section className="cadence-board" data-workspace-dirty={dirty}>
  <div className="tr-line tr-tools">
    <div className="tr-line tr-date">
-     <button className="tr-icon" aria-label={history?'Önceki 30 gün':'Önceki hafta'} onClick={()=>shift(-1)}><ChevronLeft size={17}/></button>
+     <button className="tr-icon" aria-label={history?ui("Önceki 30 gün","Previous 30 days"):ui("Önceki hafta","Previous week")} onClick={()=>shift(-1)}><ChevronLeft size={17}/></button>
      <button className="tr-date-button" onClick={e=>openTemporalPicker(picker.current,e.currentTarget)}><CalendarDays size={16}/>{history?label(moveDate(date,'day',-29),{day:'numeric',month:'short'})+' – ':''}{dayLabel(date)}</button>
-     <input ref={picker} type="date" min="0002-01-01" max="9999-12-31" aria-label="Gün seç" value={date} onChange={e=>selectDate(e.target.value)}/>
-     <button className="tr-icon" aria-label={history?'Sonraki 30 gün':'Sonraki hafta'} onClick={()=>shift(1)}><ChevronRight size={17}/></button>
-     <button className="text-button" onClick={()=>selectDate(today)}>Bugün</button>
+     <input ref={picker} type="date" min="0002-01-01" max="9999-12-31" aria-label={ui("Gün seç","Select day")} value={date} onChange={e=>selectDate(e.target.value)}/>
+     <button className="tr-icon" aria-label={history?ui("Sonraki 30 gün","Next 30 days"):ui("Sonraki hafta","Next week")} onClick={()=>shift(1)}><ChevronRight size={17}/></button>
+     <button className="text-button" onClick={()=>selectDate(today)}>{ui("Bugün","Today")}</button>
    </div>
    <div className="tr-line tr-right">
      {!isTask&&<div className="tr-line tr-options">
-       <button aria-pressed={!history} onClick={()=>setHistory(false)}>Günlük</button>
-       <button aria-pressed={history} onClick={()=>{setHistory(true);setOnlyPlanned(false);setOffset(0)}}>30 gün</button>
+       <button aria-pressed={!history} onClick={()=>setHistory(false)}>{ui("Günlük","Daily")}</button>
+       <button aria-pressed={history} onClick={()=>{setHistory(true);setOnlyPlanned(false);setOffset(0)}}>{ui("30 gün","30 days")}</button>
      </div>}
-     <button className="tr-icon" aria-label="Plan ara" title="Ara" aria-expanded={search} onClick={()=>{if(search){setQuery('');setOffset(0)}setSearch(!search)}}><Search size={17}/></button>
-     <button className="tr-icon" aria-label="Yenile" title="Yenile" disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
-     <button className="primary-button" disabled={busy} onClick={()=>open('new')}><Plus size={17}/> {isTask?'Tekrar':names[mode]} ekle</button>
+     <button className="tr-icon" aria-label={ui("Plan ara","Search plans")} title={ui("Ara","Search")} aria-expanded={search} onClick={()=>{if(search){setQuery('');setOffset(0)}setSearch(!search)}}><Search size={17}/></button>
+     <button className="tr-icon" aria-label={ui("Yenile","Refresh")} title={ui("Yenile","Refresh")} disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button>
+     <button className="primary-button" disabled={busy} onClick={()=>open('new')}><Plus size={17}/> {isTask?ui("Tekrar","Repeat"):names[mode]} {ui("ekle","add")}</button>
    </div>
  </div>
- {search&&<input className="tr-search" type="search" autoFocus placeholder="Başlık veya açıklama ara" aria-label="Başlık veya açıklama ara" maxLength={100} value={query}
+ {search&&<input className="tr-search" type="search" autoFocus placeholder={ui("Başlık veya açıklama ara","Search titles or descriptions")} aria-label={ui("Başlık veya açıklama ara","Search titles or descriptions")} maxLength={100} value={query}
    onChange={e=>{setQuery(e.target.value);setOffset(0)}} onKeyDown={e=>{if(e.key==='Escape'){setSearch(false);setQuery('');setOffset(0)}}}/>}
  {!history&&<div className="tr-week">{week.map((day,i)=><button key={day} data-today={day===today} aria-pressed={date===day}
    aria-label={dayLabel(day)} onClick={()=>selectDate(day)}><span>{weekdays[i]}</span><strong>{Number(day.slice(-2))}</strong></button>)}</div>}
  {isTask&&<div className="tr-auto">
    <label className="tr-checkbox"><input type="checkbox" checked={page?.automatic??false} disabled={busy||!page||loading} onChange={e=>{
-     const enabled=e.target.checked;void run(async()=>{await call('cadence_auto',owner,{enabled});setNotice(enabled?'Otomatik oluşturma açıldı.':'Otomatik oluşturma kapatıldı.')})
-   }}/> Uygulama açıkken bugünün görevlerini otomatik oluştur</label>
+     const enabled=e.target.checked;void run(async()=>{await call('cadence_auto',owner,{enabled});setNotice(enabled?ui("Otomatik oluşturma açıldı.","Automatic creation enabled."):ui("Otomatik oluşturma kapatıldı.","Automatic creation disabled."))})
+   }}/> {ui("Uygulama açıkken bugünün görevlerini otomatik oluştur","Create today’s tasks automatically while Metis is open")}</label>
    <small>Kaçırdığın görevleri son 90 günden bir tarih seçerek ekleyebilirsin.</small>
  </div>}
  {runtimeStatus&&<p role="status" className="workspace-notice">{runtimeStatus}</p>}
@@ -103,12 +104,12 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
  {!history?<div className="tr-line tr-summary">
    <div className="tr-line">{!!planned.length&&<>
      <strong>{date>today?planned.length:done+' / '+planned.length}</strong>
-     {page&&page.total>50?'bu sayfada ':''}{date>today?'planlandı':'tamamlandı'}
+     {page&&page.total>50?'bu sayfada ':''}{date>today?ui("planlandı","planned"):ui("tamamlandı","completed")}
      {date<=today&&<Meter value={done} total={planned.length}/>}
    </>}</div>
-   <label className="tr-checkbox"><input type="checkbox" checked={onlyPlanned} onChange={e=>{setOnlyPlanned(e.target.checked);setOffset(0)}}/> Yalnızca programdakiler</label>
+   <label className="tr-checkbox"><input type="checkbox" checked={onlyPlanned} onChange={e=>{setOnlyPlanned(e.target.checked);setOffset(0)}}/> {ui("Yalnızca programdakiler","Scheduled only")}</label>
  </div>:<div className="tr-line tr-summary tr-legend">
-   <span><i data-level="done"/>Tamamlandı</span><span><i data-level="some"/>Kısmen</span><span><i data-level="planned"/>Bekliyor</span><span><i data-level="off"/>Program dışı</span>
+   <span><i data-level="done"/>{ui("Tamamlandı","Completed")}</span><span><i data-level="some"/>{ui("Kısmen","Partial")}</span><span><i data-level="planned"/>{ui("Bekliyor","Waiting")}</span><span><i data-level="off"/>{ui("Program dışı","Not scheduled")}</span>
  </div>}
  <div aria-busy={loading||busy}>
    {rows.map(item=><PracticeRow key={item.id+date} item={item} date={date} history={history} busy={loading||busy}
@@ -116,10 +117,10 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
      check={(step,value)=>void check(item,step,value)} generate={()=>void generate(item.id)}
      pause={()=>void run(async()=>{await call('cadence_save',owner,{id:item.id,digest:item.digest,payload:{...item.payload,paused:!item.payload.paused}})})}/>)}
    {!loading&&!loadError&&!rows.length&&<div className="tr-empty">
-     <Repeat2 size={26}/><h3>{filtered?'Eşleşen plan yok':mode==='habit'?'İlk alışkanlığını seç':mode==='routine'?'Gününü adımlara ayır':'Düzenli işlerini planla'}</h3>
-     {filtered?<button className="text-button" onClick={reset}>Filtreleri temizle</button>:<>
-       <p>{mode==='habit'?'Bir hedef belirle ve her gün ilerlemeni işaretle.':mode==='routine'?'Her gün tekrarladığın işleri tek listede topla.':'Oluşturduğun işler Görevler listene eklenir.'}</p>
-       <button className="secondary-button" onClick={()=>open('new')}>Başla</button>
+     <Repeat2 size={26}/><h3>{filtered?ui("Eşleşen plan yok","No matching plans"):mode==='habit'?ui("İlk alışkanlığını seç","Choose your first habit"):mode==='routine'?ui("Gününü adımlara ayır","Break your day into steps"):ui("Düzenli işlerini planla","Plan recurring work")}</h3>
+     {filtered?<button className="text-button" onClick={reset}>{ui("Filtreleri temizle","Clear filters")}</button>:<>
+       <p>{mode==='habit'?ui("Bir hedef belirle ve her gün ilerlemeni işaretle.","Set a goal and mark your progress each day."):mode==='routine'?ui("Her gün tekrarladığın işleri tek listede topla.","Keep daily activities together in one list."):ui("Oluşturduğun işler Görevler listene eklenir.","Created tasks appear in Tasks.")}</p>
+       <button className="secondary-button" onClick={()=>open('new')}>{ui("Başla","Start")}</button>
      </>}
    </div>}
  </div>

@@ -1,5 +1,6 @@
-export const kinds={text:'Metin',number:'Sayı',date:'Tarih',select:'Seçim',check:'Onay',formula:'Formül',rollup:'İlişki özeti',relation:'İlişki',note:'Not bağlantısı'};
-export const views={table:'Tablo',list:'Liste',board:'Pano',gallery:'Galeri'};
+import {ui} from '../ui/language';
+export const kinds={text:ui('Metin','Text'),number:ui('Sayı','Number'),date:ui('Tarih','Date'),select:ui('Seçim','Select'),check:ui('Onay','Checkbox'),formula:ui('Formül','Formula'),rollup:ui('İlişki özeti','Rollup'),relation:ui('İlişki','Relation'),note:ui('Not bağlantısı','Note link')};
+export const views={table:ui('Tablo','Table'),list:ui('Liste','List'),board:ui('Pano','Board'),gallery:ui('Galeri','Gallery')};
 export type Field={id:string;name:string;kind:keyof typeof kinds;config:string};
 export type Row=Record<string,string>&{id:string};
 export type Grid={fields:Field[];rows:Row[];view:keyof typeof views;group:string;sort:string;desc:boolean};
