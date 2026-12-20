@@ -53,7 +53,7 @@ export function SyncRuntime(){
   if(!window.__TAURI__||!user||!project)return;
   const owner={projectRef:project,userId:user};
   const files=localOnly?null:startFileSync(owner);
-  let retryAt=0;
+  let retryAt=0,lastCompleted=0;
   let stopped=false,busy=false,again=false,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
   let controller:AbortController|null=null;
   const online=()=>!localOnly&&navigator.onLine!==false;
@@ -87,7 +87,7 @@ export function SyncRuntime(){
         native<{pending:number;conflicts:number;uncertain:number}>('delivery_status',{owner})
       ]);
       if(!valid())return;
-      failures=0;retryAt=0;
+      failures=0;retryAt=0;lastCompleted=Date.now();
       if(result.more||result.sent>=100)again=true;
       if(!result.more&&!after.paused)files?.wake();
       const conflict=after.mergeConflicts||after.rejected||result.rejected||tasks.conflicts;
@@ -102,15 +102,17 @@ export function SyncRuntime(){
       }
     }finally{
       busy=false;controller=null;
-      schedule(failures?0:again?900:30000);
+      schedule(failures?0:again?900:document.hidden?120000:30000);
     }
   }
   const wake=()=>schedule(100);
+  const focus=()=>{if(!document.hidden&&!busy&&Date.now()-lastCompleted>=15000)wake()};
   const changed=()=>{describe(owner,online()?'local':'offline');schedule(850)};
   const offline=()=>{files?.stop();retryAt=0;clearTimeout(timer);controller?.abort();describe(owner,'offline')};
   const settings=()=>{files?.stop();resetSweep(owner);retryAt=0;controller?.abort();wake()};
   window.addEventListener('online',wake);
-  window.addEventListener('focus',wake);
+  window.addEventListener('focus',focus);
+  document.addEventListener('visibilitychange',focus);
   window.addEventListener('offline',offline);
   window.addEventListener(localCommit,changed);
   window.addEventListener('metis-native-updated',changed);
@@ -119,7 +121,8 @@ export function SyncRuntime(){
   return()=>{
     files?.dispose();resetSweep(owner);stopped=true;clearTimeout(timer);controller?.abort();
     window.removeEventListener('online',wake);
-    window.removeEventListener('focus',wake);
+    window.removeEventListener('focus',focus);
+    document.removeEventListener('visibilitychange',focus);
     window.removeEventListener('offline',offline);
     window.removeEventListener(localCommit,changed);
     window.removeEventListener('metis-native-updated',changed);

@@ -75,7 +75,8 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 ## I · 0.99.0 · Performans ve kullanım
 
-- [ ] **I1** Açılış, RAM ve işlemci, büyük listeler, veri sorguları, ağ istekleri, önbellek, arka plan işleri, büyük dosyalar, çökme kurtarma ve veri koruması.
+- [x] **I1 · Pre 0.98.0** Açılış, RAM ve işlemci, büyük listeler, veri sorguları, ağ istekleri, önbellek, arka plan işleri, büyük dosyalar, çökme kurtarma ve veri koruması.
+  - [Ölçümler ve kurtarma](performance.md) · Hedefli yerel kontroller tamamlandı. Kurulu Windows sürümünde kaynak kullanımı ve kesinti denemeleri J2’de.
 - [ ] **I2** Tüm ekranlar, çözünürlükler, Windows ölçeği, temalar, klavye ve erişilebilirlik, boş ve yüklenme durumları. Türkçe metinler, İngilizce, yardım, ipuçları ve son kullanıcı geri bildirimleri.
 
 ## J · 1.0.0 · Dağıtım ve yayın

@@ -48,6 +48,14 @@ pub(super) struct Connection {
 impl Connection {
     /// All caller values are bound as text. Buffers outlive the statement (SQLITE_STATIC).
     pub(super) fn query(&self, sql: &str, values: &[&str]) -> Result<Vec<Vec<String>>, StorageError> {
+        let mut rows = Vec::new();
+        self.visit::<StorageError>(sql,values,|row| { rows.push(row); Ok(true) })?;
+        Ok(rows)
+    }
+
+    /// Stream owned rows. Returning false finalizes the statement immediately.
+    pub(super) fn visit<E:From<StorageError>>(&self,sql:&str,values:&[&str],
+        mut consume:impl FnMut(Vec<String>)->Result<bool,E>)->Result<(),E>{
         let buffers: Vec<CString> = values.iter().map(|value| CString::new(*value)
             .map_err(|_| StorageError::InvalidSchema)).collect::<Result<_, _>>()?;
         let sql = CString::new(sql).map_err(|_| StorageError::InvalidSchema)?;
@@ -62,24 +70,23 @@ impl Connection {
             // SAFETY: buffers were declared before statement, so remain live until it is finalized.
             checked(unsafe { sqlite3_bind_text(statement.handle.as_ptr(), (index + 1) as c_int, value.as_ptr(), length, None) })?;
         }
-        let mut rows = Vec::new();
         loop {
             // SAFETY: The statement is uniquely owned and live.
             let step = unsafe { sqlite3_step(statement.handle.as_ptr()) };
             if step == 101 { break; }
-            if step != 100 { checked(step)?; return Err(StorageError::InvalidSchema); }
+            if step != 100 { checked(step)?; return Err(StorageError::InvalidSchema.into()); }
             let mut row = Vec::new();
             // SAFETY: Current row exists; each column is copied before the next step.
             for column in 0..unsafe { sqlite3_column_count(statement.handle.as_ptr()) } {
                 let value = unsafe { sqlite3_column_text(statement.handle.as_ptr(), column) };
                 let length = unsafe { sqlite3_column_bytes(statement.handle.as_ptr(), column) };
-                if value.is_null() || length < 0 { return Err(StorageError::InvalidSchema); }
+                if value.is_null() || length < 0 { return Err(StorageError::InvalidSchema.into()); }
                 let bytes = unsafe { std::slice::from_raw_parts(value, length as usize) };
                 row.push(String::from_utf8(bytes.to_vec()).map_err(|_| StorageError::InvalidSchema)?);
             }
-            rows.push(row);
+            if !consume(row)? { break; }
         }
-        Ok(rows)
+        Ok(())
     }
 
     pub(super) fn open(path: &Path) -> Result<Self, StorageError> {
@@ -164,6 +171,11 @@ impl Drop for Statement<'_> {
 pub(super) struct Transaction<'a> { connection: &'a Connection, committed: bool }
 
 impl<'a> Transaction<'a> {
+    pub(super) fn read(connection: &'a Connection) -> Result<Self, StorageError> {
+        connection.execute("BEGIN DEFERRED")?;
+        Ok(Self { connection, committed: false })
+    }
+
     pub(super) fn begin(connection: &'a Connection) -> Result<Self, StorageError> {
         connection.execute("BEGIN IMMEDIATE")?;
         Ok(Self { connection, committed: false })

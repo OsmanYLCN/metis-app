@@ -346,7 +346,11 @@ fn main() {
             let root=storage_directory(app.handle()).map_err(|_|std::io::Error::other("Metis veri klasörü açılamadı"))?;
             std::fs::create_dir_all(&root)?;
             let lock=storage::portable::device_lock(&root)?;
-            let path=storage::portable::startup(&root).map_err(|_|std::io::Error::other("Metis kurtarma kopyası doğrulanamadı; mevcut veriler korunuyor"))?;
+            let path=storage::portable::start_or_recover(&root,||{
+                rfd::MessageDialog::new().set_title("Geri yükleme yarıda kaldı")
+                    .set_description("Bekleyen yedek doğrulanamadı. Önceki verilerinle devam etmek istiyor musun? Evet dersen bekleyen geri yükleme durdurulur ve kopyası korunur. Hayır dersen Metis kapanır.")
+                    .set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes
+            }).map_err(|_|std::io::Error::other("Metis kurtarma kopyası doğrulanamadı; mevcut veriler korunuyor"))?;
             app.manage(DeviceStorage{path,_lock:lock});
             #[cfg(metis_embedded_api)]
             local_api::start(root.join("runtime"));
@@ -360,9 +364,9 @@ fn main() {
 }
 
 #[tauri::command]
-async fn workspace_list(app: tauri::AppHandle, owner: TaskOwner, kind: String, query: String, offset: u32, filter: Option<String>, sort: Option<String>) -> Result<EntryPage, TaskError> {
+async fn workspace_list(app: tauri::AppHandle, owner: TaskOwner, kind: String, query: String, offset: u32, filter: Option<String>, sort: Option<String>, preview: Option<bool>) -> Result<EntryPage, TaskError> {
     let path=data_path(&app)?;
-    tauri::async_runtime::spawn_blocking(move || if filter.is_none()&&sort.is_none(){storage::workspace::list(&path,&owner,&kind,&query,offset)}else{storage::workspace::list_filtered(&path,&owner,&kind,&query,offset,filter.as_deref().unwrap_or("all"),sort.as_deref().unwrap_or("updated"))})
+    tauri::async_runtime::spawn_blocking(move || if preview==Some(true){storage::workspace::page(&path,&owner,&kind,&query,offset,filter.as_deref().unwrap_or("all"),sort.as_deref().unwrap_or("updated"),true)}else if filter.is_none()&&sort.is_none(){storage::workspace::list(&path,&owner,&kind,&query,offset)}else{storage::workspace::list_filtered(&path,&owner,&kind,&query,offset,filter.as_deref().unwrap_or("all"),sort.as_deref().unwrap_or("updated"))})
         .await.map_err(|_| TaskError::from(storage::StorageError::Unavailable))?
 }
 #[tauri::command]
@@ -520,7 +524,7 @@ async fn files_import(app:tauri::AppHandle,owner:TaskOwner,folder:Option<String>
 #[tauri::command]
 async fn files_export(app:tauri::AppHandle,owner:TaskOwner,id:String)->Result<bool,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::export(&path,&owner,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn files_verify(app:tauri::AppHandle,owner:TaskOwner,id:String)->Result<bool,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::verify(&path,&owner,&id).map(|_|true)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn files_verify(app:tauri::AppHandle,owner:TaskOwner,id:String)->Result<bool,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::verify_to(&path,&owner,&id,std::io::sink(),None).map(|_|true)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
 async fn files_chunk(app:tauri::AppHandle,owner:TaskOwner,id:String,part:usize,content:Option<String>)->Result<String,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::files::chunk(&path,&owner,&id,part,content.as_deref())).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]

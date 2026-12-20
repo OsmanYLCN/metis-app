@@ -108,3 +108,9 @@ it('stops an unchanging continuation cursor',async()=>{
  await expect(downloadCloud(owner,new AbortController().signal)).rejects.toThrow();
  expect(mocks.read).toHaveBeenCalledTimes(1);
 });
+
+it('avoids polling empty delivery queues twice on idle scans',async()=>{
+ await syncNow(owner,new AbortController().signal,true);
+ expect(mocks.tasks).toHaveBeenCalledTimes(1);
+ expect(mocks.invoke.mock.calls.filter(([name])=>name==='sync_pending')).toHaveLength(1);
+});

@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.96.0** · Ön sürüm · Türkçe
+**Windows masaüstü v0.98.0** · Ön sürüm · Türkçe
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -178,7 +178,9 @@ Uygulama açıkken bağlantı geri geldiğinde, yapılandırılmış bulut hizme
 | [`.metisbackup`](docs/local-recovery.md) | Aynı Windows profilinde tek bir Metis hesabını geri yüklemek için. |
 | [`.metisportable`](docs/portable-recovery.md) | Açık hesabın kayıtlarını parolayla koruyarak başka bir cihaza taşımak için. Boş profilde gönderim günlüklerini de taşır. |
 
-**Pre 0.96.0** sürümünde çalışma veritabanı ve eşitleme önbelleği SQLCipher ile şifrelenir. Anahtarlar Windows profiline bağlıdır. Ayarlar → Veri ve yedekler bölümünden [otomatik yedekleri ve bütünlük denetimini](docs/local-recovery.md) yönetebilirsin. Aynı bilgisayarı başkalarıyla paylaşıyorsan ayrı Windows profilleri kullan. Oturum anahtarları ve veritabanı parolaları yedeklere girmez. Yerel bir yedeği geri yüklemek bulutu aynı tarihe döndürmez.
+[Performans ve kesinti sonrası kurtarma](docs/performance.md) · Pre 0.98.0
+
+**Pre 0.96.0** sürümünden itibaren çalışma veritabanı ve eşitleme önbelleği SQLCipher ile şifrelenir. Anahtarlar Windows profiline bağlıdır. Ayarlar → Veri ve yedekler bölümünden [otomatik yedekleri ve bütünlük denetimini](docs/local-recovery.md) yönetebilirsin. Aynı bilgisayarı başkalarıyla paylaşıyorsan ayrı Windows profilleri kullan. Oturum anahtarları ve veritabanı parolaları yedeklere girmez. Yerel bir yedeği geri yüklemek bulutu aynı tarihe döndürmez.
 
 [Eşitleme ve çevrimdışı kullanım](docs/automatic-sync-recovery.md) · [Çakışma çözümü](docs/incoming-merge.md) · [Dosya aktarımı](docs/file-storage.md)
 

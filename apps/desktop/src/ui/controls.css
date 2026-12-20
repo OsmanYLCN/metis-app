@@ -113,3 +113,6 @@
   .app-shell select:not([multiple],[size]) option:disabled { color:var(--muted); cursor:default; }
   .app-shell select::picker-icon { color:var(--muted); }
 }
+
+.screen-recovery { max-width: 36rem; margin: 10vh auto; padding: 0 2rem; }
+.screen-recovery p { line-height: 1.55; margin: 1rem 0; }

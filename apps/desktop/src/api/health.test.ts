@@ -34,3 +34,18 @@ describe('health connection', () => {
     await expect(checkHealth(controller.signal)).rejects.toThrow('Aborted');
   });
 });
+
+it('shares a live probe while allowing independent cancellation',async()=>{
+  const body={status:'Healthy',service:'personal-os-api',scope:'process-only'};
+  const fetchMock=vi.fn(async()=>new Response(JSON.stringify(body)));
+  vi.stubGlobal('fetch',fetchMock);
+  const abort=new AbortController();
+  const first=checkHealth(abort.signal);
+  const second=checkHealth();
+  abort.abort();
+  await expect(first).rejects.toThrow('Aborted');
+  await expect(second).resolves.toEqual(body);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await checkHealth();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});

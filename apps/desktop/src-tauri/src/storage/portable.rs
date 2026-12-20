@@ -142,7 +142,19 @@ fn install(root:&Path,bundle:Bundle)->Result<Preview,TaskError>{
 fn signature(path:&Path)->Result<String,TaskError>{
     // All validation connections must be closed (including WAL checkpoint) before hashing.
     let mut digest=Sha256::new();
-    for name in ["personal-os.sqlite3","cloud-inbox.sqlite3"] {digest.update(read_bounded(&path.parent().ok_or_else(bad)?.join(name))?);}
+    let mut buf=vec![0u8;128*1024];
+    for name in ["personal-os.sqlite3","cloud-inbox.sqlite3"] {
+        let mut file=File::open(path.parent().ok_or_else(bad)?.join(name)).map_err(|_|bad())?;
+        let mut size=0usize;
+        loop {
+            let n=file.read(&mut buf).map_err(|_|bad())?;
+            if n==0{break}
+            size+=n;
+            if size>LIMIT{return Err(bad())}
+            digest.update(&buf[..n]);
+        }
+        if size==0{return Err(bad())}
+    }
     Ok(format!("{:x}",digest.finalize()))
 }
 
@@ -238,6 +250,24 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_restore_requires_consent_and_keeps_previous_records(){
+        let dir=root();
+        let path=startup(&dir).unwrap();
+        let o=owner();
+        tasks::create(&path,&o,&"d".repeat(32),"original").unwrap();
+        let pending=dir.join("pending-restore");
+        fs::write(&pending,b"truncated").unwrap();
+        assert!(start_or_recover(&dir,||false).is_err());
+        assert!(pending.exists());
+        assert_eq!(start_or_recover(&dir,||true).unwrap(),path);
+        assert_eq!(startup(&dir).unwrap(),path);
+        assert_eq!(tasks::list(&path,&o,0).unwrap().items.len(),1);
+        fs::write(dir.join("active-storage"),"b".repeat(32)).unwrap();
+        assert!(startup(&dir).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn portable_rejects_stale_staging_without_replacing_active_data(){
         let source=root();let path=source.join("storage/personal-os.sqlite3");let o=owner();
         tasks::create(&path,&o,&"a".repeat(32),"Original").unwrap();
@@ -326,7 +356,7 @@ pub fn schedule(root:&Path,ticket:&str)->Result<(),TaskError>{
 // Caller holds a device-wide exclusive file handle for the entire process lifetime.
 pub fn startup(root:&Path)->Result<PathBuf,TaskError>{
     let pending=root.join("pending-restore");
-    if pending.exists(){
+    if pending.try_exists().map_err(|_|StorageError::Unavailable)?{
         let ticket=String::from_utf8(read_bounded(&pending)?).map_err(|_|bad())?;
         if !valid_id(&ticket){return Err(bad())}
         let dir=root.join("restored").join(&ticket); let path=dir.join("personal-os.sqlite3");
@@ -334,12 +364,37 @@ pub fn startup(root:&Path)->Result<PathBuf,TaskError>{
         if read_bounded(&dir.join("ready"))?!=signature(&path)?.as_bytes(){return Err(TaskError::Conflict)}
         replace(&pending,&root.join("active-storage"))?;
     }
+    active_path(root)
+}
+
+fn active_path(root:&Path)->Result<PathBuf,TaskError>{
     let active=root.join("active-storage");
-    let directory=if active.exists(){
+    let restored=active.try_exists().map_err(|_|StorageError::Unavailable)?;
+    let directory=if restored{
         let ticket=String::from_utf8(read_bounded(&active)?).map_err(|_|bad())?;
         if !valid_id(&ticket){return Err(bad())} root.join("restored").join(ticket)
     }else{root.join("storage")};
-    Ok(directory.join("personal-os.sqlite3"))
+    let path=directory.join("personal-os.sqlite3");
+    if restored&&!path.is_file(){return Err(StorageError::Corrupt.into())}
+    Ok(path)
+}
+
+// A failed staged restore must not trap the user in a startup loop. Only
+// detach its marker on explicit consent, after checking the previous store.
+pub fn start_or_recover(root:&Path,confirm:impl FnOnce()->bool)->Result<PathBuf,TaskError>{
+    let pending=root.join("pending-restore");
+    match startup(root){
+        Ok(path)=>Ok(path),
+        Err(error)=>{
+            if !pending.is_file(){return Err(error)}
+            let previous=active_path(root)?;
+            if !previous.is_file()||!confirm(){return Err(error)}
+            super::open_storage(&previous)?;
+            let saved=root.join(format!("interrupted-{}.restore",hex_id()));
+            replace(&pending,&saved)?;
+            Ok(previous)
+        }
+    }
 }
 pub(super) fn replace(source:&Path,target:&Path)->Result<(),TaskError>{
     use std::os::windows::ffi::OsStrExt;

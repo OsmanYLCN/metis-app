@@ -926,3 +926,31 @@ fn b2_global_search_range_typos_and_pinned_notes() {
     }
     assert!(search::filtered(&path,&owner,"","all",0,search::Filters{to:"2026-02-30".into(),..Default::default()}).is_err());
 }
+
+#[test]
+fn i1_warm_open_and_large_search_preserve_validation_and_order() {
+    let temp=TestDirectory::new();
+    let path=temp.db();
+    let owner=task_owner("project-a",'1');
+    let status=open_storage(&path).unwrap();
+    let (db,_)=connect(&path).unwrap();
+    db.query("WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<1200)
+        INSERT INTO tasks(id,project_ref,user_id,title)
+        SELECT printf('%032x',n),?1,?2,'example '||n FROM ids",&[&owner.project_ref,&owner.user_id]).unwrap();
+    let now=std::time::Instant::now();
+    for _ in 0..5 {assert_eq!(open_storage(&path).unwrap(),status)}
+    let full=now.elapsed();
+    let now=std::time::Instant::now();
+    for _ in 0..5 {assert_eq!(connect(&path).unwrap().1,status)}
+    eprintln!("5 opens: full {:?}, warm {:?}",full,now.elapsed());
+    workspace::create(&path,&owner,&"d".repeat(32),"note","preview","full body","active",true).unwrap();
+    let preview=workspace::page(&path,&owner,"note","",0,"pinned","updated",true).unwrap();
+    assert_eq!(preview.items[0].body,"");
+    assert_eq!(workspace::list(&path,&owner,"note","",0).unwrap().items[0].body,"full body");
+    let page=search::search(&path,&owner,"example","task",50).unwrap();
+    assert_eq!(page.total,1200);
+    assert_eq!(page.items.len(),50);
+    assert_eq!(page.items[0].id,format!("{:032x}",51));
+    db.execute("UPDATE schema_migrations SET checksum='changed' WHERE version=7").unwrap();
+    assert!(matches!(connect(&path),Err(StorageError::InvalidSchema)));
+}

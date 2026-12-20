@@ -92,34 +92,43 @@ pub fn filtered(path:&Path,owner:&TaskOwner,query:&str,kind:&str,offset:u32,filt
  ("finance","Finance","SELECT id,title,category,entry_date FROM finance_entries WHERE project_ref=?1 AND user_id=?2")];
  if kind!="all" && !sources.iter().any(|s|s.0==kind){return Err(TaskError::InvalidInput)}
  let mut matches=Vec::new();
+ let mut total=0usize;
+ let start=offset as usize;
+ let keep=start.saturating_add(50);
+ let order=|a:&(u8,SearchItem),b:&(u8,SearchItem)|a.0.cmp(&b.0).then(b.1.date.cmp(&a.1.date)).then(a.1.kind.cmp(&b.1.kind)).then(a.1.id.cmp(&b.1.id));
  for (source,route,sql) in sources {
   if kind!="all"&&kind!=source{continue}
   let mut params=vec![owner.project_ref.as_str(),owner.user_id.as_str()];
   if matches!(source,"note"|"project"){params.push(needle.as_str())}
-  for row in db.query(sql,&params)? {
+  db.visit::<TaskError>(sql,&params,|row|{
    if !(4..=5).contains(&row.len()){return Err(StorageError::InvalidSchema.into())}
    if !filters.from.is_empty()||!filters.to.is_empty(){
-     let Some(day)=row[3].get(..10) else {continue};
-     if day<filters.from.as_str()||(!filters.to.is_empty()&&day>filters.to.as_str()){continue}
+     let Some(day)=row[3].get(..10) else {return Ok(true)};
+     if day<filters.from.as_str()||(!filters.to.is_empty()&&day>filters.to.as_str()){return Ok(true)}
    }
    let meta:serde_json::Value=match row.get(4){
      None=>serde_json::Value::Null,
      Some(raw)=>serde_json::from_str(raw).map_err(|_|StorageError::InvalidSchema)?
    };
    let lifecycle=meta["lifecycle"].as_str().unwrap_or("active");
-   if lifecycle!="active"&&!filters.library{continue}
+   if lifecycle!="active"&&!filters.library{return Ok(true)}
    let tags:Vec<String>=meta["tags"].as_array().or_else(||meta["labels"].as_array()).into_iter().flatten().filter_map(|v|v.as_str().map(String::from)).collect();
    let local=if filters.labels.is_empty(){None}else{filters.labels.get(&format!("{}:{}",source,row[0]))};
-   let Some(score)=rank(&needle,&words,&row[1],&row[2],local.unwrap_or(&tags)) else {continue};
+   let Some(score)=rank(&needle,&words,&row[1],&row[2],local.unwrap_or(&tags)) else {return Ok(true)};
    let collection=meta["collection"].as_str().or_else(||meta["parent"].as_str()).unwrap_or_default().to_owned();
    let pinned=meta["pinned"].as_i64()==Some(1);
    let links=meta["links"].as_array().into_iter().flatten().filter_map(|v|serde_json::from_value(v.clone()).ok()).collect();
+   total+=1;
    matches.push((score,SearchItem{id:row[0].clone(),title:row[1].clone(),tags,collection,pinned,lifecycle:lifecycle.into(),links,
      text:if filters.library{String::new()}else{row[2].trim().chars().take(160).collect()},kind:source.into(),route:route.into(),date:row[3].clone()}));
-  }
+   if !filters.library && matches.len()>=keep.saturating_mul(2) {
+       matches.select_nth_unstable_by(keep,order);
+       matches.truncate(keep);
+   }
+   Ok(true)
+  })?;
  }
- matches.sort_by(|a,b|a.0.cmp(&b.0).then(b.1.date.cmp(&a.1.date)).then(a.1.kind.cmp(&b.1.kind)).then(a.1.id.cmp(&b.1.id)));
- let total=matches.len();let start=offset as usize;
+ matches.sort_by(order);
  // Library needs the complete index for reverse links and cross-module filters.
  let limit=if filters.library{total}else{50};
  Ok(SearchPage{items:matches.into_iter().skip(start).take(limit).map(|(_,item)|item).collect(),total,has_more:total.saturating_sub(start)>limit})

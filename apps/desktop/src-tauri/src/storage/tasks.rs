@@ -96,7 +96,7 @@ pub fn list_filtered(path:&Path,owner:&TaskOwner,offset:u32,project:Option<&str>
     _=>return Err(TaskError::InvalidInput),
  };
  let(db,_)=connect(path)?;
- let sql=format!("{TASK_SELECT} WHERE t.id IN (SELECT id FROM active_tasks) AND t.project_ref=?1 AND t.user_id=?2
+ let sql=format!("{TASK_SELECT} WHERE t.project_ref=?1 AND t.user_id=?2 AND COALESCE(w.lifecycle,'active')='active'
     AND (?3='' OR (?3='none' AND a.project_id IS NULL) OR a.project_id=?3)
     AND (?4='all' OR (?4='open' AND t.completed=0) OR (?4='done' AND t.completed=1))
     AND (?5='all' OR (?5='low' AND a.priority=1) OR (?5='normal' AND COALESCE(a.priority,0)=0)
@@ -108,9 +108,14 @@ pub fn list_filtered(path:&Path,owner:&TaskOwner,offset:u32,project:Option<&str>
  let fold=|text:&str|text.replace('I',"ı").replace('İ',"i").to_lowercase();let query=fold(f.query.trim());
  let mut found=Vec::new();let mut skipped=0;
  let sql=if query.is_empty(){format!("{sql} LIMIT 101 OFFSET {offset}")}else{sql};
- for row in db.query(&sql,&[&owner.project_ref,&owner.user_id,project.unwrap_or(""),&f.status,&f.priority,&f.date,&f.today,&f.week])? {
- let task=decode(row)?;if !fold(&task.title).contains(&query){continue}if !query.is_empty()&&skipped<offset{skipped+=1;continue}found.push(task);if found.len()==101{break}
- }
+ db.visit::<TaskError>(&sql,&[&owner.project_ref,&owner.user_id,project.unwrap_or(""),&f.status,&f.priority,&f.date,&f.today,&f.week],|row|{
+    if !query.is_empty(){
+        if !fold(&row[1]).contains(&query){return Ok(true)}
+        if skipped<offset{skipped+=1;return Ok(true)}
+    }
+    found.push(decode(row)?);
+    Ok(found.len()<101)
+ })?;
  let has_more=found.len()>100;found.truncate(100);Ok(TaskPage{items:found,has_more})
 }
 pub fn create(path: &Path, owner: &TaskOwner, id: &str, title: &str) -> Result<Task, TaskError> {

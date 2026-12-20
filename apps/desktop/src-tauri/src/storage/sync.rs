@@ -14,9 +14,12 @@ pub fn status(path:&Path,o:&TaskOwner)->Result<Status,TaskError>{
  o.validate()?;let cache=inbox::open(path)?;let ct=Transaction::begin(&cache)?;let(db,_)=connect(path)?;
  let token=guard(&db,o)?;
  let control=cache.query("SELECT enabled,recovering,receiving FROM sync_control WHERE project=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?;
- let rows=cache.query("SELECT state FROM outbound WHERE project=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?;
- let merge_conflicts=cache.query("SELECT id FROM sync_conflicts WHERE project=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?.len();
- let result=Status{receiving:control.first().is_some_and(|r|r[2]=="1"),merge_conflicts,enabled:control.first().is_some_and(|r|r[0]=="1"),paused:!token.is_empty(),recovering:!token.is_empty()&&control.first().is_some_and(|r|r[1]==token),pending:rows.iter().filter(|r|r[0]=="pending").count(),rejected:rows.iter().filter(|r|r[0]=="rejected").count()};
+ let counts=cache.query("SELECT count(*) FILTER (WHERE state='pending'),count(*) FILTER (WHERE state='rejected'),
+   (SELECT count(*) FROM sync_conflicts WHERE project=?1 AND user_id=?2)
+   FROM outbound WHERE project=?1 AND user_id=?2",&[&o.project_ref,&o.user_id])?;
+ let count=|n:usize|counts[0][n].parse::<usize>().map_err(|_|TaskError::InvalidInput);
+ let merge_conflicts=count(2)?;
+ let result=Status{receiving:control.first().is_some_and(|r|r[2]=="1"),merge_conflicts,enabled:control.first().is_some_and(|r|r[0]=="1"),paused:!token.is_empty(),recovering:!token.is_empty()&&control.first().is_some_and(|r|r[1]==token),pending:count(0)?,rejected:count(1)?};
  ct.commit()?;Ok(result)
 }
 pub fn enable(path:&Path,o:&TaskOwner,enabled:bool)->Result<(),TaskError>{
@@ -40,7 +43,7 @@ pub fn scan(path:&Path,o:&TaskOwner,offset:u32)->Result<Scan,TaskError>{
  // expected revision zero cannot overwrite an unknown existing cloud record.
  {
   let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;backup::ensure_send_allowed(&db,o)?;
-  let legacy=db.query("SELECT t.id,t.title FROM tasks t WHERE t.project_ref=?1 AND t.user_id=?2 AND NOT EXISTS(SELECT 1 FROM task_outbox q WHERE q.project_ref=t.project_ref AND q.user_id=t.user_id AND q.task_id=t.id) AND NOT EXISTS(SELECT 1 FROM task_action_outbox a WHERE a.project_ref=t.project_ref AND a.user_id=t.user_id AND a.task_id=t.id) AND NOT EXISTS(SELECT 1 FROM cloud_bindings b WHERE b.project_ref=t.project_ref AND b.user_id=t.user_id AND b.entity='task' AND b.id=t.id) ORDER BY t.id LIMIT 50",&[&o.project_ref,&o.user_id])?;
+  let legacy=db.query("SELECT t.id,t.title FROM tasks t WHERE t.project_ref=?1 AND t.user_id=?2 AND t.id NOT IN (SELECT task_id FROM task_outbox WHERE project_ref=?1 AND user_id=?2 AND task_id IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM task_action_outbox a WHERE a.project_ref=t.project_ref AND a.user_id=t.user_id AND a.task_id=t.id) AND NOT EXISTS(SELECT 1 FROM cloud_bindings b WHERE b.project_ref=t.project_ref AND b.user_id=t.user_id AND b.entity='task' AND b.id=t.id) ORDER BY t.id LIMIT 50",&[&o.project_ref,&o.user_id])?;
   for r in legacy{db.query("INSERT INTO task_outbox(project_ref,user_id,operation_id,task_id,kind,expected_revision,title) VALUES(?1,?2,lower(hex(randomblob(16))),?3,'create',0,?4)",&[&o.project_ref,&o.user_id,&r[0],&r[1]])?;queued+=1;}
   tx.commit()?;
  }

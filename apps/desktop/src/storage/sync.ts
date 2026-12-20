@@ -52,9 +52,10 @@ async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:b
   const state=await native<SyncStatus>('sync_status',{owner});
   if(state.paused)throw new Error('Yedekten dönüş sonrası önce uzlaştırmayı tamamla.');
   if(automatic&&((kind==='send'&&!state.enabled)||(kind==='receive'&&!state.receiving)||(!state.enabled&&!state.receiving)))throw new Error('Otomatik gönderim kapatıldı.');
+  return state;
  };
- await active();let sent=0,rejected=0,received=0,conflicts=0,attempted=0;
- const initial=await native<SyncStatus>('sync_status',{owner});
+ const initial=await active();
+ let sent=0,rejected=0,received=0,conflicts=0,attempted=0;
  const pull=async()=>{
   await active('receive');
   const frontier=await downloadCloud(owner,signal,undefined,automatic?8:Infinity);
@@ -98,9 +99,11 @@ async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:b
   await active('send');
   const scan=await native<{nextOffset:number;queued:number}>('sync_scan',{owner,offset:offsets.get(key)??0});
   offsets.set(key,scan.nextOffset);
+  // A manual pass or an acknowledged operation can unblock other deliveries.
+  if(automatic&&!attempted&&scan.queued===0){if(!scan.nextOffset)break;continue}
   await deliver();
   if(attempted<100){await active('send');const tasks=await syncPendingTasks(owner,signal,100-attempted);sent+=tasks.sent;attempted+=tasks.attempted??tasks.sent;}
-  if(scan.nextOffset===0&&scan.queued===0)break;
+  if(!scan.nextOffset&&!scan.queued)break;
  }
  const catchingUp=initial.receiving&&(sent||rejected)&&await pull();
  const more=catchingUp||attempted>=100||offsets.get(key);

@@ -94,7 +94,7 @@ pub struct StorageStatus {
 /// Owns no long-lived handles: each blocking operation opens, validates, and closes SQLite.
 /// The path is selected by Rust, never by a frontend argument.
 pub fn open_storage(path: &Path) -> Result<StorageStatus, StorageError> {
-    let status=connect(path)?.1;
+    let status=connect_checked(path,true)?.1;
     // An offline startup must protect the pre-existing cloud journal, too.
     let cache=path.with_file_name("cloud-inbox.sqlite3");
     if cache.try_exists().map_err(|_|StorageError::Unavailable)? {
@@ -105,14 +105,33 @@ pub fn open_storage(path: &Path) -> Result<StorageStatus, StorageError> {
 }
 
 fn connect(path: &Path) -> Result<(Connection, StorageStatus), StorageError> {
+    connect_checked(path,false)
+}
+
+mod validation;
+fn connect_checked(path:&Path, force:bool) -> Result<(Connection,StorageStatus),StorageError> {
     let parent = path.parent().ok_or(StorageError::Unavailable)?;
     fs::create_dir_all(parent).map_err(|_| StorageError::Unavailable)?;
     let connection = Connection::open(path)?;
     connection.execute("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;")?;
+    if !force {
+        if let Some(status)=validation::reuse(path,&connection)? {
+            return Ok((connection,status));
+        }
+    }
+    // Parallel dashboard reads on a cold start should share the first validation.
+    static CHECK:std::sync::Mutex<()>=std::sync::Mutex::new(());
+    let _guard=CHECK.lock().map_err(|_|StorageError::Unavailable)?;
+    if !force {
+        if let Some(status)=validation::reuse(path,&connection)? {
+            return Ok((connection,status));
+        }
+    }
+    validation::forget(path);
     if connection.scalar("PRAGMA quick_check(1)")? != "ok" {
         return Err(StorageError::Corrupt);
     }
-    let status = migrate(&connection, MIGRATION)?;
+    let status = migrate_inner(&connection,MIGRATION,TASK_MIGRATION,Some(path))?;
     // Change journaling only after rejecting foreign/newer/corrupt schemas.
     if connection.scalar("PRAGMA journal_mode=WAL")? != "wal" {
         return Err(StorageError::Unavailable);
@@ -120,11 +139,17 @@ fn connect(path: &Path) -> Result<(Connection, StorageStatus), StorageError> {
     Ok((connection, status))
 }
 
+#[cfg(test)]
 fn migrate(connection: &Connection, migration: &str) -> Result<StorageStatus, StorageError> {
     migrate_with_tasks(connection, migration, TASK_MIGRATION)
 }
 
+#[cfg(test)]
 fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: &str) -> Result<StorageStatus, StorageError> {
+    migrate_inner(connection,migration,task_migration,None)
+}
+
+fn migrate_inner(connection:&Connection,migration:&str,task_migration:&str,path:Option<&Path>)->Result<StorageStatus,StorageError>{
     // Serializes concurrent first launches and keeps schema + journal + version atomic.
     let transaction = Transaction::begin(connection)?;
     let version: u32 = connection.scalar("PRAGMA user_version")?
@@ -290,7 +315,10 @@ fn migrate_with_tasks(connection: &Connection, migration: &str, task_migration: 
     }
     if connection.scalar("SELECT checksum FROM schema_migrations WHERE version=30 AND name='reminders'")?!=reminder_checksum{return Err(StorageError::InvalidSchema)}
     let status = validate(connection, &checksum, VERSION)?;
+    // Capture the journal in the same transaction as schema validation.
+    let stamp=path.map(|_|validation::stamp(connection)).transpose()?;
     transaction.commit()?;
+    if let (Some(path),Some(stamp))=(path,stamp){validation::remember(path,stamp,&status)}
     Ok(status)
 }
 

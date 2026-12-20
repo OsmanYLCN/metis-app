@@ -36,6 +36,15 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
   const [projects,setProjects]=useState<Entry[]>([]);
   const [money,setMoney]=useState<{income:number;expense:number}|null>(null);
   const showAgenda=!layout.hidden.includes('agenda')||!layout.hidden.includes('dates');
+  const visibleAny=(...keys:Widget[])=>keys.some(k=>!layout.hidden.includes(k));
+  const showToday=visibleAny('today');
+  const needEvents=showAgenda||visibleAny('metrics','today');
+  const needSummary=visibleAny('metrics','today','completion','progress','weekly','dayProgress');
+  const needGoals=visibleAny('metrics','goals','progress','dates');
+  const needWeek=visibleAny('upcoming','dates');
+  const needNotes=visibleAny('notes');
+  const needLate=visibleAny('overdue');
+  const needProjects=visibleAny('projects');
   const showFiles=!layout.hidden.includes('files');
   const [files,setFiles]=useState<FilePage|null>(null);
   const [agenda,setAgenda]=useState<CalendarEvent[]|null>(null);
@@ -62,31 +71,31 @@ function Board({ owner, navigate,layout,change }: Props & {owner:TaskOwner}) {
     setLoading(true); setError('');
     const dates=summaryDates();
     const filters={query:'',status:'open',priority:'all',sort:'due',...dates};
-    const calendar=showAgenda
+    const calendar=!needEvents?{all:null,today:[]}:showAgenda
       ?listEvents(owner,today,dayKey(offsetDay(today,6))).then(all=>({all,today:all.filter(e=>e.eventDate===today)}))
         .catch(async()=>({all:null,today:await listEvents(owner,today,today)}))
       :listEvents(owner,today,today).then(items=>({all:null,today:items}));
     Promise.all([
-      listTasks(owner,0,null,{...filters,date:'today'}),
-      listTasks(owner,0,null,{...filters,date:'week'}),
-      calendar,workspaceSummary(owner),goalSummary(owner),
-      listEntries(owner,'note','',0,'pinned'),
-      listTasks(owner,0,null,{...filters,date:'overdue'}),
-      listEntries(owner,'project','',0,'active'),
+      showToday?listTasks(owner,0,null,{...filters,date:'today'}):null,
+      needWeek?listTasks(owner,0,null,{...filters,date:'week'}):null,
+      calendar,needSummary?workspaceSummary(owner):null,needGoals?goalSummary(owner):null,
+      needNotes?listEntries(owner,'note','',0,'pinned','updated',true):null,
+      needLate?listTasks(owner,0,null,{...filters,date:'overdue'}):null,
+      needProjects?listEntries(owner,'project','',0,'active','updated',true):null,
       showFinance?financeTotals(owner,today.slice(0,7)).catch(()=>null):null,
-      showRecent?listEntries(owner,'note','',0,'all','recent').catch(()=>null):null,
+      showRecent?listEntries(owner,'note','',0,'all','recent',true).catch(()=>null):null,
       showFiles?fileCall<FilePage>('files_list',owner,{folder:'all',note:'',query:'',trashed:false,offset:0,orderedIds:null}).catch(()=>null):null,
     ]).then(([todayPage,soonPage,eventItems,stats,goalItems,notePage,late,activeProjects,rows,recent,filePage])=>{
       if(!active)return;
-      setOverdue(late.items);setProjects(activeProjects.items);
+      setOverdue(late?.items.slice(0,5)??[]);setProjects(activeProjects?.items??[]);
       setMoney(rows?.reduce((sum,row)=>{sum[row.kind]+=row.amountCents;return sum;},{income:0,expense:0})??null);
-      setTasks(todayPage.items);setSoon(soonPage.items);setEvents(eventItems.today);setAgenda(eventItems.all);
-      setSummary(stats);setGoals(goalItems);setNotes(notePage.items);setRecentNotes(recent?.items??[]);setFiles(filePage);
+      setTasks(todayPage?.items.slice(0,5)??[]);setSoon(soonPage?.items??[]);setEvents(eventItems.today);setAgenda(eventItems.all);
+      setSummary(stats);setGoals(goalItems);setNotes(notePage?.items??[]);setRecentNotes(recent?.items??[]);setFiles(filePage);
     })
       .catch(() => { if (active) setError('Genel bakış yüklenemedi. Yeniden dene.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [owner.projectRef, owner.userId, refresh,today,showFinance,showRecent,showAgenda,showFiles]);
+  }, [owner.projectRef, owner.userId, refresh,today,showFinance,showRecent,showAgenda,showFiles,showToday,needEvents,needSummary,needGoals,needWeek,needNotes,needLate,needProjects]);
 
   const todayTasks=tasks;
   const todayEvents=events;
