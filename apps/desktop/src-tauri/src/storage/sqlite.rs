@@ -1,4 +1,4 @@
-//! Small private RAII boundary for the Windows SDK SQLite C API.
+//! Small private RAII boundary for the bundled SQLCipher C API.
 //! No SQL, paths, handles or arbitrary execute command are exposed to the webview.
 //! Connections/statements are intentionally neither Send nor Sync.
 
@@ -11,7 +11,7 @@ use std::{
     rc::Rc,
 };
 
-#[link(name = "winsqlite3")]
+extern crate libsqlite3_sys as cipher;
 extern "C" {
     fn sqlite3_open_v2(path: *const c_char, db: *mut *mut c_void, flags: c_int, vfs: *const c_char) -> c_int;
     fn sqlite3_close_v2(db: *mut c_void) -> c_int;
@@ -83,6 +83,10 @@ impl Connection {
     }
 
     pub(super) fn open(path: &Path) -> Result<Self, StorageError> {
+        super::encryption::open(path)
+    }
+
+    pub(super) fn raw(path: &Path) -> Result<Self, StorageError> {
         let path = CString::new(path.to_str().ok_or(StorageError::Unavailable)?)
             .map_err(|_| StorageError::Unavailable)?;
         let mut handle = ptr::null_mut();
@@ -94,6 +98,14 @@ impl Connection {
         // SAFETY: The connection is live and owned exclusively by this thread.
         checked(unsafe { sqlite3_busy_timeout(db.handle.as_ptr(), 1500) })?;
         Ok(db)
+    }
+
+    pub(super) fn unlock(&self, key: &[u8]) -> Result<(), StorageError> {
+        // SQLCipher consumes this buffer synchronously. No key is interpolated in SQL.
+        checked(unsafe { cipher::sqlite3_key(self.handle.as_ptr().cast(),key.as_ptr().cast(),key.len() as i32) })?;
+        self.execute("PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON;")?;
+        if self.scalar("PRAGMA cipher_version")?.is_empty() { return Err(StorageError::Unavailable); }
+        Ok(())
     }
 
     pub(super) fn execute(&self, sql: &str) -> Result<(), StorageError> {

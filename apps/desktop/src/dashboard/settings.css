@@ -103,3 +103,9 @@
 .file-sync-settings label {display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
 .file-sync-settings input[type=checkbox] {margin:0;width:16px;height:16px;accent-color:var(--text)}
 .file-sync-settings p {margin:0;font-size:14px;line-height:1.5}
+
+.protection-settings .workspace-quick-links {display:flex;flex-wrap:wrap;gap:18px;margin:14px 0}
+.protection-settings label {display:grid;gap:6px;font-size:14px;font-weight:550}
+.protection-settings select {min-width:170px;padding:8px 12px;background:var(--surface);color:var(--text);font:inherit;border:1px solid var(--border-strong);border-radius:7px}
+.protection-settings .history-switch {display:flex;align-items:center;gap:10px;margin:12px 0}
+.protection-settings .history-switch input {width:16px;height:16px;margin:0;accent-color:var(--text)}

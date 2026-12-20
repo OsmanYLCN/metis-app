@@ -431,8 +431,9 @@ fn first_open_creates_real_sqlite_and_foundation_and_tasks_tables() {
     let temp = TestDirectory::new();
     let status = open_storage(&temp.db()).unwrap();
     assert_eq!(status.schema_version, 30);
-    assert_eq!(&fs::read(temp.db()).unwrap()[..16], b"SQLite format 3\0");
+    assert_ne!(&fs::read(temp.db()).unwrap()[..16], b"SQLite format 3\0");
     let db = Connection::open(&temp.db()).unwrap();
+    assert!(!db.scalar("PRAGMA cipher_version").unwrap().is_empty());
     assert_eq!(db.scalar("SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_master WHERE type='table' ORDER BY name)").unwrap(), "assistant_permissions,assistant_receipts,assistant_threads,automation_messages,automation_rules,automation_runs,automation_settings,cadence_generated,cadence_records,cadence_settings,calendar_events,cloud_bindings,desktop_preferences,desktop_scan,directory_items,file_chunks,file_jobs,file_records,finance_budgets,finance_entries,finance_plans,goals,local_metadata,money_details,money_history,money_records,note_details,note_history,notification_deliveries,notification_state,outbox_delivery,planning_details,recovery_guard,schema_migrations,sqlite_sequence,task_action_outbox,task_attributes,task_outbox,tasks,time_entries,tracking_records,work_details,work_history,workspace_entries");
     assert_eq!(db.scalar("PRAGMA journal_mode").unwrap(), "wal");
 }

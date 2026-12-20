@@ -47,7 +47,25 @@ export function update(o:TaskOwner,fn:(p:Preferences)=>void){
   localStorage.setItem(scope(o),JSON.stringify(p));
   return p;
 }
+export function keepsHistory(o:TaskOwner){
+  try{return localStorage.getItem(scope(o)+':history')!=='off'}catch{return false}
+}
+export function changeHistory(o:TaskOwner,enabled:boolean){
+  localStorage.setItem(scope(o)+':history',enabled?'on':'off');
+}
+export function clearRecent(o:TaskOwner){
+  const files=fileKey(o);
+  const remove=(key:string)=>{
+    const raw=localStorage.getItem(key);
+    if(raw===null)return;
+    const value=JSON.parse(raw);
+    if(value===null||typeof value!=='object'||Array.isArray(value))throw Error();
+    localStorage.setItem(key,JSON.stringify({...value,recent:[]}));
+  };
+  remove(scope(o));remove(files);
+}
 export function remember(o:TaskOwner,kind:string,id:string){
+  if(!keepsHistory(o))return;
   const key=keyOf({kind,id});
   if(!validKey(key))return;
   try{update(o,p=>{p.recent=[key,...p.recent.filter(k=>k!==key)].slice(0,100)})}catch{/* Opening a record must still work. */}

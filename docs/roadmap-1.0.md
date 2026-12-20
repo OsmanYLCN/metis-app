@@ -70,7 +70,8 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
   - [Kurulum, kapsam ve doğrulama](account-security.md) · 0024 ve kurtarma e-postası şablonu gerekir. Canlı hesaplarla ve Windows Hello destekli donanımla doğrulama bekliyor.
 - [x] **H2 · Pre 0.94.0** Merkezi API, bağımsız kullanıcılar, tüm desteklenen modüllerde otomatik eşitleme, çevrimdışı kuyruk, güvenli dosya aktarımı, çakışmalar, silmeler, büyük veri ve yeniden deneme.
   - [Merkezi hizmet ve kapsam](central-api.md) · Kod ve yerel kontroller tamamlandı. Sunucu yayını, canlı R2, iki fiziksel cihaz ve hesap ayrımı kabulü J2’de. Dosya içerikleri için yükleme ve indirme ayrı izinlerle açılır.
-- [ ] **H3** Yerel şifreleme, hesap ayrımı, anahtar saklama, sunucu erişimleri, otomatik şifreli yedek ve geri yükleme, bütünlük, hesap dışa aktarımı, kurtarma, güvenli günlükler, gizlilik ve saklama süreleri.
+- [x] **H3 · Pre 0.96.0** Yerel şifreleme, hesap ayrımı, anahtar saklama, sunucu erişimleri, otomatik şifreli yedek ve geri yükleme, bütünlük, hesap dışa aktarımı, kurtarma, güvenli günlükler, gizlilik ve saklama süreleri.
+  - [Veri koruması](local-recovery.md) · [Hesap taşıma](portable-recovery.md) · SQLCipher ve Windows DPAPI, otomatik yedek sıklığı ve saklama sayısı, hesap bazında kurtarma ve geçmiş tercihleri. Canlı yükseltme ve temiz cihaz kabulü J2’de.
 
 ## I · 0.99.0 · Performans ve kullanım
 

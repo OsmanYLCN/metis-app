@@ -1,4 +1,6 @@
+import {desktopSessionReady} from '../desktop/session';
 import {isPreview} from '../distribution';
+import { ProtectionPanel } from './Protection';
 import { PortableBackup } from './PortableBackup';
 import { ConflictPanel } from './ConflictPanel';
 import { SyncPanel } from './SyncPanel';
@@ -15,25 +17,25 @@ type DeliveryStatus = { paused: boolean; pending: number; conflicts: number; unc
 type Count = { name: string; count: number };
 type Backup = { id: string; createdAt: string; counts: Count[]; bytes: number };
 type Listing = { directory: string; items: Backup[]; unreadable: number; paused: boolean };
-type Preview = { backup: Backup; currentCounts: Count[]; currentDigest: string; backupDigest: string };
+export type RestorePreview = { backup: Backup; currentCounts: Count[]; currentDigest: string; backupDigest: string };
 const names: Record<string, string> = { assistant_threads:'Asistan sohbetleri',assistant_permissions:'Sohbet eşitleme izinleri',assistant_receipts:'Asistan işlem kayıtları',automation_rules:'Otomasyon kuralları',automation_runs:'Otomasyon çalışma geçmişi',automation_messages:'Otomasyon bildirimleri', file_records:'Dosyalar ve klasörler',file_chunks:'Yerel dosya parçaları',file_jobs:'Dosya aktarım ilerlemesi',note_details:'Not koleksiyonları ve etiketleri',note_history:'Not sürüm geçmişi', money_records:'Finans hesapları ve transferler',money_details:'Finans hesap bağlantıları',money_history:'Finans düzeltme geçmişi',cadence_records: 'Alışkanlıklar, rutinler ve günlük geçmiş', cadence_generated: 'Tekrarlayan görev üretim geçmişi', planning_details: 'Takvim tekrarları ve hedef kaynakları', work_details: 'Görev ve proje ayrıntıları', work_history: 'Görev ve proje geçmişi', workspace_entries: 'Notlar ve projeler', tasks: 'Görevler', task_attributes: 'Görev planları', goals: 'Hedefler', finance_entries: 'Finans kayıtları', calendar_events: 'Etkinlikler', finance_budgets: 'Bütçeler', notification_state: 'Hatırlatma tercihleri', task_outbox: 'Görev gönderim geçmişi', task_action_outbox: 'Görev işlem geçmişi', cloud_bindings: 'Bulut sürüm bağlantıları' };
 function errorText(e: unknown) {
   return e === 'conflict' ? 'Veri önizlemeden sonra değişti veya sonucu belirsiz bir bulut işlemi var. Listeyi yenile; sürmekte olan gönderimi tamamlamadan geri yükleme yapma.'
     : e === 'invalidInput' ? 'Yedek bu hesap veya uygulama sürümüyle uyumlu değil.'
       : 'İşlem tamamlanamadı. Yedek dosyasını, disk alanını ve Windows profilini kontrol et.';
 }
-async function call<T>(command: string, args: Record<string, unknown>): Promise<T> { return await window.__TAURI__!.core.invoke(command, args) as T; }
+async function call<T>(command: string, args: Record<string, unknown>): Promise<T> { await desktopSessionReady(); return await window.__TAURI__!.core.invoke(command, args) as T; }
 const when = (s: string) => new Date(s).toLocaleString('tr-TR');
 
 export function DataSafetyView({ onAccount }: { onAccount: () => void }) {
   const session = useSyncExternalStore(loginStore.subscribe, loginStore.getSnapshot);
   if (!window.__TAURI__ || session.phase !== 'signedIn' || session.expiresAt <= Date.now() || loginSettings.kind !== 'ready')
-    return <><section className="empty-state"><Database size={32} /><h2>Veri alanın için giriş yap.</h2><p>Yedekler yalnızca seçili Metis hesabının yerel kayıtlarını içerir.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section><PortableBackup /></>;
+    return <><section className="empty-state"><Database size={32} /><h2>Veri alanın için giriş yap.</h2><p>Yedekler yalnızca seçili Metis hesabının yerel kayıtlarını içerir.</p><button className="primary-button" onClick={onAccount}>Hesabıma git</button></section></>;
   const owner = { projectRef: new URL(loginSettings.config.url).hostname.split('.')[0], userId: session.userId.toLowerCase() };
   return <Board key={owner.projectRef + ':' + owner.userId} owner={owner} />;
 }
 function Board({ owner }: { owner: TaskOwner }) {
-  const [data, setData] = useState<Listing | null>(null), [preview, setPreview] = useState<Preview | null>(null), [confirmation, setConfirmation] = useState('');
+  const [data, setData] = useState<Listing | null>(null), [preview, setPreview] = useState<RestorePreview | null>(null), [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [advanced,setAdvanced]=useState(false);
   const [delivery,setDelivery]=useState<DeliveryStatus|null>(null);
@@ -59,7 +61,7 @@ function Board({ owner }: { owner: TaskOwner }) {
     await refresh();
   }
   async function inspect(id: string) {
-    const v = await call<Preview>('backup_preview', { owner, id });
+    const v = await call<RestorePreview>('backup_preview', { owner, id });
     if (mounted.current) { setPreview(v); setConfirmation(''); setNotice(''); }
   }
   async function restore() {
@@ -75,7 +77,8 @@ function Board({ owner }: { owner: TaskOwner }) {
     {delivery&&!!(delivery.pending||delivery.conflicts||delivery.uncertain)&&<p role="status">Görevler · {delivery.pending} bekleyen · {delivery.conflicts} çakışan · {delivery.uncertain} yanıt bekleyen işlem</p>}
     <ConflictPanel owner={owner}/>
     </>}
-    <PortableBackup />
+    <ProtectionPanel owner={owner} refresh={refresh}/>
+    <PortableBackup owner={owner} inspect={v=>{setPreview(v);setConfirmation('');setNotice('')}}/>
     <div className="workspace-toolbar"><h2>Bu cihazdaki yedekler</h2><button className="secondary-button" disabled={busy} onClick={() => void run(refresh)}><RefreshCw size={16}/> Yenile</button></div>
     <article className="panel"><h3>Şifreli yerel yedekler</h3><p>Yedek yalnızca bu Metis hesabının kayıtlarını ve gönderim geçmişini içerir; parola ve oturum anahtarlarını içermez. Windows profilinle şifrelenir. Aynı Windows profili ve desteklenen şema sürümüyle geri yüklenebilir; başka cihaza taşınabilir bir yedek değildir.</p><p>Dosyalar bu diskte tutulur. Disk arızasına karşı ayrıca güvenli bir konuma kopyalanmalıdır; Windows profilinin kaybında çözülemeyebilir.</p><button className="primary-button" disabled={busy} onClick={() => void run(create)}><Download size={16} /> Şimdi yerel yedek al</button>{data && <p className="section-description">Yedek klasörü: <code style={{ overflowWrap: 'anywhere' }}>{data.directory}</code></p>}</article>
     {error && <p className="workspace-error" role="alert">{error}</p>}{notice && <p className="workspace-notice" role="status">{notice}</p>}

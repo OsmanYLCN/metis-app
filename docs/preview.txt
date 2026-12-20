@@ -26,7 +26,7 @@ normal Metis uygulamasından ayrı tutulur. Bulut eşitlemesi ve dosya yükleme
 kapalıdır. Asistan yerel örnek yanıtlar verir.
 
 Bu bir deneme sürümüdür. Örnek veriler kullan. Hassas bilgi veya önemli
-belgelerini ekleme. Cihazdaki çalışma veritabanı şifreli değildir.
+belgelerini ekleme. Çalışma veritabanı Windows profiline bağlı bir anahtarla şifrelenir.
 Yedek seçeneklerini Ayarlar → Veri ve yedekler bölümünde bulabilirsin.
 EXE'yi silmek yerel kayıtlarını veya hesabını silmez.
 

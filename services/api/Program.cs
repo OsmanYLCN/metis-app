@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using PersonalOS.Api.Modules.Assistant;
 using PersonalOS.Api.Modules.Files;
 using PersonalOS.Api.Modules.Workspace;
@@ -38,6 +39,14 @@ if (desktop)
     builder.WebHost.UseUrls("http://127.0.0.1:5080");
 }
 
+if (central || desktop)
+{
+    // No framework request logs, auth exceptions, SQL, request targets or provider bodies.
+    builder.Logging.ClearProviders();
+    builder.Logging.AddSimpleConsole(options => { options.IncludeScopes = false; options.SingleLine = true; });
+    builder.Logging.AddFilter((_, category, level) =>
+        category == "Metis.Service" && level >= LogLevel.Warning);
+}
 builder.Services.AddProblemDetails();
 builder.Services.AddIdentityFoundation(builder.Configuration);
 builder.Services.AddTasksFoundation(builder.Configuration);
@@ -57,21 +66,44 @@ builder.Services.AddCors(options => options.AddPolicy("LocalDesktop", policy =>
         .WithHeaders("Content-Type", "Authorization")));
 
 var app = builder.Build();
-app.UseExceptionHandler();
-if (central)
+if (central || desktop)
 {
+    var safeLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Metis.Service");
     app.Use(async (context, next) =>
     {
         context.Response.OnStarting(() =>
         {
             context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            if (context.Response.StatusCode >= 500)
+                safeLog.LogWarning("Service failure {Status}", context.Response.StatusCode);
             return Task.CompletedTask;
         });
         await next(context);
     });
 }
+app.UseExceptionHandler();
 if (central || desktop || app.Environment.IsDevelopment()) app.UseCors("LocalDesktop");
+if (central)
+{
+    // Protect new API routes by default. Existing filters still perform authorization.
+    app.Use(async (context, next) =>
+    {
+        var path = context.Request.Path;
+        if (path.StartsWithSegments("/api") && path != "/api/v1/auth/status" && path != "/api/v1/auth/session")
+        {
+            var auth = await context.AuthenticateAsync(SupabaseBearerOptions.Scheme);
+            if (!auth.Succeeded)
+            {
+                context.Response.Headers.WWWAuthenticate = "Bearer";
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+        }
+        await next(context);
+    });
+}
 app.MapIdentityFoundation();
 app.MapTasksFoundation();
 app.MapChangeFeed();

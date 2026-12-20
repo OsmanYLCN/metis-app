@@ -82,13 +82,21 @@ async fn sync_pending(app:tauri::AppHandle,owner:TaskOwner)->Result<Vec<storage:
 #[tauri::command]
 async fn sync_scan(app:tauri::AppHandle,owner:TaskOwner,offset:u32)->Result<storage::sync::Scan,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::scan(&path,&owner,offset)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn recovery_begin(app:tauri::AppHandle,owner:TaskOwner)->Result<(),TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_begin(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn recovery_begin(app:tauri::AppHandle,owner:TaskOwner)->Result<(),TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_begin(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn recovery_preview(app:tauri::AppHandle,owner:TaskOwner)->Result<storage::sync::RecoveryPreview,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_preview(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn recovery_preview(app:tauri::AppHandle,owner:TaskOwner)->Result<storage::sync::RecoveryPreview,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_preview(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn recovery_apply(app:tauri::AppHandle,owner:TaskOwner,digest:String)->Result<(),TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_apply(&path,&owner,&digest)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn recovery_apply(app:tauri::AppHandle,owner:TaskOwner,digest:String)->Result<(),TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_apply(&path,&owner,&digest)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn recovery_finish(app:tauri::AppHandle,owner:TaskOwner,digest:String)->Result<(),TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_finish(&path,&owner,&digest)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn recovery_finish(app:tauri::AppHandle,owner:TaskOwner,digest:String)->Result<(),TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::sync::recovery_finish(&path,&owner,&digest)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
 async fn outbound_removed(app:tauri::AppHandle,owner:TaskOwner,offset:u32)->Result<Vec<storage::outbound::Removed>,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::outbound::removed(&path,&owner,offset)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
@@ -114,13 +122,27 @@ async fn inbox_compare(app:tauri::AppHandle,owner:TaskOwner,offset:u32)->Result<
 #[tauri::command]
 async fn delivery_status(app:tauri::AppHandle,owner:TaskOwner)->Result<storage::backup::DeliveryStatus,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::delivery_status(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn backup_create(app:tauri::AppHandle,owner:TaskOwner)->Result<storage::backup::BackupInfo,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::create(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn backup_protection(app:tauri::AppHandle,owner:TaskOwner,action:String,hours:u32,keep:usize)->Result<storage::backup::protection::Status,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;
+ tauri::async_runtime::spawn_blocking(move||storage::backup::protection::run(&path,&owner,&action,hours,keep)).await.map_err(|_|storage::StorageError::Unavailable)?
+}
 #[tauri::command]
-async fn backup_list(app:tauri::AppHandle,owner:TaskOwner)->Result<storage::backup::BackupList,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::list(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn backup_create(app:tauri::AppHandle,owner:TaskOwner)->Result<storage::backup::BackupInfo,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::create(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn backup_preview(app:tauri::AppHandle,owner:TaskOwner,id:String)->Result<storage::backup::RestorePreview,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::preview(&path,&owner,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn backup_list(app:tauri::AppHandle,owner:TaskOwner)->Result<storage::backup::BackupList,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::list(&path,&owner)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
-async fn backup_restore(app:tauri::AppHandle,owner:TaskOwner,id:String,current_digest:String,backup_digest:String)->Result<storage::backup::RestoreResult,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::restore(&path,&owner,&id,&current_digest,&backup_digest)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+async fn backup_preview(app:tauri::AppHandle,owner:TaskOwner,id:String)->Result<storage::backup::RestorePreview,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::preview(&path,&owner,&id)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
+#[tauri::command]
+async fn backup_restore(app:tauri::AppHandle,owner:TaskOwner,id:String,current_digest:String,backup_digest:String)->Result<storage::backup::RestoreResult,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::backup::restore(&path,&owner,&id,&current_digest,&backup_digest)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
 async fn notifications_page(app:tauri::AppHandle,owner:TaskOwner,today:String,to:String,query:String,kind:String,mode:String,offset:u32)->Result<storage::notifications::ReminderPage,TaskError>{let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::notifications::page(&path,&owner,&today,&to,&query,&kind,&mode,offset)).await.map_err(|_|TaskError::from(storage::StorageError::Unavailable))?}
 #[tauri::command]
@@ -275,16 +297,19 @@ struct DeviceStorage { path:PathBuf, _lock:std::fs::File }
 fn data_path(app:&tauri::AppHandle)->Result<PathBuf,storage::StorageError>{Ok(app.state::<DeviceStorage>().path.clone())}
 
 #[tauri::command]
-async fn portable_export(app:tauri::AppHandle,password:String)->Result<Option<String>,TaskError>{
- let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::portable::export_dialog(&path,password)).await.map_err(|_|storage::StorageError::Unavailable)?
+async fn portable_export(app:tauri::AppHandle,owner:TaskOwner,password:String)->Result<Option<String>,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;tauri::async_runtime::spawn_blocking(move||storage::portable::export_dialog(&path,&owner,password,||desktop_runtime::status(&app,&owner).map(|_|()))).await.map_err(|_|storage::StorageError::Unavailable)?
 }
 #[tauri::command]
-async fn portable_inspect(app:tauri::AppHandle,password:String)->Result<Option<storage::portable::Preview>,TaskError>{
- let root=storage_directory(&app)?;tauri::async_runtime::spawn_blocking(move||storage::portable::inspect_dialog(&root,password)).await.map_err(|_|storage::StorageError::Unavailable)?
+async fn portable_inspect(app:tauri::AppHandle,owner:TaskOwner,password:String)->Result<Option<storage::portable::Preview>,TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;let root=storage_directory(&app)?;tauri::async_runtime::spawn_blocking(move||storage::portable::inspect_dialog(&root,&path,&owner,password,||desktop_runtime::status(&app,&owner).map(|_|()))).await.map_err(|_|storage::StorageError::Unavailable)?
 }
 #[tauri::command]
-async fn portable_activate(app:tauri::AppHandle,ticket:String)->Result<(),TaskError>{
- let root=storage_directory(&app)?;tauri::async_runtime::spawn_blocking(move||storage::portable::schedule(&root,&ticket)).await.map_err(|_|storage::StorageError::Unavailable)??;
+async fn portable_activate(app:tauri::AppHandle,owner:TaskOwner,ticket:String,damaged:bool)->Result<(),TaskError>{
+ desktop_runtime::status(&app,&owner)?;
+ let path=data_path(&app)?;let root=storage_directory(&app)?;tauri::async_runtime::spawn_blocking(move||storage::portable::activate_empty(&root,&path,&owner,&ticket,damaged)).await.map_err(|_|storage::StorageError::Unavailable)??;
  app.request_restart(); Ok(())
 }
 // Use the work area in physical pixels so taskbar placement and display scaling
@@ -329,7 +354,7 @@ fn main() {
             open_main_window(app.handle())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![device_lock::device_lock,linked_calendar::linked_calendar,assistant_device::assistant_device,storage::tracking::tracking_data,storage::directory::directory_items,storage::directory::file_extract,storage::directory::file_drop,bookmark::open_bookmark,assistant_list,assistant_get,assistant_update,assistant_context,assistant_begin,assistant_finish,assistant_share,assistant_action,desktop_session,desktop_status,desktop_config,desktop_pause,desktop_retry,desktop_test,desktop_exit,automations_list,automations_save,automations_run,automations_settings,automations_messages,automations_read,files_list,files_queue,files_get,files_save,files_import,files_export,files_chunk,files_ack,files_verify,notes_get,notes_save,notes_list,notes_import,notes_export,time_entries,finance_plan,money_cards,money_get,money_save,money_page,cadence_get, cadence_list, cadence_save, cadence_check, cadence_generate, cadence_auto, events_commit, events_occurrences, goal_plan_get, goal_plan_save, work_create_child, work_get, work_save, work_catalog, portable_export, portable_inspect, portable_activate, merge_receive, merge_run, merge_conflicts, merge_resolve, task_reject, sync_status, sync_enable, sync_pending, sync_scan, recovery_begin, recovery_preview, recovery_apply, recovery_finish, outbound_removed, outbound_delete, outbound_reject, outbound_discard, outbound_list, outbound_prepare, outbound_ack, inbox_apply, inbox_status, inbox_stage, inbox_compare, delivery_status, backup_create, backup_list, backup_preview, backup_restore, notifications_page, finance_get, finance_save, finance_categories, events_overlaps, tasks_get, workspace_summary, goals_summary, goals_page, goals_get, events_get, workspace_get, workspace_search, workspace_list, workspace_create, workspace_save, workspace_delete, outbox_count, outbox_statuses, outbox_pending, outbox_pending_for_task, outbox_begin, outbox_acknowledge, task_actions_pending, task_action_prepare, task_action_begin, task_action_acknowledge, local_storage_status, session_vault_read, session_vault_write, session_vault_clear, tasks_list, tasks_create, tasks_set_completed, tasks_rename, tasks_delete, tasks_set_planning, tasks_scheduled, project_progress, goals_list, goals_create, goals_save, goals_delete, finance_page, finance_list, finance_totals, finance_create, finance_delete, events_list, events_create, events_save, events_delete, notifications_list, notifications_set, budgets_list, budgets_set])
+        .invoke_handler(tauri::generate_handler![device_lock::device_lock,linked_calendar::linked_calendar,assistant_device::assistant_device,storage::tracking::tracking_data,storage::directory::directory_items,storage::directory::file_extract,storage::directory::file_drop,bookmark::open_bookmark,assistant_list,assistant_get,assistant_update,assistant_context,assistant_begin,assistant_finish,assistant_share,assistant_action,desktop_session,desktop_status,desktop_config,desktop_pause,desktop_retry,desktop_test,desktop_exit,automations_list,automations_save,automations_run,automations_settings,automations_messages,automations_read,files_list,files_queue,files_get,files_save,files_import,files_export,files_chunk,files_ack,files_verify,notes_get,notes_save,notes_list,notes_import,notes_export,time_entries,finance_plan,money_cards,money_get,money_save,money_page,cadence_get, cadence_list, cadence_save, cadence_check, cadence_generate, cadence_auto, events_commit, events_occurrences, goal_plan_get, goal_plan_save, work_create_child, work_get, work_save, work_catalog, portable_export, portable_inspect, portable_activate, merge_receive, merge_run, merge_conflicts, merge_resolve, task_reject, sync_status, sync_enable, sync_pending, sync_scan, recovery_begin, recovery_preview, recovery_apply, recovery_finish, outbound_removed, outbound_delete, outbound_reject, outbound_discard, outbound_list, outbound_prepare, outbound_ack, inbox_apply, inbox_status, inbox_stage, inbox_compare, delivery_status, backup_protection, backup_create, backup_list, backup_preview, backup_restore, notifications_page, finance_get, finance_save, finance_categories, events_overlaps, tasks_get, workspace_summary, goals_summary, goals_page, goals_get, events_get, workspace_get, workspace_search, workspace_list, workspace_create, workspace_save, workspace_delete, outbox_count, outbox_statuses, outbox_pending, outbox_pending_for_task, outbox_begin, outbox_acknowledge, task_actions_pending, task_action_prepare, task_action_begin, task_action_acknowledge, local_storage_status, session_vault_read, session_vault_write, session_vault_clear, tasks_list, tasks_create, tasks_set_completed, tasks_rename, tasks_delete, tasks_set_planning, tasks_scheduled, project_progress, goals_list, goals_create, goals_save, goals_delete, finance_page, finance_list, finance_totals, finance_create, finance_delete, events_list, events_create, events_save, events_delete, notifications_list, notifications_set, budgets_list, budgets_set])
         .run(tauri::generate_context!())
         .expect("Metis could not start");
 }

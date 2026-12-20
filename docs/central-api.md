@@ -48,6 +48,12 @@ Yayın hazırlığında proje kökünden `npm.cmd run build:desktop` kullan. Bu 
 - Yerel kayıtlar bağlantı bekler. Uygulama açıkken erişim döndüğünde kalıcı kuyruk aynı işlem kimlikleriyle sürer. Başarısız denemelerin arası yaklaşık üç dakikaya kadar uzar. Değişiklikler tur başına en fazla sekiz sayfa alınır. Son sayfa kaydedilmeden birleştirme ve yeni gönderim başlamaz. Her turda en fazla 100 gönderim denenir. Gelen kayıt önbelleğinde hesap başına 20.000 farklı kayıt sınırı sürer.
 - Çakışmaları Ayarlar → Veri ve yedekler altında incele. Silmeler de sürüm kontrolünden geçer. Yedekten dönüşte uzlaştırma tamamlanana kadar otomatik gönderim durur. Çöp kutusuna taşıma, depodaki dosya parçalarını kalıcı olarak temizlemez.
 
+## H3 erişim ve günlükler
+
+Merkezi modda yeni API yolları da varsayılan olarak geçerli oturum gerektirir. Sağlık ve kimlik hizmeti durumu herkese açıktır. Oturum denetimi kendi kimlik kontrolünü yapar. İşlem yollarında sahiplik doğrulaması ayrıca uygulanır.
+
+Paketli ve merkezi modlarda uygulama günlükleri hizmet hatasının durum koduyla sınırlıdır. İstek adresi, başlıkları, kullanıcı veya kayıt kimliği ve ham hata ayrıntısı uygulama günlüğüne yazılmaz. API günlük arşivi oluşturmaz. Ters vekil, işletim sistemi, Supabase ve dosya deposundaki kayıtların saklama sürelerini yayında ayrıca doğrula. Geliştirme ortamını gerçek kullanıcı verileriyle çalıştırma.
+
 ## J2 kabul listesi
 
 - [ ] Canlı HTTPS, 0024, iki ayrı hesapta erişim ayrımı, uzaktan oturum kapatma ve ikinci adım doğrulaması.

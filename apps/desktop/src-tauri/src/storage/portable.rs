@@ -1,4 +1,4 @@
-//! Device-wide portable recovery. Only allowlisted logical rows, never archive SQL/paths.
+//! Account-scoped portable recovery. Only allowlisted logical rows, never archive SQL/paths.
 //! Both journals are captured under cache -> main locks. A restore builds a new generation;
 //! the active pointer changes only on next process startup, under an exclusive device lock.
 use super::{backup, connect, inbox, sqlite::Transaction, tasks::{TaskError, TaskOwner}, StorageError};
@@ -29,7 +29,7 @@ struct Bundle {
 }
 #[derive(Serialize)]
 #[serde(rename_all="camelCase")]
-pub struct Preview { pub ticket: String, pub accounts: usize, pub records: usize, pub pending: usize }
+pub struct Preview { pub damaged:bool,pub local:Option<backup::RestorePreview>, pub ticket: String, pub accounts: usize, pub records: usize, pub pending: usize }
 fn bad() -> TaskError { TaskError::InvalidInput }
 fn io(_: std::io::Error) -> TaskError { StorageError::Unavailable.into() }
 pub fn device_lock(root:&Path)->std::io::Result<File>{
@@ -56,20 +56,27 @@ fn write_new(path:&Path,bytes:&[u8])->Result<(),TaskError>{
     let mut f=OpenOptions::new().write(true).create_new(true).open(path).map_err(io)?;
     f.write_all(bytes).map_err(io)?; f.sync_all().map_err(io)
 }
-fn capture(path:&Path)->Result<Bundle,TaskError>{
+#[cfg(test)]
+fn capture(path:&Path)->Result<Bundle,TaskError>{capture_scope(path,None)}
+fn capture_scope(path:&Path,scope:Option<&TaskOwner>)->Result<Bundle,TaskError>{
     let cache=inbox::open(path)?; let ct=Transaction::begin(&cache)?;
     let(db,_)=connect(path)?; let tx=Transaction::begin(&db)?;
     let mut accounts=Vec::new();
-    for r in backup::owners(&db)? {
+    if let Some(owner)=scope{
+        owner.validate()?;
+        accounts.push(backup::collect(&db,owner)?);
+    }else{for r in backup::owners(&db)? {
         let owner=TaskOwner{project_ref:r[0].clone(),user_id:r[1].clone()}; owner.validate()?;
         accounts.push(backup::collect(&db,&owner)?);
-    }
+    }}
+    let args:Vec<&str>=scope.map(|o|vec![o.project_ref.as_str(),o.user_id.as_str()]).unwrap_or_default();
+    let filter=if scope.is_some(){"WHERE project=?1 AND user_id=?2"}else{""};
     let mut rows=Vec::new();
     for (table,columns) in CACHE {
-        let r=cache.query(&format!("SELECT {columns} FROM {table} ORDER BY {columns} LIMIT 200001"),&[])?;
+        let r=cache.query(&format!("SELECT {columns} FROM {table} {filter} ORDER BY {columns} LIMIT 200001"),&args)?;
         if r.len()>200000 {return Err(bad())} rows.push(r);
     }
-    let guards=db.query("SELECT project_ref,user_id,restored_at,backup_id FROM recovery_guard ORDER BY project_ref,user_id",&[])?;
+    let guards=db.query(&format!("SELECT project_ref,user_id,restored_at,backup_id FROM recovery_guard {} ORDER BY project_ref,user_id",filter.replace("project=","project_ref=")),&args)?;
     tx.commit()?; ct.commit()?; Ok(Bundle{format:1,accounts,cache:rows,guards})
 }
 fn seal(plain:&[u8],password:&[u8])->Result<Vec<u8>,TaskError>{
@@ -86,14 +93,15 @@ fn unseal(bytes:&[u8],password:&[u8])->Result<Zeroizing<Vec<u8>>,TaskError>{
     let cipher=Aes256Gcm::new_from_slice(&*key).map_err(|_|bad())?;
     Ok(Zeroizing::new(cipher.decrypt(Nonce::from_slice(&bytes[24..36]),Payload{msg:&bytes[36..],aad:&bytes[..36]}).map_err(|_|bad())?))
 }
-pub fn export_dialog(path:&Path,password:String)->Result<Option<String>,TaskError>{
+pub fn export_dialog(path:&Path,owner:&TaskOwner,password:String,active:impl Fn()->Result<(),TaskError>)->Result<Option<String>,TaskError>{
     let password=Zeroizing::new(password);
     if password.len()<12 || password.len()>1024 {return Err(bad())}
     let Some(target)=rfd::FileDialog::new().set_title("Şifreli taşınabilir Metis yedeği").add_filter("Metis yedeği",&["metisportable"]).set_file_name("Metis.metisportable").save_file() else{return Ok(None)};
     // Never truncate an existing file, even after the OS overwrite dialog.
     if target.exists(){return Err(TaskError::Conflict)}
-    let plain=Zeroizing::new(serde_json::to_vec(&capture(path)?).map_err(|_|bad())?);
+    let plain=Zeroizing::new(serde_json::to_vec(&capture_scope(path,Some(owner))?).map_err(|_|bad())?);
     let encrypted=seal(&plain,password.as_bytes())?;
+    active()?;
     write_new(&target,&encrypted)?; Ok(Some(target.to_string_lossy().into_owned()))
 }
 fn install(root:&Path,bundle:Bundle)->Result<Preview,TaskError>{
@@ -129,7 +137,7 @@ fn install(root:&Path,bundle:Bundle)->Result<Preview,TaskError>{
     let pending=bundle.cache[2].len()+bundle.accounts.iter().map(|s|s.tables[8].iter().filter(|r|r[6]=="pending").count()+s.tables[9].iter().filter(|r|r[5]=="pending").count()).sum::<usize>();
     let signature=signature(&path)?;
     write_new(&dir.join("ready"),signature.as_bytes())?;
-    Ok(Preview{ticket,accounts:bundle.accounts.len(),records,pending})
+    Ok(Preview{damaged:false,local:None,ticket,accounts:bundle.accounts.len(),records,pending})
 }
 fn signature(path:&Path)->Result<String,TaskError>{
     // All validation connections must be closed (including WAL checkpoint) before hashing.
@@ -179,6 +187,11 @@ mod tests {
         workspace::create(&path,&o,&note,"note","Uncertain note","Body","active",false).unwrap();
         let candidate=outbound::list(&path,&o,0).unwrap().into_iter().find(|r|r.entity=="note").unwrap();
         let frozen=outbound::prepare(&path,&o,"note",&note,&candidate.digest,"","").unwrap();
+        let mut single=capture_scope(&path,Some(&o)).unwrap();
+        assert_eq!(single.accounts.len(),1);
+        assert!(single.cache.iter().flatten().all(|r|r[1]==o.user_id));
+        assert!(select_account(&mut single,&other).is_err());
+        assert!(!empty_destination(&path).unwrap());
         let encoded=serde_json::to_vec(&capture(&path).unwrap()).unwrap();
         let target=root();let old=target.join("storage/personal-os.sqlite3");
         fs::create_dir_all(old.parent().unwrap()).unwrap();fs::write(&old,b"broken original sqlite").unwrap();
@@ -203,6 +216,28 @@ mod tests {
     }
 
     #[test]
+    fn portable_preview_and_restore_keep_other_accounts_intact(){
+        let dir=root();
+        let path=dir.join("storage/personal-os.sqlite3");
+        let a=owner();
+        let b=TaskOwner{project_ref:a.project_ref.clone(),user_id:"22222222-2222-4222-8222-222222222222".into()};
+        tasks::create(&path,&a,&"a".repeat(32),"saved").unwrap();
+        tasks::create(&path,&b,&"b".repeat(32),"untouched").unwrap();
+        let mut archive=capture(&path).unwrap();
+        select_account(&mut archive,&a).unwrap();
+        assert_eq!(archive.accounts.len(),1);
+        tasks::create(&path,&a,&"c".repeat(32),"later").unwrap();
+        let preview=backup::import_preview(&path,&a,&archive.accounts[0]).unwrap();
+        assert_eq!(tasks::list(&path,&a,0).unwrap().items.len(),2);
+        assert!(backup::import_preview(&path,&b,&archive.accounts[0]).is_err());
+        let result=backup::restore(&path,&a,&preview.backup.id,&preview.current_digest,&preview.backup_digest).unwrap();
+        assert!(result.paused);
+        assert_eq!(tasks::list(&path,&a,0).unwrap().items.len(),1);
+        assert_eq!(tasks::list(&path,&b,0).unwrap().items[0].title,"untouched");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn portable_rejects_stale_staging_without_replacing_active_data(){
         let source=root();let path=source.join("storage/personal-os.sqlite3");let o=owner();
         tasks::create(&path,&o,&"a".repeat(32),"Original").unwrap();
@@ -220,13 +255,65 @@ fn verify(path:&Path)->Result<(),TaskError>{
     let cache=inbox::open(path)?;
     if cache.scalar("PRAGMA integrity_check")?!="ok" {return Err(bad())} Ok(())
 }
-pub fn inspect_dialog(root:&Path,password:String)->Result<Option<Preview>,TaskError>{
+fn select_account(bundle:&mut Bundle,o:&TaskOwner)->Result<(),TaskError>{
+    o.validate()?;
+    if bundle.format!=1||bundle.cache.len()!=CACHE.len(){return Err(bad())}
+    bundle.accounts.retain(|s|s.project==o.project_ref&&s.user==o.user_id);
+    if bundle.accounts.len()!=1{return Err(bad())}
+    let belongs=|r:&Vec<String>|r.first()==Some(&o.project_ref)&&r.get(1)==Some(&o.user_id);
+    bundle.guards.retain(belongs);
+    for rows in &mut bundle.cache{rows.retain(belongs)}
+    backup::normalize(&mut bundle.accounts[0]);
+    backup::validate(&bundle.accounts[0],o)
+}
+
+fn empty_destination(path:&Path)->Result<bool,TaskError>{
+    let cache=inbox::open(path)?;
+    let ct=Transaction::begin(&cache)?;
+    let (db,_)=connect(path)?;
+    let tx=Transaction::begin(&db)?;
+    let empty=backup::owners(&db)?.is_empty()&&cache.scalar("SELECT count(*) FROM outbound")?=="0"
+        &&cache.scalar("SELECT count(*) FROM inbox_records")?=="0";
+    tx.commit()?;ct.commit()?;
+    Ok(empty)
+}
+fn recovery_target(path:&Path)->Result<(bool,bool),TaskError>{
+    match empty_destination(path){
+        Ok(empty)=>Ok((empty,false)),
+        Err(TaskError::Storage(StorageError::Corrupt))=>Ok((true,true)),
+        Err(e)=>Err(e)
+    }
+}
+pub fn activate_empty(root:&Path,path:&Path,o:&TaskOwner,ticket:&str,damaged:bool)->Result<(),TaskError>{
+    o.validate()?;
+    if !valid_id(ticket)||recovery_target(path)?!=(true,damaged){return Err(TaskError::Conflict)}
+    let staged=root.join("restored").join(ticket).join("personal-os.sqlite3");
+    let (db,_)=connect(&staged)?;
+    if backup::owners(&db)?.iter().any(|r|r[0]!=o.project_ref||r[1]!=o.user_id){return Err(TaskError::Conflict)}
+    drop(db);
+    schedule(root,ticket)
+}
+
+pub fn inspect_dialog(root:&Path,path:&Path,owner:&TaskOwner,password:String,active:impl Fn()->Result<(),TaskError>)->Result<Option<Preview>,TaskError>{
     let password=Zeroizing::new(password);
     let Some(source)=rfd::FileDialog::new().set_title("Metis yedeğini seç").add_filter("Metis yedeği",&["metisportable"]).pick_file() else{return Ok(None)};
     let plain=unseal(&read_bounded(&source)?,password.as_bytes())?;
     let mut bundle:Bundle=serde_json::from_slice(&plain).map_err(|_|bad())?;
-    for account in &mut bundle.accounts {backup::normalize(account);}
-    Ok(Some(install(root,bundle)?))
+    select_account(&mut bundle,owner)?;
+    active()?;
+    // Only a fresh profile can adopt the complete journal pair. Existing accounts use
+    // the usual digest-checked per-account restore with a safety copy and recovery guard.
+    let (replace,damaged)=recovery_target(path)?;
+    if replace{
+        let mut preview=install(root,bundle)?;
+        preview.damaged=damaged;
+        return Ok(Some(preview))
+    }
+    if !bundle.cache[2].is_empty(){return Err(TaskError::RecoveryRequired)}
+    let s=&bundle.accounts[0];
+    let local=backup::import_preview(path,owner,s)?;
+    let records=s.tables.iter().map(Vec::len).sum();
+    Ok(Some(Preview{damaged:false,ticket:String::new(),accounts:1,records,pending:0,local:Some(local)}))
 }
 pub fn schedule(root:&Path,ticket:&str)->Result<(),TaskError>{
     if !valid_id(ticket){return Err(bad())}
@@ -254,11 +341,20 @@ pub fn startup(root:&Path)->Result<PathBuf,TaskError>{
     }else{root.join("storage")};
     Ok(directory.join("personal-os.sqlite3"))
 }
-fn replace(source:&Path,target:&Path)->Result<(),TaskError>{
+pub(super) fn replace(source:&Path,target:&Path)->Result<(),TaskError>{
     use std::os::windows::ffi::OsStrExt;
     #[link(name="kernel32")] extern "system" {fn MoveFileExW(a:*const u16,b:*const u16,flags:u32)->i32;}
-    let a:Vec<u16>=source.as_os_str().encode_wide().chain(Some(0)).collect();
-    let b:Vec<u16>=target.as_os_str().encode_wide().chain(Some(0)).collect();
+    // Use the extended Windows path of the directory, even when the destination
+    // does not yet exist. The account hash can push a schedule path past MAX_PATH.
+    let parent=source.parent().ok_or(StorageError::Unavailable)?;
+    if target.parent()!=Some(parent){return Err(StorageError::Unavailable.into())}
+    let dir=fs::canonicalize(parent).map_err(|_|StorageError::Unavailable)?;
+    let wide=|file:&Path|->Result<Vec<u16>,TaskError>{
+        Ok(dir.join(file.file_name().ok_or(StorageError::Unavailable)?)
+            .as_os_str().encode_wide().chain(Some(0)).collect())
+    };
+    let a=wide(source)?;
+    let b=wide(target)?;
     // Same-volume atomic pointer replacement with write-through; source databases stay untouched.
     if unsafe{MoveFileExW(a.as_ptr(),b.as_ptr(),1|8)}==0{return Err(StorageError::Unavailable.into())} Ok(())
 }

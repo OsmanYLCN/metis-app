@@ -7,6 +7,8 @@ use serde::{Serialize,Deserialize};
 use sha2::{Digest,Sha256};
 use std::{collections::HashMap,fs::{self,OpenOptions},io::{Read,Write},path::{Path,PathBuf}};
 
+#[path="protection.rs"]
+pub mod protection;
 const LIMIT:usize=64*1024*1024;
 const ROW_LIMIT:usize=200_000;
 struct Table {name:&'static str,columns:&'static [&'static str],nullable:&'static [usize]}
@@ -74,7 +76,7 @@ fn directory(path:&Path,owner:&TaskOwner)->Result<PathBuf,TaskError>{
  Ok(path.parent().ok_or(StorageError::Unavailable)?.join("backups").join(format!("{:x}",Sha256::digest(context(owner)))))
 }
 fn counts(s:&Snapshot)->Vec<Count>{TABLES.iter().zip(&s.tables).map(|(t,r)|Count{name:t.name.into(),count:r.len()}).collect()}
-pub(super) fn digest(s:&Snapshot)->Result<String,TaskError>{let bytes=serde_json::to_vec(&(&s.project,&s.user,&s.tables,&s.deliveries)).map_err(|_|err())?;Ok(format!("{:x}",Sha256::digest(bytes)))}
+pub(super) fn digest(s:&Snapshot)->Result<String,TaskError>{let bytes=zeroize::Zeroizing::new(serde_json::to_vec(&(&s.project,&s.user,&s.tables,&s.deliveries)).map_err(|_|err())?);Ok(format!("{:x}",Sha256::digest(&*bytes)))}
 pub(super) fn collect(db:&Connection,owner:&TaskOwner)->Result<Snapshot,TaskError>{
  let mut tables=Vec::new();
  for t in TABLES {
@@ -110,11 +112,16 @@ pub(super) fn validate(s:&Snapshot,owner:&TaskOwner)->Result<(),TaskError>{
  if s.deliveries.iter().any(|r|r.len()!=3){return Err(TaskError::InvalidInput)}Ok(())
 }
 fn read(path:&Path,owner:&TaskOwner,id:&str)->Result<(Snapshot,u64),TaskError>{
+ read_checked(path,owner,id,None)
+}
+fn read_checked(path:&Path,owner:&TaskOwner,id:&str,expected:Option<[u8;32]>)->Result<(Snapshot,u64),TaskError>{
  if !valid_id(id){return Err(TaskError::InvalidInput)}
  let file=fs::File::open(directory(path,owner)?.join(format!("{id}.metisbackup"))).map_err(io_err)?;
  let size=file.metadata().map_err(io_err)?.len();if size==0||size>LIMIT as u64{return Err(TaskError::InvalidInput)}
  let mut bytes=Vec::new();file.take((LIMIT+1)as u64).read_to_end(&mut bytes).map_err(io_err)?;
  let plain=crypt_limited(&bytes,context(owner).as_bytes(),false,LIMIT).map_err(|_|err())?;
+ // Verify the exact serialized payload before upgrading older schemas.
+ if expected.is_some_and(|hash|hash!=<[u8;32]>::from(Sha256::digest(plain.bytes()))){return Err(err())}
  let mut snapshot:Snapshot=serde_json::from_slice(plain.bytes()).map_err(|_|err())?;
  // Schema 13 has the same ten business tables, without cloud bindings.
  if snapshot.format==1 && snapshot.schema==13 && snapshot.tables.len()==10 {snapshot.tables.push(Vec::new());snapshot.schema=14;}
@@ -122,15 +129,18 @@ fn read(path:&Path,owner:&TaskOwner,id:&str)->Result<(Snapshot,u64),TaskError>{
  validate(&snapshot,owner)?;Ok((snapshot,size))
 }
 fn write(path:&Path,db:&Connection,owner:&TaskOwner,s:&Snapshot)->Result<BackupInfo,TaskError>{
- let mut bytes=serde_json::to_vec(s).map_err(|_|err())?;if bytes.len()>LIMIT/2{return Err(TaskError::InvalidInput)}
+ let bytes=zeroize::Zeroizing::new(serde_json::to_vec(s).map_err(|_|err())?);if bytes.len()>LIMIT-65536{return Err(TaskError::InvalidInput)}
  let encrypted=crypt_limited(&bytes,context(owner).as_bytes(),true,LIMIT).map_err(|_|StorageError::Unavailable)?;
- bytes.fill(0);
+ let expected=Sha256::digest(&*bytes).into();
+ drop(bytes);
  let dir=directory(path,owner)?;fs::create_dir_all(&dir).map_err(io_err)?;
  let id=db.scalar("SELECT lower(hex(randomblob(16)))")?;
  let temp=dir.join(format!("{id}.tmp"));let target=dir.join(format!("{id}.metisbackup"));
  let result=(||{let mut file=OpenOptions::new().write(true).create_new(true).open(&temp).map_err(io_err)?;file.write_all(encrypted.bytes()).map_err(io_err)?;file.sync_all().map_err(io_err)?;drop(file);fs::rename(&temp,&target).map_err(io_err)})();
  if result.is_err(){let _=fs::remove_file(&temp);}result?;
- Ok(BackupInfo{id,created_at:s.created_at.clone(),counts:counts(s),bytes:encrypted.bytes().len()as u64})
+ drop(encrypted);
+ let (_,bytes)=read_checked(path,owner,&id,Some(expected))?;
+ Ok(BackupInfo{id,created_at:s.created_at.clone(),counts:counts(s),bytes})
 }
 pub(super) fn ensure_send_allowed(db:&Connection,owner:&TaskOwner)->Result<(),TaskError>{
  if !db.query("SELECT backup_id FROM recovery_guard WHERE project_ref=?1 AND user_id=?2",&[&owner.project_ref,&owner.user_id])?.is_empty(){return Err(TaskError::RecoveryRequired)}Ok(())
@@ -148,6 +158,19 @@ pub fn list(path:&Path,owner:&TaskOwner)->Result<BackupList,TaskError>{
 pub fn preview(path:&Path,owner:&TaskOwner,id:&str)->Result<RestorePreview,TaskError>{
  owner.validate()?;let(s,bytes)=read(path,owner,id)?;let(db,_)=connect(path)?;let tx=Transaction::begin(&db)?;let current=collect(&db,owner)?;
  let result=RestorePreview{backup:BackupInfo{id:id.into(),created_at:s.created_at.clone(),counts:counts(&s),bytes},current_counts:counts(&current),current_digest:digest(&current)?,backup_digest:digest(&s)?};tx.commit()?;Ok(result)
+}
+pub(super) fn import_preview(path:&Path,owner:&TaskOwner,s:&Snapshot)->Result<RestorePreview,TaskError>{
+ validate(s,owner)?;
+ if s.tables[9].iter().any(|r|r[5]=="pending"&&r[6]=="1")||s.deliveries.iter().any(|r|r[1].is_empty()){return Err(TaskError::RecoveryRequired)}
+ let(db,_)=connect(path)?;
+ let tx=Transaction::begin(&db)?;
+ // Validate relationships and all domain payloads without committing an import.
+ db.execute("SAVEPOINT validate_import")?;
+ install(&db,owner,s)?;
+ db.execute("ROLLBACK TO validate_import; RELEASE validate_import")?;
+ let info=write(path,&db,owner,s)?;
+ tx.commit()?;
+ preview(path,owner,&info.id)
 }
 pub fn restore(path:&Path,owner:&TaskOwner,id:&str,current_digest:&str,backup_digest:&str)->Result<RestoreResult,TaskError>{
  owner.validate()?;

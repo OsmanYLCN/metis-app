@@ -20,6 +20,7 @@ import {loginSettings} from './identity/config';
 import {useLayoutEffect,useSyncExternalStore,lazy,Suspense} from 'react';
 import {ArrowUp,ArrowDown,ChevronDown,EyeOff,PanelLeft,ArrowLeft,ArrowRight,Settings,Plus,Moon,Monitor} from 'lucide-react';
 import {DesktopRuntime} from './desktop/DesktopRuntime';
+import { BackupRuntime } from './storage/Protection';
 import { SyncRuntime } from './storage/SyncRuntime';
 import { GlobalSearch } from './search/GlobalSearch';
 import { useEffect, useRef, useState } from 'react';
@@ -323,7 +324,7 @@ function Workspace({theme,setTheme,themeError}:{theme:Theme;setTheme:(v:Theme)=>
           setHistory({paths:[next.start],pos:0});
           window.scrollTo(0,0);
         }}/>}
-      {!isPreview&&<SyncRuntime/>}<DesktopRuntime navigate={navigate}/>
+      {owner&&<BackupRuntime key={scope} owner={owner}/>}{!isPreview&&<SyncRuntime/>}<DesktopRuntime navigate={navigate}/>
       {quick&&<QuickAdd key={scope} owner={owner} initial={quick} onClose={()=>setQuick(null)} navigate={navigate} saved={saved}/>}
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <aside className="sidebar" id="primary-sidebar" aria-label="Ana gezinme">

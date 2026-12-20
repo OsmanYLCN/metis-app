@@ -26,7 +26,8 @@ try {
         $writer = [IO.StreamWriter]::new($archive.CreateEntry('BASLARKEN.txt').Open(), [Text.UTF8Encoding]::new($true))
         try {
             $guide = Get-Content -LiteralPath 'docs/preview.txt' -Raw -Encoding UTF8
-            $writer.Write($guide.Replace('{version}', $version))
+            $writer.WriteLine($guide.Replace('{version}', $version))
+            $writer.Write((Get-Content -LiteralPath 'docs/storage-notices.txt' -Raw -Encoding UTF8))
         } finally { $writer.Dispose() }
     } finally { $archive.Dispose() }
 

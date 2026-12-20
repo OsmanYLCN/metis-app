@@ -1,5 +1,7 @@
 # ADR-0002 — Yerel SQLite temeli
 
+> Pre 0.96.0 güncellemesi · Windows SQLite bağlantısının yerini SQLCipher aldı. Güncel [şifreleme ve kurtarma kuralları](../local-recovery.md) aşağıdaki tarihsel kararın ilgili kısımlarını günceller.
+
 Tarih: 2026-11-04 · Durum: M0.2'de uygulandı · Hedef: Windows x64
 
 ## Sınır

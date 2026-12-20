@@ -59,6 +59,7 @@
     "allow-goals-get",
     "allow-events-get",
     "allow-delivery-status",
+    "allow-backup-protection",
     "allow-backup-create",
     "allow-backup-list",
     "allow-backup-preview",

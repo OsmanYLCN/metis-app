@@ -1,6 +1,6 @@
 import {DirectoryView} from './DirectoryView';
 import {BatchTools,DropZone} from './BatchTools';
-import {fileKey,readLists,remember} from '../search/library';
+import {fileKey,readLists,remember,keepsHistory} from '../search/library';
 import {confirmAction,openMenu,notifyError,notify} from '../ui/Interactions';
 import {isPreview} from '../distribution';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
@@ -37,6 +37,7 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
  const [lists,setLists]=useState(()=>readLists(listKey));
  const orderedIds=view==='recent'||view==='favorites'?lists[view]:undefined;
  function mark(id:string,favorite=false,undo=false){
+   if(!favorite&&!keepsHistory(owner))return;
    if(!favorite)remember(owner,'file',id);
    const current=readLists(listKey);
    const key=favorite?'favorites':'recent';

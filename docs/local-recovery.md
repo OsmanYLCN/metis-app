@@ -1,33 +1,35 @@
-# Yerel geri dönüş noktaları
+# Veri koruması ve yerel kurtarma
 
-## Kullanım
+**Pre 0.96.0** · Ayarlar → Veri ve yedekler
 
-1. Windows Metis uygulamasında hesabına giriş yap.
-2. Sol menüden **Veri ve eşitleme** aç.
-3. **Şimdi yerel yedek al** seç. Oluşturulan dosya listede görünür.
-4. Yedeği geri almak için **Geri yüklemeyi incele** seç. Mevcut kayıt sayılarıyla yedekteki sayıları karşılaştır.
-5. İstersen vazgeç. Devam etmek için GERİ YÜKLE yaz ve Yerel veriyi geri yükle düğmesine bas.
+## Güncellemeden önce
 
-İşlem seçili hesabın yerel kayıtlarını değiştirir. Diğer hesaplar ve sunucu verisi değişmez. Yerine yazmadan önce o anki durum ayrı güvenlik yedeğine alınır. Geri dönüş tek SQLite transaction’dır; bir kaydı yazmak başarısız olursa tüm değişiklikler geri alınır.
+1. Eski sürümde parolalı bir [taşınabilir yedek](portable-recovery.md) oluştur. Ayrı bir diskte sakla. Eski sürümlerin yedeği birden çok hesabı içerebilir.
+2. Metis’i kapat. Yeni sürümün şifreli bir kopya oluşturabilmesi için diskte veritabanı ve eşitleme önbelleği boyutundan fazla boş alan bırak.
+3. Yeni sürümde oturum açıp **Bütünlüğü doğrula** seçeneğini kullan. Eski sürümler şifreli dosyaları açamaz. Eski sürüme ait bir kopyayı güncel verilerin üzerine yazma.
 
-## Gönderim neden duraklar?
+## Korunan veriler
 
-Yedek eski bir tarihe aittir; buluttaki veri daha yeni olabilir. Restore sonrasında native recovery_guard hem elle hem otomatik tüm gönderimleri engeller. Veri ve eşitleme ekranındaki kurtarma bölümü güncel bulutu tamamen okuyup karşılaştırır. Açık onayla bulut sürümleri uygulandıktan ve son kontrol eşleştikten sonra kilit açılabilir. [Adım adım uzlaştırma](automatic-sync-recovery.md). Normal kullanımda yalnızca yedek almak gönderimi durdurmaz.
+Çalışma veritabanı ve bulut değişikliklerinin tutulduğu SQLite önbelleği açılırken SQLCipher kullanılır. Her dosyanın ayrı bir rastgele anahtarı vardır. Anahtarlar Windows DPAPI ile korunur. Veritabanıyla aynı klasördeki `.key` dosyalarını silme veya değiştirme. Windows profilini taşımadan ya da silmeden önce parolalı bir yedek oluştur.
 
-Sonucu belirsiz bir gönderim varsa önce aynı işlem kimliğiyle sonucu doğrulanmalıdır. Restore bu durumda reddedilir. Önizlemeden sonra veri değişirse yeni önizleme gerekir.
+Eski veritabanı geçişinde önce kaynak dosyanın kimliği ve bütünlüğü kontrol edilir. Şifreli geçici kopya yeniden açılır. Tablo satır sayıları, şema sürümü ve bütünlük kontrolleri geçerse aynı diskte kaynak dosyanın yerine alınır. İki veritabanı için geçiş ayrı yapılır. Anahtar kaybında şifreli dosyanın üzerine boş veritabanı yazılmaz.
 
-## Dosya kapsamı
+Bu koruma açık Windows profilindeki diğer programları veya uygulamayı kullanan birini engellemez. Ortak bilgisayarda ayrı Windows profilleri kullan. Arayüz tercihleri, kayıtlı aramalar, favoriler, dışa aktarılan belgeler, eski veri klasörleri ve Windows’un kendi kopyaları bu şifreleme kapsamında değildir. **Bu cihazdaki geçmiş** alanından yeni açılan kayıtları hatırlamayı kapatabilir, eski listeyi ayrıca temizleyebilirsin. Temizlik diğer hesapların geçmişine veya favorilerine dokunmaz.
 
-Dosyalar yerel storage/backups/<hesap özeti>/ altında .metisbackup uzantısıyla saklanır. Arayüz gerçek klasör yolunu gösterir. Son 30 dosya listelenir; eski dosyalar otomatik silinmez. Tek dosyanın düz metin içeriği en çok 32 MiB, her tablo en çok 200.000 satırdır. Sınır aşılırsa eksik yedek oluşturulmaz; hata döner.
+## Otomatik yedekler
 
-Yedek formatı 1 / SQLite şema 14 (şema 13 yedekleri de okunur). Görev ilişkileri ve gönderim geçmişi dahil; oturum tokenları, API anahtarları, DB parolaları ve uygulama ayarları hariç. Başka hesapla geri yükleme reddedilir.
+Metis girişten kısa süre sonra ve açık kaldığı sürece 15 dakikada bir yedek zamanını kontrol eder. İnternet gerekmez. Varsayılan sıklık günde bir, saklama sınırı son 7 otomatik kopyadır. Saatlik, 6 saatlik, günlük veya haftalık aralık seçebilirsin. 3, 7, 14 veya 30 kopya saklayabilir ya da otomatik yedeklemeyi kapatabilirsin.
 
-DPAPI bu Windows kullanıcı profiline bağlıdır. Aynı diskteki yedek disk arızasını çözmez; farklı yere kopyalanabilir ancak profil/cihaz kaybında açılamayabilir. Bu sürüm taşınabilir dışa aktarma veya bozuk SQLite dosyasını otomatik onarma sağlamaz. Yerel SQLite’ın kendisi şifrelenmez.
+- **Değişiklikleri yedekle** hemen denetler. Son sağlam kopyayla veriler aynıysa tekrar kopya oluşturmaz. Sürmekte olan görev gönderiminin sonucu belirsizse işlem bekler.
+- Yalnızca bu hesabın otomatik oluşturduğu ve hâlâ okunabilen eski kopyalar sınırın dışında kalınca temizlenir. Sınırı düşürmek sonraki başarılı yedek kontrolünde etkili olur. Elle alınanlar, güvenlik kopyaları ve okunamayan yedekler kendiliğinden silinmez.
+- **Bütünlüğü doğrula** iki veritabanını, dosya parçalarını, tam dosyaların özetlerini ve varsa son otomatik yedeği kontrol eder. Bu denetim bulutta saklanan dosyaları indirmez.
+- Yerel yedekler Windows profiline ve Metis hesabına bağlıdır. Disk kaybına karşı başka bir diskte taşınabilir bir kopya da sakla. Yerel yedek dosyası en çok 64 MiB, tablo başına üst sınır 200.000 satırdır. Dosya parçalarının yedekteki metin gösterimi daha fazla yer kaplar.
 
-## Güvenlik ve bütünlük
+## Geri yükleme
 
-Native host dosya yolunu seçer; web arayüzü keyfi dosya yolu veya SQL veremez. Dosya yalnızca şifreli halde diske yazılır. Dosya yazımı tamamlanmadan listede görünmez. Restore öncesinde DPAPI, format/hesap/şema, satır yapıları ve önizleme digest’leri doğrulanır; DB constraint ve foreign-key kontrolü başarısızsa rollback olur.
+1. **Son 30 yedek** listesinden **Geri yüklemeyi incele** düğmesini seç. Aynı hesabın mevcut kayıtlarını ve yedekteki satır sayılarını karşılaştır.
+2. **GERİ YÜKLE** yazıp işlemi onayla. Önizlemeden sonra değişiklik olduysa karşılaştırmayı tekrarla. Sonucu belirsiz gönderimleri önce tamamla.
+3. Metis önce güncel durumun güvenlik kopyasını alır. Geri yükleme, açık hesaba ait yerel kayıtları değiştirir. İşlem tamamlanmazsa değişiklikler geri alınır.
+4. Bulutun geçmişi değişmez. Eşitlemeli sürümde göndermeye devam etmeden önce **Yedekten dönüşü uzlaştır** adımlarını tamamla. Bulut verilerini karşılaştırırken cihazdaki güvenlik kopyanı koru.
 
-Testler geçici veride çalışır. Kullanıcının canlı yedeği oluşturulmadı veya geri yüklenmedi.
-
-Şema 14 güncellemesi: yedekler cloud_bindings merkezi sürüm bağlantılarını da içerir. Şema 13 yedekleri boş bağlantılarla okunur; geri dönüş gönderim kilidini korur. Seçilen bulut kopyasını yerelde uygulama öncesinde aynı mekanizmayla otomatik güvenlik yedeği alınır. Ayrı cloud-inbox dosyası kalıcı outbound isteklerini de içerir ve bu yedeğe dahil değildir. Bu dosyayı silmeyin; çözülmemiş outbound isteği varken geri yükleme reddedilir.
+Yerel yedek hesap kayıtlarını ve görev gönderim geçmişini içerir. Ayrı eşitleme günlüğü, hizmet parolaları, oturum belirteçleri, cihaz kilidi ve tarayıcı tercihleri dahil değildir. Bulut kuyruğunda belirsiz kayıtlar varken bu dosyaları elle temizleme.

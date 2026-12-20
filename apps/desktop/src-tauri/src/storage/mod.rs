@@ -1,3 +1,4 @@
+mod encryption;
 mod sqlite;
 pub mod tasks;
 pub mod outbox;
@@ -93,7 +94,14 @@ pub struct StorageStatus {
 /// Owns no long-lived handles: each blocking operation opens, validates, and closes SQLite.
 /// The path is selected by Rust, never by a frontend argument.
 pub fn open_storage(path: &Path) -> Result<StorageStatus, StorageError> {
-    Ok(connect(path)?.1)
+    let status=connect(path)?.1;
+    // An offline startup must protect the pre-existing cloud journal, too.
+    let cache=path.with_file_name("cloud-inbox.sqlite3");
+    if cache.try_exists().map_err(|_|StorageError::Unavailable)? {
+        let db=Connection::open(&cache)?;
+        if db.scalar("PRAGMA application_id")?!="1296389193"{return Err(StorageError::InvalidSchema)}
+    }
+    Ok(status)
 }
 
 fn connect(path: &Path) -> Result<(Connection, StorageStatus), StorageError> {

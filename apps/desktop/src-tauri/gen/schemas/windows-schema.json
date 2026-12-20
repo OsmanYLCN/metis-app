@@ -285,6 +285,12 @@
           "markdownDescription": "Enables the backup_preview command without any pre-configured scope."
         },
         {
+          "description": "Enables the backup_protection command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-backup-protection",
+          "markdownDescription": "Enables the backup_protection command without any pre-configured scope."
+        },
+        {
           "description": "Enables the backup_restore command without any pre-configured scope.",
           "type": "string",
           "const": "allow-backup-restore",
@@ -1189,6 +1195,12 @@
           "type": "string",
           "const": "deny-backup-preview",
           "markdownDescription": "Denies the backup_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the backup_protection command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-backup-protection",
+          "markdownDescription": "Denies the backup_protection command without any pre-configured scope."
         },
         {
           "description": "Denies the backup_restore command without any pre-configured scope.",
