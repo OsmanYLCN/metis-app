@@ -28,9 +28,9 @@ export function occurs(rule:Rule,month:string){
 
 export function changeSeries(original:Rule,next:Rule,month:string,newId:string):Rule[]{
   const elapsed=index(month)-index(original.date);
-  if(!occurs(original,month)||elapsed<1||elapsed>600)throw Error('Bu ay için seri ayrılamıyor.');
+  if(!occurs(original,month)||elapsed<1||elapsed>600)throw Error(ui("Bu ay için seri ayrılamıyor.","Cannot split series this month."));
   const past={...original,count:elapsed,skip:original.skip.filter(m=>m<month)};
-  if(!next.date.startsWith(month))throw Error('Yeni başlangıç tarihi seçili ay içinde olmalı.');
+  if(!next.date.startsWith(month))throw Error(ui("Yeni başlangıç tarihi seçili ay içinde olmalı.","Start must be within the selected month."));
   const future={...next,id:newId,count:original.count?original.count-elapsed:0,
     skip:original.skip.filter(m=>m>=month)};
   return [past,future];
@@ -62,9 +62,15 @@ function ledgerFlows(ledger:LedgerRow[]){
     }else if('book' in p){
       if(p.book.voided)continue;
       const card=target(p.book.accountId);
+      // A ledger can contain entries created in either interface language.
       const cat=p.category.trim().toLocaleLowerCase('tr-TR');
-      const kind=p.direction==='income'?(card?'refund':cat==='maaş'?'salary':'income'):
-        ['sabit gider','kira','fatura'].includes(cat)?'fixed':'daily';
+      const english=p.category.trim().toLowerCase();
+      const salaryCategory=cat==='maaş'||english==='salary';
+      const fixedCategory=['sabit gider','kira','fatura'].includes(cat)||
+        ['fixed expense','rent','bills'].includes(english);
+      const kind=p.direction==='income'
+        ? (card?'refund':salaryCategory?'salary':'income')
+        : (fixedCategory?'fixed':'daily');
       push(p.entryDate,kind,p.amountCents,card);
     }else if(!p.voided&&'firstDate' in p){
       const card=target(p.accountId);
@@ -113,7 +119,7 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.st
   let calculatedOpening=bank;
   const unlinked=plan.rules.filter(r=>r.target&&!(r.target in balances));
   const warnings=new Set<string>();
-  if(unlinked.length||missing)warnings.add('Bazı hesaplar bulunamadı. Eksik bağlantıları kontrol et.');
+  if(unlinked.length||missing)warnings.add(ui("Bazı hesaplar bulunamadı. Eksik bağlantıları kontrol et.","Missing accounts. Check links."));
   let due:Record<string,number>={};
   const previous=adjacentMonth(start,-1);
   for(const f of flows){
@@ -147,12 +153,12 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.st
       const date=debtDates.get(d.id)!;
       if(!date.startsWith(month))continue;
       if(date.endsWith('-01'))balances[d.id]=d.opening;
-      else events.push({date,kind:'debtOpening',amount:d.opening,target:d.id,title:d.title+' · başlangıç',source:'plan'});
+      else events.push({date,kind:'debtOpening',amount:d.opening,target:d.id,title:d.title+ui(" · başlangıç"," · opening"),source:'plan'});
     }
     const current=month===today.slice(0,7);
     salary=plan.salaries[month]??salary;
     const paidSalary=events.filter(f=>f.kind==='salary');
-    if(!paidSalary.length&&salary)events.push({date:dateOf(month,plan.payday),title:'Maaş',amount:salary,kind:'salary',target:'',source:'plan'});
+    if(!paidSalary.length&&salary)events.push({date:dateOf(month,plan.payday),title:ui("Maaş","Salary"),amount:salary,kind:'salary',target:'',source:'plan'});
     for(const rule of plan.rules){
       if(!occurs(rule,month)||rule.skip.includes(month)||(rule.target&&!(rule.target in balances)))continue;
       const date=dateOf(month,+rule.date.slice(8));
@@ -184,7 +190,7 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.st
       }
       const auto=Math.max(0,Math.min(due[d.id]||0,opening[d.id])-paid);
       if(plan.autoCard&&auto>0&&(month>=plan.start||debtDates.has(d.id)))events.push({date:dateOf(month,plan.cardDay),kind:'payment',amount:auto,
-        title:d.title+' · önceki ay',target:d.id,source:'auto'});
+        title:d.title+ui(" · önceki ay"," · previous month"),target:d.id,source:'auto'});
     }
     const dailyBars=Array(days(month)).fill(0) as number[];
     let income=0,fixed=0,daily=0,added=0,paid=0,salaryReceived=0;
@@ -221,7 +227,7 @@ export function forecast(plan:Plan,ledger:LedgerRow[],today:string,focus=plan.st
     const net=bank+credit-debt;
     const limit=left?Math.floor(Math.max(0,remaining)/left):0;
     const values=[bank,net,debt,income,paid,added,startBank,bankNow,remaining,fixed,daily,credit,...Object.values(balances)];
-    if(values.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>9e13))throw new Error('Tahmin hesaplama sınırını aşıyor. Faiz ve tutarları kontrol et.');
+    if(values.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>9e13))throw new Error(ui("Tahmin hesaplama sınırını aşıyor. Faiz ve tutarları kontrol et.","Forecast exceeds limit. Check rates and amounts."));
     return {month,events,opening,interest,payments,balances:{...balances},bank,bankNow,now,debtNow:sumDebt(now),
       debt,net,credit,income,fixed,paid,daily,added,startBank,remaining,left,limit,dailyBars,salary,
       salaryReceived,actualSalary:paidSalary.length>0,expectedSalary:paidSalary.length?total(paidSalary.map(f=>f.amount)):salary};

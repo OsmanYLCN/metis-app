@@ -160,7 +160,7 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
         </details>
         <button type="submit" className="primary-button" title={ui("Kaydet (Ctrl+S)","Save (Ctrl+S)")} disabled={busy||!valid||(!dirty&&!!record.digest)}>{ui("Kaydet","Save")}</button>
       </div>
-      {size>20000&&<p role="alert">Sayfa bilgileriyle birlikte 20.000 karakter sınırını aştın. Metni kısalt.</p>}
+      {size>20000&&<p role="alert">{ui("Sayfa bilgileriyle birlikte 20.000 karakter sınırını aştın. Metni kısalt.","Page and metadata exceed 20,000 characters. Shorten the text.")}</p>}
       {error&&<p role="alert" className="workspace-error">{error}</p>}
       {notice&&<p className="note-message" role="status">{notice}</p>}
       {bookmark&&mode==='edit'&&<div className="bookmark-line">
@@ -191,7 +191,7 @@ export function NoteDocument({pages,reload,open,child,owner,initial,collections,
           onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();editBody()}}}/>
         <div className="note-sub">
           <button type="button" className="text-button" aria-label={ui("Not özellikleri","Note properties")} aria-expanded={properties} onClick={()=>setProperties(!properties)}>
-            <SlidersHorizontal size={14}/><span>{[draft.library.collection,...tagsOf(tags).map(t=>'#'+t),draft.library.lifecycle!=='active'?statusLabels[draft.library.lifecycle]:''].filter(Boolean).join('   ')||'Özellikler'}</span>
+            <SlidersHorizontal size={14}/><span>{[draft.library.collection,...tagsOf(tags).map(t=>'#'+t),draft.library.lifecycle!=='active'?statusLabels[draft.library.lifecycle]:''].filter(Boolean).join('   ')||ui("Özellikler","Properties")}</span>
           </button>
           {!grid&&<div role="group" aria-label={ui("Editör görünümü","Editor view")}>{modes.map(([id,name,Icon])=>
             <button type="button" key={id} aria-pressed={mode===id} title={name} aria-label={name} onClick={()=>setMode(id)}><Icon size={14}/><span>{name}</span></button>)}</div>}

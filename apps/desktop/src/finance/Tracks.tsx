@@ -25,17 +25,17 @@ export function Tracks({plan,month,savings,save,busy}:Props){
     edit(undefined);fail('');
   }
   async function discard(t:Track,i?:number){
-    if(!await confirmAction(i===undefined?'Takip ve tüm hareketleri silinsin mi?':'Hareket silinsin mi?',ui("Sil","Delete")))return;
+    if(!await confirmAction(i===undefined?ui("Takip ve tüm hareketleri silinsin mi?","Delete tracker and all transactions?"):ui("Hareket silinsin mi?","Delete transaction?"),ui("Sil","Delete")))return;
     try{if(i===undefined)await update(t,true);
       else await update({...t,entries:t.entries.filter((_,index)=>index!==i)});
     }catch(e){fail((e as Error).message)}
   }
   return <>
     <header><h2>{savings?ui("Birikim hedefleri","Savings goals"):ui("Kişisel borç ve alacak","Personal debts and receivables")}</h2>
-      <button className="primary-button" disabled={busy} onClick={()=>edit({})}>{savings?'Hedef ekle':'Borç veya alacak ekle'}</button></header>
-    <p>Seçili ay sonuna kadar olan hareketler gösterilir. Bu takip hesap bakiyeni değiştirmez.</p>
-    <div className="fp-tools"><input type="search" value={query} onChange={e=>search(e.target.value)} aria-label="Takipte ara" placeholder={savings?ui("Hedef ara","Search goals"):'Kişi veya başlık ara'}/>
-      <label><input type="checkbox" checked={showDone} onChange={()=>includeDone(!showDone)}/> Tamamlananları göster</label></div>
+      <button className="primary-button" disabled={busy} onClick={()=>edit({})}>{savings?ui("Hedef ekle","Add goal"):ui("Borç veya alacak ekle","Add debt or receivable")}</button></header>
+    <p>{ui("Seçili ay sonuna kadar olan hareketler gösterilir. Bu takip hesap bakiyeni değiştirmez.","Shows transactions through the selected month. This tracker leaves account balances unchanged.")}</p>
+    <div className="fp-tools"><input type="search" value={query} onChange={e=>search(e.target.value)} aria-label={ui("Takipte ara","Search trackers")} placeholder={savings?ui("Hedef ara","Search goals"):ui("Kişi veya başlık ara","Search name or title")}/>
+      <label><input type="checkbox" checked={showDone} onChange={()=>includeDone(!showDone)}/> {ui("Tamamlananları göster","Show completed")}</label></div>
     {error&&<p role="alert">{error}</p>}
     {!list.length&&<p>{ui("Bu görünümde kayıt yok.","No items in this view.")}</p>}
     {list.map(t=>{
@@ -44,15 +44,15 @@ export function Tracks({plan,month,savings,save,busy}:Props){
       return <section key={t.id}>
         <header><h3>{t.person&&t.person+' · '}{t.title}</h3><div className="fp-tools">
           <button className="text-button" disabled={busy} onClick={()=>edit({item:t})}>{ui("Düzenle","Edit")}</button>
-          <button className="secondary-button" disabled={busy} onClick={()=>edit({item:t,movement:true})}>{savings?'Ekle / çek':t.kind==='owe'?'Ödeme gir':'Tahsilat gir'}</button>
+          <button className="secondary-button" disabled={busy} onClick={()=>edit({item:t,movement:true})}>{savings?ui("Ekle / çek","Deposit / withdraw"):t.kind==='owe'?ui("Ödeme gir","Record payment"):ui("Tahsilat gir","Record collection")}</button>
         </div></header>
-        <small>{names[t.kind]} · {format(t.start)} – {format(t.due)} {left===0?' · Tamamlandı':t.due<today()&&t.due<=cutoff?' · Tarihi geçti':''}</small>
+        <small>{names[t.kind]} · {format(t.start)} – {format(t.due)} {left===0?ui(" · Tamamlandı"," · Completed"):t.due<today()&&t.due<=cutoff?ui(" · Tarihi geçti"," · Overdue"):''}</small>
         <progress className="fp-progress" value={done} max={t.amount} aria-label={t.title}/>
         <header><span>{money(done)} / {money(t.amount)}</span><strong>{ui("Kalan","Remaining")} {money(left)}</strong></header>
-        <details><summary>Hareket geçmişi</summary>
+        <details><summary>{ui("Hareket geçmişi","Transaction history")}</summary>
           {t.entries.map((e,i)=>e.date<=cutoff&&<div key={i} className="fp-event"><small>{format(e.date)}</small><span>{money(e.amount)}</span>
             <button className="text-button" disabled={busy} onClick={()=>discard(t,i)}>{ui("Sil","Delete")}</button></div>)}
-          <button className="text-button fp-debt" disabled={busy} onClick={()=>discard(t)}>Takibi sil</button>
+          <button className="text-button fp-debt" disabled={busy} onClick={()=>discard(t)}>{ui("Takibi sil","Delete tracker")}</button>
         </details>
       </section>
     })}
@@ -79,18 +79,18 @@ function TrackForm({item,movement,savings,month,submit,close,busy}:Draft&Pick<Pr
     }catch(e){fail((e as Error).message)}
   }
   return <dialog ref={dialog} className="fp-editor" aria-labelledby="track-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
-    <h2 id="track-title">{movement?item?.title:savings?'Birikim hedefi':ui("Kişisel borç ve alacak","Personal debts and receivables")}</h2>
+    <h2 id="track-title">{movement?item?.title:savings?ui("Birikim hedefi","Savings goal"):ui("Kişisel borç ve alacak","Personal debts and receivables")}</h2>
     <form onSubmit={send} data-workspace-dirty="true"><fieldset disabled={busy}>
       {movement?<><label>{ui("Tarih","Date")}<TemporalField type="date" name="date" required min={item?.start} max="9996-12-31" defaultValue={date}/></label>
-        {savings&&<label>{ui("İşlem","Action")}<select name="direction"><option>{ui("Ekle","Add")}</option><option value="withdraw">Çek</option></select></label>}</>:<>
-        {!savings&&<><label>{ui("Tür","Type")}<select name="kind" disabled={!!item} defaultValue={item?.kind}><option value="owe">Borcum</option><option value="claim">Alacağım</option></select></label>
+        {savings&&<label>{ui("İşlem","Action")}<select name="direction"><option>{ui("Ekle","Add")}</option><option value="withdraw">{ui("Çek","Withdraw")}</option></select></label>}</>:<>
+        {!savings&&<><label>{ui("Tür","Type")}<select name="kind" disabled={!!item} defaultValue={item?.kind}><option value="owe">{ui("Borcum","I owe")}</option><option value="claim">{ui("Alacağım","Owed to me")}</option></select></label>
           <label>{ui("Kişi","Contact")}<input name="person" required maxLength={150} defaultValue={item?.person}/></label></>}
         <label className="fp-wide">{ui("Başlık","Title")}<input name="title" required maxLength={150} defaultValue={item?.title}/></label>
         <label>{ui("Başlangıç","Start")}<TemporalField name="start" type="date" min="1900-01-01" max={month+'-'+new Date(+month.slice(0,4),+month.slice(5),0).getDate()} required defaultValue={item?.start??date}/></label>
-        <label>{savings?ui("Hedef tarihi","Target date"):'Vade'}<TemporalField name="due" type="date" min="1900-01-01" max="9996-12-31" required defaultValue={item?.due}/></label>
+        <label>{savings?ui("Hedef tarihi","Target date"):ui("Vade","Due date")}<TemporalField name="due" type="date" min="1900-01-01" max="9996-12-31" required defaultValue={item?.due}/></label>
         <label>{ui("Para birimi","Currency")}<select name="currency" disabled={!!item} defaultValue={item?.currency}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
       </>}
-      <label>{movement?'Tutar · '+item?.currency:'Toplam tutar'}<input name="amount" inputMode="decimal" required defaultValue={!movement&&item?amountText(item.amount):''}/></label>
+      <label>{movement?ui("Tutar · ","Amount · ")+item?.currency:ui("Toplam tutar","Total amount")}<input name="amount" inputMode="decimal" required defaultValue={!movement&&item?amountText(item.amount):''}/></label>
     </fieldset>
     {error&&<p role="alert">{error}</p>}
     <footer><button type="button" className="text-button" disabled={busy} onClick={close}>{ui("Vazgeç","Cancel")}</button><button disabled={busy} className="primary-button">{ui("Kaydet","Save")}</button></footer>

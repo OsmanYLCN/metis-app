@@ -37,15 +37,15 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
     call<Page>('file_extract',owner,{id,page,ocr:false}).then(v=>{
       if(!v.image)throw Error();
       if(live)show(v);
-    }).catch(()=>{if(live)fail('PDF açılamadı. Parola koruması veya dosya biçimini kontrol et.')});
+    }).catch(()=>{if(live)fail(ui("PDF açılamadı. Parola koruması veya dosya biçimini kontrol et.","Could not open PDF. Check password protection and file format."))});
     return ()=>{live=false};
   },[page,id,pdf,local,owner.projectRef,owner.userId]);
   async function commit(next:Item){
     status(ui('Kaydediliyor…','Saving…'));
     try{
-      await save({...next,title:file.title});edit(undefined);notify('Belge bilgileri kaydedildi.');
+      await save({...next,title:file.title});edit(undefined);notify(ui("Belge bilgileri kaydedildi.","Document details saved."));
       window.dispatchEvent(new Event('metis-workspace-updated'));
-    }catch{notifyError('Bilgiler kaydedilemedi. Dosyayı yeniden açıp kontrol et.')}
+    }catch{notifyError(ui("Bilgiler kaydedilemedi. Dosyayı yeniden açıp kontrol et.","Could not save details. Reopen the file and check."))}
     finally{status('')}
   }
   async function scan(){
@@ -76,9 +76,9 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
       copy=await call<FileRecord|null>('files_import',owner,{folder:file.folderId,note:file.noteId});
       if(!copy)return;
       await save({...current,id:copy.id,digest:'',title:copy.payload.title,previous:id,ocr:''});
-      notify('Yeni sürüm eklendi. Önceki dosya korundu.');
+      notify(ui("Yeni sürüm eklendi. Önceki dosya korundu.","Version added. Previous file kept."));
       open(copy.id);
-    }catch{notifyError(copy?'Kopya kaydedildi ancak sürüm bağlantısı kurulamadı.':'Yeni sürüm eklenemedi.')}
+    }catch{notifyError(copy?ui("Kopya kaydedildi ancak sürüm bağlantısı kurulamadı.","Copy saved but could not link versions."):ui("Yeni sürüm eklenemedi.","Could not add version."))}
     finally{status('');window.dispatchEvent(new Event('metis-workspace-updated'))}
   }
   return <>
@@ -87,26 +87,26 @@ export function DocumentTools({owner,file,id,local,disabled,open}:Props){
         <button className="text-button" disabled={!page||busy} onClick={()=>go(page-1)}>{ui("Önceki","Previous")}</button>
         <span>{page+1} / {preview.pages}</span>
         <button className="text-button" disabled={page+1>=preview.pages||busy} onClick={()=>go(page+1)}>{ui("Sonraki","Next")}</button>
-        <button className="text-button" onClick={()=>zoom(!large)}>{large?'Sığdır':'Büyüt'}</button>
-      </div><div><img className={large?'zoom':''} alt={file.title+' · '+(page+1)} src={'data:image/png;base64,'+preview.image}/></div></>:<small>{error||'PDF açılıyor…'}</small>}
+        <button className="text-button" onClick={()=>zoom(!large)}>{large?ui("Sığdır","Fit"):ui("Büyüt","Zoom in")}</button>
+      </div><div><img className={large?'zoom':''} alt={file.title+' · '+(page+1)} src={'data:image/png;base64,'+preview.image}/></div></>:<small>{error||ui("PDF açılıyor…","Opening PDF…")}</small>}
     </div>}
     {file.lifecycle==='active'&&<details className="dir-form" data-workspace-dirty={!!draft}>
-      <summary>Belge bilgileri ve sürümler {item.due&&' · '+item.due}</summary>
+      <summary>{ui("Belge bilgileri ve sürümler","Document details and versions")} {item.due&&' · '+item.due}</summary>
       {loadError&&<p role="alert">{loadError}</p>}
       <fieldset disabled={busy||!!loadError}>
-        <label>Geçerlilik sonu<TemporalField type="date" value={item.due} onChange={e=>change({due:e.target.value})}/></label>
+        <label>{ui("Geçerlilik sonu","Expires")}<TemporalField type="date" value={item.due} onChange={e=>change({due:e.target.value})}/></label>
         <PeopleSelect item={item} items={items} change={change}/>
         <label className="dir-wide">{ui("Not","Note")}<textarea maxLength={5000} rows={2} value={item.notes} onChange={e=>change({notes:e.target.value})}/></label>
         <References owner={owner} item={item} change={change}/>
         <div className="dir-tools dir-wide">
-          {draft&&<button className="primary-button" onClick={()=>commit(item)}>Bilgileri kaydet</button>}
-          <button className="secondary-button" disabled={!!draft} onClick={version}>Yeni sürüm ekle</button>
+          {draft&&<button className="primary-button" onClick={()=>commit(item)}>{ui("Bilgileri kaydet","Save details")}</button>}
+          <button className="secondary-button" disabled={!!draft} onClick={version}>{ui("Yeni sürüm ekle","Add version")}</button>
           {local&&(pdf||/\.(png|jpg|jpeg|bmp|webp|tiff?)$/i.test(file.title))&&
-            <button className="text-button" disabled={!!draft||pdf&&!preview} onClick={scan}>Metni tara (OCR)</button>}
+            <button className="text-button" disabled={!!draft||pdf&&!preview} onClick={scan}>{ui("Metni tara (OCR)","Scan text (OCR)")}</button>}
         </div>
-        {item.ocr&&<label className="dir-wide">Aranabilir metin · ilk 60.000 karakter<textarea rows={5} maxLength={60000} value={item.ocr} onChange={e=>change({ocr:e.target.value})}/></label>}
+        {item.ocr&&<label className="dir-wide">{ui("Aranabilir metin · ilk 60.000 karakter","Searchable text · first 60,000 characters")}<textarea rows={5} maxLength={60000} value={item.ocr} onChange={e=>change({ocr:e.target.value})}/></label>}
         {[...newer,...versions].map(v=><button key={v.id} disabled={!!draft} className="text-button dir-wide" onClick={()=>open(v.id)}>
-          {v.previous===id?'Yeni sürüm':'Önceki sürüm'} · {v.title}</button>)}
+          {v.previous===id?ui("Yeni sürüm","New version"):ui("Önceki sürüm","Previous version")} · {v.title}</button>)}
       </fieldset>
       {working&&<p role="status">{working} {reading&&<button type="button" className="text-button" onClick={()=>{cancelled.current=true;setReading(false);status(ui('Durduruluyor…','Stopping…'))}}>{ui("Durdur","Stop")}</button>}</p>}
     </details>}

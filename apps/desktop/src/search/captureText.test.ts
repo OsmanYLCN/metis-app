@@ -43,3 +43,12 @@ describe('Türkçe hızlı ekleme',()=>{
     expect(safeLink('https://user:pass@example.org')).toBe('');
   });
 });
+
+it('parses English dates, time ranges, intervals and lira amounts while preserving the title',()=>{
+  const now=new Date(2026,11,31,22,30);
+  expect(parseCapture('Tomorrow at 14:30–15:15 Dentist','event',now)).toMatchObject({title:'Dentist',date:'2027-01-01',start:'14:30',end:'15:15'});
+  expect(parseCapture('Yesterday Groceries 320.50 TL','expense',now)).toMatchObject({title:'Groceries',amount:'320.50',date:'2026-12-30'});
+  expect(parseCapture('Every Monday call','reminder',now)).toMatchObject({title:'call',weekdays:[1],date:'2027-01-04'});
+  expect(parseCapture('In 2 hours Call','reminder',now)).toMatchObject({title:'Call',start:'00:30',date:'2027-01-01'});
+  expect(parseCapture('Every 2 weeks Review','event',now)).toMatchObject({title:'Review',frequency:'weekly',interval:2});
+});

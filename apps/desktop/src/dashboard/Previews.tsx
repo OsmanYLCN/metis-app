@@ -40,7 +40,7 @@ export function AgendaPreview({today,events,navigate,todayVisible}:Navigation&{t
     </div>
     {items?.length?items.slice(0,2).map(e=><button className="preview-line" key={e.id+e.eventDate+(e.occurrenceDate??'')} onClick={()=>navigate('Calendar:record:'+e.id)}>
       <small>{e.eventDate===today?ui("Bugün","Today"):shortDate(new Date(e.eventDate+'T12:00:00'))}</small>
-      <span>{e.title}</span><small>{e.startTime??'Tüm gün'}</small>
+      <span>{e.title}</span><small>{e.startTime??ui("Tüm gün","All day")}</small>
     </button>):<small className="preview-muted">{items?ui("Yaklaşan etkinlik yok.","No upcoming events."):ui("Etkinlikler okunamadı.","Could not load events.")}</small>}
   </section>;
 }

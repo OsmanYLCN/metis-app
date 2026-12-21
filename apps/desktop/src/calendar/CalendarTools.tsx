@@ -99,9 +99,9 @@ export function CalendarTools({settings,change,owner,events,zone,reload,birthday
  <form onSubmit={e=>{e.preventDefault();if(!name.trim())return;change({...settings,layers:[...settings.layers,{id:crypto.randomUUID(),name:name.trim(),color:'#48ae9a',hidden:false}]});setName('')}}>
  <input maxLength={36} value={name} placeholder={ui("Yeni takvim","New calendar")} onChange={e=>setName(e.target.value)}/><button className="text-button" disabled={!name.trim()}>{ui("Ekle","Add")}</button></form>
  <button className="text-button" onClick={birthday}>{ui("+ Doğum günü","+ Birthday")}</button></div>
- <small>Takvim renkleri ve grupları bu cihaza özel. Türkiye için dinî bayramlar 2025–2028 arasında gösterilir.</small>
+ <small>{ui("Takvim renkleri ve grupları bu cihaza özel. Türkiye için dinî bayramlar 2025–2028 arasında gösterilir.","Calendar colors and groups apply to this device. Turkish religious holidays cover 2025–2028.")}</small>
  <details><summary>{ui("ICS aktarımı · Google Takvim ve Outlook","ICS transfer · Google Calendar and Outlook")}</summary>
- <p>Görünen etkinlikler açıklamalarıyla ayrı tarihler olarak aktarılır. Tekrarlar dosyada bağımsız etkinlik olur. Hesaba bağlanılmaz.</p>
+ <p>{ui("Görünen etkinlikler açıklamalarıyla ayrı tarihler olarak aktarılır. Tekrarlar dosyada bağımsız etkinlik olur. Hesaba bağlanılmaz.","Visible events and descriptions are exported as separate dates. Recurrences become independent events. No account connection is made.")}</p>
  <div className="cal-layers"><select aria-label={ui("Dosya uyumluluğu","File compatibility")} value={provider} disabled={busy} onChange={e=>{setProvider(+e.target.value);preview([]);report('')}}>{providers.map((p,i)=><option key={p.name} value={i}>{p.name}</option>)}</select>
  <button className="secondary-button" onClick={download} disabled={!events.length}>{ui("ICS indir (","Download ICS (")}{events.length})</button>
  <label>{ui("ICS seç","Choose ICS")}<input type="file" disabled={busy} accept=".ics,text/calendar" onChange={e=>{const f=e.target.files?.[0];if(f)void inspect(f);e.target.value=''}}/></label></div>

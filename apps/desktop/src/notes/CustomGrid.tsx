@@ -85,7 +85,7 @@ export function CustomGrid({grid:g,change,notes,open}:Props){
   {g.view==='board'&&!group&&<p>{ui("Panoyu sütunlara ayırmak için Düzen ve filtre içinden bir alan seç.","Choose a field in Layout and filters to group the board into columns.")}</p>}
   {!rows.length&&<p>{g.rows.length?ui("Aramana veya filtrene uyan kayıt yok.","Nothing matches your search or filters."):ui("İlk kaydını ekle. Alanları istediğin gibi düzenleyebilirsin.","Add your first item. You can customize the fields.")}</p>}
   <div className={'grid-results grid-'+g.view}>{[...groups].map(([key,items])=><section key={key}>
-   {group&&<header><strong>{key||'Boş'}</strong> · {items.length}<button type="button" aria-label={key+' grubuna ekle'} onClick={()=>add(key)}>＋</button></header>}
+   {group&&<header><strong>{key||ui("Boş","Empty")}</strong> · {items.length}<button type="button" aria-label={key+' grubuna ekle'} onClick={()=>add(key)}>＋</button></header>}
    {g.view==='table'?<div className="grid-scroll"><table><thead><tr>{g.fields.map(f=><th key={f.id}><button type="button" onClick={()=>setup(f)}>{f.kind==='formula'?'ƒ ':''}{f.name}</button></th>)}</tr></thead>
    <tbody>{items.map(({r,v})=><tr key={r.id}>{g.fields.map(f=><td key={f.id}>{cell(r,v,f)}</td>)}</tr>)}</tbody></table></div>:
    <div className="grid-items">{items.map(({r,v})=><article key={r.id}>

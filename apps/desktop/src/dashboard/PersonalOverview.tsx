@@ -101,7 +101,7 @@ export function Favorites({owner,items,save,navigate,adding:editing,setAdding:se
     </>}</div>}
     {items.map(f=><div key={key(f)} className="favorite-entry">
       <button className="preview-line" disabled={!names[key(f)]} onClick={()=>navigate(routes[f.kind]+':record:'+f.id)}>
-        <Star size={14}/><span>{(names[key(f)]??'Okunuyor…')||'Kayıt açılamadı'}</span><small>{quickTypes[f.kind]}</small></button>
+        <Star size={14}/><span>{(names[key(f)]??'Okunuyor…')||ui("Kayıt açılamadı","Could not open item")}</span><small>{quickTypes[f.kind]}</small></button>
       <button className="icon-button" aria-label={(names[key(f)]||quickTypes[f.kind])+ui(" favorilerden kaldır"," remove from favorites")} onClick={()=>save(items.filter(i=>key(i)!==key(f)))}><X size={13}/></button>
     </div>)}
   </section>

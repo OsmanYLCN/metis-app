@@ -47,7 +47,7 @@ export function InsertDialog({owner,kind,accept,cancel}:{owner:TaskOwner;kind:In
   {url?<><input placeholder={ui("Başlık (isteğe bağlı)","Title (optional)")} value={label} onChange={e=>setLabel(e.target.value)}/>
   <button type="button" className="primary-button" onClick={link}>{ui("Ekle","Add")}</button></>:<>
    <button type="button" disabled={busy} className="text-button" onClick={browse}><FilePlus2 size={16}/>{ui("Bilgisayardan içe aktar","Import from computer")}</button>
-   <small>İçe aktarılan dosya Dosyalar’da saklanır. Bloku kaldırırsan dosya korunur.</small>
+   <small>{ui("İçe aktarılan dosya Dosyalar’da saklanır. Bloku kaldırırsan dosya korunur.","Imported files remain in Files after removing the block.")}</small>
    <div>{files?.map(r=><button type="button" key={r.id} disabled={busy} className="text-button" onClick={()=>pick(r)}>{r.payload.title}</button>)}
    {files?.length===0&&<p>{ui("Bu sayfada uygun dosya yok.","No suitable files on this page.")}</p>}</div>
    {!!offset&&<button className="text-button" type="button" onClick={()=>setOffset(Math.max(0,offset-50))}>{ui("Önceki","Previous")}</button>}

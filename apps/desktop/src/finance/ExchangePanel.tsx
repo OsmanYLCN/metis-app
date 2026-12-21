@@ -21,10 +21,10 @@ export function ExchangePanel({owner,ledger,month,refresh}:{owner:TaskOwner;ledg
   async function open(file:File){
     set(undefined);lock(true);tell('');
     try{
-      if(file.size>2000000)throw Error('Dosya en fazla 2 MB olabilir.');
+      if(file.size>2000000)throw Error(ui("Dosya en fazla 2 MB olabilir.","File limit is 2 MB."));
       const rows=file.name.toLowerCase().endsWith('.csv')?parseCsv(await file.text()):readSheet(new Uint8Array(await file.arrayBuffer()));
       set(entries(rows,records));
-    }catch(e){tell('Dosya okunamadı. '+((e as Error).message||'Örnek şablonu kullan.'))}finally{lock(false)}
+    }catch(e){tell(ui("Dosya okunamadı. ","Could not read file. ")+((e as Error).message||ui("Örnek şablonu kullan.","Use the sample template.")))}finally{lock(false)}
   }
   async function apply(){
     if(!preview||busy)return;
@@ -38,21 +38,21 @@ export function ExchangePanel({owner,ledger,month,refresh}:{owner:TaskOwner;ledg
         count++;
       }
       tell(count+' hareket kaydedildi.');
-    }catch{tell(count+' hareket kaydedildi. Kalanları almak için dosyayı tekrar seç.')}
+    }catch{tell(count+ui(" hareket kaydedildi. Kalanları almak için dosyayı tekrar seç."," transactions saved. Select the file again to import the rest."))}
     finally{set(undefined);lock(false);refresh();window.dispatchEvent(new Event('metis:finance-changed'))}
   }
   return <section data-workspace-dirty={!!preview?.items.length}>
-    <h2>Gelir ve gider kayıtları</h2><p>TL hesap hareketleri · Transferler, taksit planları, iptal edilenler ve hesap ayrıntıları dahil edilmez.</p>
-    <div className="fp-tools"><label><input type="checkbox" checked={all} onChange={e=>include(e.target.checked)}/> Tüm aylar</label>
+    <h2>{ui("Gelir ve gider kayıtları","Income and expense records")}</h2><p>{ui("TL hesap hareketleri · Transferler, taksit planları, iptal edilenler ve hesap ayrıntıları dahil edilmez.","TRY transactions excluding transfers, installment plans, cancelled records and account details.")}</p>
+    <div className="fp-tools"><label><input type="checkbox" checked={all} onChange={e=>include(e.target.checked)}/> {ui("Tüm aylar","All months")}</label>
       <span>{selected.length} {ui("kayıt","items")}</span>
-      <button className="secondary-button" onClick={()=>download(true)}>Excel indir</button>
-      <button className="secondary-button" onClick={()=>download(false)}>CSV indir</button></div>
-    <h3>İçe aktar</h3><p>Tarih (YYYY-AA-GG), Tür (Gelir veya Gider), Başlık, Kategori, Tutar. En fazla 500 satır. Yeni hareketler hesaba bağlanmadan eklenir.</p>
-    <div className="fp-tools"><button className="text-button" onClick={()=>download(true,true)}>Excel şablonu</button>
-      <input type="file" aria-label="Excel veya CSV seç" accept=".xlsx,.csv" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void open(f)}}/></div>
+      <button className="secondary-button" onClick={()=>download(true)}>{ui("Excel indir","Download Excel")}</button>
+      <button className="secondary-button" onClick={()=>download(false)}>{ui("CSV indir","Download CSV")}</button></div>
+    <h3>{ui("İçe aktar","Import")}</h3><p>{ui("Tarih (YYYY-AA-GG), Tür (Gelir veya Gider), Başlık, Kategori, Tutar. En fazla 500 satır. Yeni hareketler hesaba bağlanmadan eklenir.","Date (YYYY-MM-DD), Type (Income or Expense), Title, Category, Amount. Up to 500 rows. Imported entries have no linked account.")}</p>
+    <div className="fp-tools"><button className="text-button" onClick={()=>download(true,true)}>{ui("Excel şablonu","Excel template")}</button>
+      <input type="file" aria-label={ui("Excel veya CSV seç","Select Excel or CSV")} accept=".xlsx,.csv" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void open(f)}}/></div>
     <p role="status">{busy?ui("İşleniyor…","Processing…"):message}</p>
-    {preview&&<><p>{preview.items.length} yeni kayıt · {preview.duplicates} aynı satır atlandı</p>
-      <button className="primary-button" disabled={busy||!preview.items.length} onClick={apply}>Onayla ve ekle</button>
+    {preview&&<><p>{preview.items.length} {ui("yeni kayıt ·","new records ·")} {preview.duplicates} {ui("aynı satır atlandı","duplicate rows skipped")}</p>
+      <button className="primary-button" disabled={busy||!preview.items.length} onClick={apply}>{ui("Onayla ve ekle","Confirm and add")}</button>
       <button className="text-button" disabled={busy} onClick={()=>set(undefined)}>{ui("Vazgeç","Cancel")}</button>
       {preview.items.map((p,i)=><div className="fp-event" key={i}><span>{p.entryDate}</span><span>{p.title} · {p.category}</span><b>{p.direction==='income'?'+':'−'}{money(p.amountCents)}</b></div>)}</>}
   </section>

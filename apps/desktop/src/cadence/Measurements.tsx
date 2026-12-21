@@ -19,9 +19,9 @@ export function Measurements({day,rows,activity,values,save,busy,select}:Props){
     <div className="tr-line tr-tools">
       <div className="tr-line tr-options"><button aria-pressed={!archive} onClick={()=>toggle(false)}>{ui("Ölçümler","Measurements")}</button>
         <button aria-pressed={archive} onClick={()=>toggle(true)}>{ui("Arşiv","Archive")}</button></div>
-      <button className="primary-button" disabled={busy} onClick={()=>edit({id:uuid(),digest:'',payload:empty})}><Plus size={16}/>Ölçüm ekle</button>
+      <button className="primary-button" disabled={busy} onClick={()=>edit({id:uuid(),digest:'',payload:empty})}><Plus size={16}/>{ui("Ölçüm ekle","Add measurement")}</button>
     </div>
-    {!metrics.length&&<p>{archive?ui("Arşiv boş.","Archive is empty."):'Günlük su miktarı veya haftalık yürüyüş mesafesi gibi bir hedef ekle. Mevcut alışkanlık ve rutinlerini de kullanabilirsin.'}</p>}
+    {!metrics.length&&<p>{archive?ui("Arşiv boş.","Archive is empty."):ui("Günlük su miktarı veya haftalık yürüyüş mesafesi gibi bir hedef ekle. Mevcut alışkanlık ve rutinlerini de kullanabilirsin.","Set a goal like daily water intake or weekly walking distance. You can use existing habits and routines.")}</p>}
     {metrics.map(r=><Measure key={r.id+day+r.digest} row={r} day={day} save={save} busy={busy} select={select}
       values={r.payload.source?values.get(r.payload.source)??{}:r.payload.values}
       source={activity.practices.find(p=>p[0]===r.payload.source)} edit={()=>edit(r)}/>)}
@@ -35,30 +35,30 @@ function Editor({row,day,activity,save,busy,close}:Pick<Props,'day'|'activity'|'
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const target=number(String(new FormData(e.currentTarget).get('target')));
-    if(!draft.title.trim()||!draft.unit.trim()||!(target>0)){fail('Ad, birim ve sıfırdan büyük bir hedef gir. En fazla üç ondalık basamak kullan.');return}
+    if(!draft.title.trim()||!draft.unit.trim()||!(target>0)){fail(ui("Ad, birim ve sıfırdan büyük bir hedef gir. En fazla üç ondalık basamak kullan.","Enter a name, unit and positive target with up to three decimal places."));return}
     const targets={...draft.targets};
     if(goalAt(draft,day)!==target)targets[period]=target;
-    if(await save(row.id,{...draft,title:draft.title.trim(),unit:draft.unit.trim(),targets})){notify('Ölçüm kaydedildi.');close()}
+    if(await save(row.id,{...draft,title:draft.title.trim(),unit:draft.unit.trim(),targets})){notify(ui("Ölçüm kaydedildi.","Measurement saved."));close()}
   }
-  return <TrackingDialog title={creating?'Yeni ölçüm':'Ölçümü düzenle'} close={close} disabled={busy}>
+  return <TrackingDialog title={creating?ui("Yeni ölçüm","New measurement"):ui("Ölçümü düzenle","Edit measurement")} close={close} disabled={busy}>
     <form onSubmit={submit} data-workspace-dirty="true">
       <fieldset className="tr-fields" disabled={busy}>
-        <label>Veri kaynağı<select disabled={!creating} value={draft.source} onChange={e=>{
+        <label>{ui("Veri kaynağı","Data source")}<select disabled={!creating} value={draft.source} onChange={e=>{
           const source=e.target.value,practice=activity.practices.find(p=>p[0]===source);
           set({...draft,source,title:practice?.[1].slice(0,100)??'',unit:practice?.[2]==='routine'?'kez':practice?.[3].slice(0,30)??'',period:source?'week':'day'});
-        }}><option value="">Kendim gireceğim</option>{activity.practices.map(([id,title,mode])=><option key={id} value={id}>{mode==='habit'?ui("Alışkanlık","Habit"):'Rutin'} · {title}</option>)}</select></label>
-        <label>Ölçüm adı<input required data-title maxLength={100} value={draft.title} onChange={e=>set({...draft,title:e.target.value})}/></label>
+        }}><option value="">{ui("Kendim gireceğim","Manual entry")}</option>{activity.practices.map(([id,title,mode])=><option key={id} value={id}>{mode==='habit'?ui("Alışkanlık","Habit"):ui("Rutin","Routine")} · {title}</option>)}</select></label>
+        <label>{ui("Ölçüm adı","Measurement name")}<input required data-title maxLength={100} value={draft.title} onChange={e=>set({...draft,title:e.target.value})}/></label>
         <div className="tr-two">
-          <label>Hedef dönemi<select disabled={!creating} value={draft.period} onChange={e=>set({...draft,period:e.target.value as Metric['period']})}><option value="day">{ui("Günlük","Daily")}</option><option value="week">{ui("Haftalık","Weekly")}</option></select></label>
-          <label>{ui("Birim","Unit")}<input required disabled={!!draft.source||!creating} placeholder="km, litre, sayfa…" maxLength={30} value={draft.unit} onChange={e=>set({...draft,unit:e.target.value})}/></label>
+          <label>{ui("Hedef dönemi","Target period")}<select disabled={!creating} value={draft.period} onChange={e=>set({...draft,period:e.target.value as Metric['period']})}><option value="day">{ui("Günlük","Daily")}</option><option value="week">{ui("Haftalık","Weekly")}</option></select></label>
+          <label>{ui("Birim","Unit")}<input required disabled={!!draft.source||!creating} placeholder={ui("km, litre, sayfa…","km, liters, pages…")} maxLength={30} value={draft.unit} onChange={e=>set({...draft,unit:e.target.value})}/></label>
         </div>
         <label>{ui("Hedef miktar","Target amount")}<input name="target" inputMode="decimal" required defaultValue={goalAt(draft,day)||''}/></label>
-        <small>{dateLabel(period)} tarihinden sonraki hedef değişikliğine kadar geçerli. {draft.period==='week'?'Pazartesi başlayan haftanın toplamı kullanılır.':''}</small>
+        <small>{dateLabel(period)} {ui("tarihinden sonraki hedef değişikliğine kadar geçerli.","until the next target change.")} {draft.period==='week'?ui("Pazartesi başlayan haftanın toplamı kullanılır.","Uses the total for the week starting Monday."):''}</small>
         {error&&<p role="alert">{error}</p>}
         <div className="tr-line">
           <button className="primary-button">{ui("Kaydet","Save")}</button>
-          {!creating&&<button className="text-button" type="button" onClick={async()=>{if(await save(row.id,{...row.payload,archived:!row.payload.archived}))close()}}>{draft.archived?'Arşivden çıkar':ui("Arşivle","Archive")}</button>}
-          {draft.archived&&<button type="button" className="text-button" onClick={async()=>{if(await confirmAction('Bu ölçüm ve elle girilen değerleri silinsin mi? Bağlı alışkanlık korunur.',ui("Sil","Delete"))&&await save(row.id,null))close()}}>{ui("Sil","Delete")}</button>}
+          {!creating&&<button className="text-button" type="button" onClick={async()=>{if(await save(row.id,{...row.payload,archived:!row.payload.archived}))close()}}>{draft.archived?ui("Arşivden çıkar","Unarchive"):ui("Arşivle","Archive")}</button>}
+          {draft.archived&&<button type="button" className="text-button" onClick={async()=>{if(await confirmAction(ui("Bu ölçüm ve elle girilen değerleri silinsin mi? Bağlı alışkanlık korunur.","Delete this measurement and manual entries? The linked habit will remain."),ui("Sil","Delete"))&&await save(row.id,null))close()}}>{ui("Sil","Delete")}</button>}
         </div>
       </fieldset>
     </form>
@@ -74,30 +74,30 @@ function Measure({row,values,day,save,busy,select,edit,source}:Pick<Props,'day'|
     const next={...values};
     if(!input.trim())delete next[day];
     else if(Number.isFinite(number(input)))next[day]=number(input);
-    else{fail('En fazla üç ondalık basamak kullan.');return}
-    if(await save(row.id,{...m,values:next}))notify('Günlük değer kaydedildi.');
+    else{fail(ui("En fazla üç ondalık basamak kullan.","Use up to three decimal places."));return}
+    if(await save(row.id,{...m,values:next}))notify(ui("Günlük değer kaydedildi.","Daily value saved."));
   }
   return <article className="tr-row">
     <div className="tr-line tr-tools"><h2>{m.title}</h2><button className="text-button" disabled={busy} onClick={edit}>{ui("Düzenle","Edit")}</button></div>
     <div className="tr-line tr-summary">
       <div className="tr-line"><strong>{show(current.value)} / {current.target?show(current.target):'—'} {m.unit}</strong>
-        <Meter value={Math.max(0,current.value)} total={current.target}/><small>{weekly?'Hafta başından seçili güne':'Seçili gün'}</small></div>
-      <div className="tr-line"><Flame size={15}/>{streak} {unit} seri · Son 52 haftada en iyi {best} {unit}</div>
+        <Meter value={Math.max(0,current.value)} total={current.target}/><small>{weekly?ui("Hafta başından seçili güne","From Monday through selected day"):ui("Seçili gün","Selected day")}</small></div>
+      <div className="tr-line"><Flame size={15}/>{streak} {unit} {ui("seri · Son 52 haftada en iyi","streak · Best in 52 weeks")} {best} {unit}</div>
     </div>
-    {!m.archived&&(m.source?source?<button className="text-button" onClick={()=>openRecord({kind:'practice',id:m.source})}>Kaynağı aç · {source[1]}</button>:<p>{ui("Bağlı kayıt bulunamadı.","No linked items.")}</p>:
+    {!m.archived&&(m.source?source?<button className="text-button" onClick={()=>openRecord({kind:'practice',id:m.source})}>{ui("Kaynağı aç ·","Open source ·")} {source[1]}</button>:<p>{ui("Bağlı kayıt bulunamadı.","No linked items.")}</p>:
       <form className="tr-line" onSubmit={record} data-workspace-dirty={input!==today}>
-        <label>Günlük değer <input inputMode="decimal" aria-label={m.title+' günlük değer'} value={input} onChange={e=>set(e.target.value)}/> {m.unit}</label>
-        <button disabled={busy||today===input} className="secondary-button">{!input&&today?'Değeri kaldır':ui("Kaydet","Save")}</button>
+        <label>{ui("Günlük değer","Daily value")} <input inputMode="decimal" aria-label={m.title+ui(" günlük değer"," daily value")} value={input} onChange={e=>set(e.target.value)}/> {m.unit}</label>
+        <button disabled={busy||today===input} className="secondary-button">{!input&&today?ui("Değeri kaldır","Remove value"):ui("Kaydet","Save")}</button>
         {error&&<small role="alert">{error}</small>}
       </form>)}
-    <details><summary>Isı haritası · son {history.length} {unit}</summary>
+    <details><summary>{ui("Isı haritası · son","Heat map · last")} {history.length} {unit}</summary>
       <div className="jr-scroll"><div className={'jr-heat'+(weekly?' weekly':'')}>
         {[...history].reverse().map(h=>{
           const text=dateLabel(h.date)+' · '+(h.recorded?show(h.value)+' '+m.unit:ui("Kayıt yok","No records"))+(h.target?' / '+show(h.target):'');
           return <button key={h.date} title={text} aria-label={text} data-level={!h.target?'off':h.done?'done':h.recorded?'some':'empty'} style={h.target&&h.recorded?{opacity:Math.min(1,0.35+0.65*Math.max(0,h.value/h.target))}:undefined} onClick={()=>select(weekly&&h.date!==current.date?shift(h.date,6):weekly?day:h.date)}/>;
         })}
       </div></div>
-      <small>Soldan sağa · Gri günlerde kayıt yok. Renk yoğunlaştıkça hedefe yaklaşırsın. Tarihe gitmek için bir hücre seç.</small>
+      <small>{ui("Soldan sağa · Gri günlerde kayıt yok. Renk yoğunlaştıkça hedefe yaklaşırsın. Tarihe gitmek için bir hücre seç.","Read left to right. Gray means no entries. Deeper color means closer to target. Select a cell to jump to that date.")}</small>
     </details>
   </article>
 }

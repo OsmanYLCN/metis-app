@@ -24,9 +24,9 @@ export function Pages({offset,total,size=50,change,disabled}:{
 }){
   if(!offset&&total<=size)return null;
   return <div className="tr-line tr-pages">
-    <button className="tr-icon" aria-label="Önceki sayfa" disabled={disabled||!offset} onClick={()=>change(Math.max(0,offset-size))}><ChevronLeft size={16}/></button>
+    <button className="tr-icon" aria-label={ui("Önceki sayfa","Previous page")} disabled={disabled||!offset} onClick={()=>change(Math.max(0,offset-size))}><ChevronLeft size={16}/></button>
     <span>{offset+1}–{Math.min(offset+size,total)} / {total}</span>
-    <button className="tr-icon" aria-label="Sonraki sayfa" disabled={disabled||offset+size>=total} onClick={()=>change(offset+size)}><ChevronRight size={16}/></button>
+    <button className="tr-icon" aria-label={ui("Sonraki sayfa","Next page")} disabled={disabled||offset+size>=total} onClick={()=>change(offset+size)}><ChevronRight size={16}/></button>
   </div>
 }
 

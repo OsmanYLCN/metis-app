@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {API_URL} from '../api/health';
 import type {TaskOwner} from '../tasks/client';
 import {native,type SyncStatus} from '../storage/sync';
@@ -56,10 +57,10 @@ export function startFileSync(owner:TaskOwner){
     // Move past failures for this pass. A missing part on another device can arrive later.
     const index=page.items.indexOf(file);
     after=index+1<page.items.length?file.id:page.next;
-    const label=file.direction==='up'?'Yükleniyor':'İndiriliyor';
+    const label=file.direction==='up'?ui("Yükleniyor","Uploading"):ui("İndiriliyor","Downloading");
     report(label+'…');
     await transfer(owner,file.id,file.direction,signal,(n,total)=>{
-     if(!signal.aborted)report(label+' · '+n+' / '+total+' parça');
+     if(!signal.aborted)report(label+' · '+n+' / '+total+ui(" parça"," parts"));
     },file.digest);
     if(signal.aborted)return;
     window.dispatchEvent(new Event('metis-workspace-updated'));
@@ -80,9 +81,9 @@ export function startFileSync(owner:TaskOwner){
      if(errors){
       round=Math.min(4,round+1);
       nextRetry=Date.now()+Math.min(180000,15000*2**round);
-      report(unavailable?'Bulut dosya deposu henüz etkin değil. Dosyaların cihazında kalır.':'Bazı dosyalar bekliyor. Aktarım otomatik olarak yeniden denenecek. Ayrıntılar için Dosyalar bölümünü aç.');
+      report(unavailable?ui("Bulut dosya deposu henüz etkin değil. Dosyaların cihazında kalır.","Cloud storage disabled. Files stay on this device."):ui("Bazı dosyalar bekliyor. Aktarım otomatik olarak yeniden denenecek. Ayrıntılar için Dosyalar bölümünü aç.","Some files pending. Automatic retry scheduled. See Files for details."));
      }else{
-      round=0;nextRetry=0;report('Otomatik aktarım için bekleyen dosya yok.');
+      round=0;nextRetry=0;report(ui("Otomatik aktarım için bekleyen dosya yok.","No files waiting for automatic transfer."));
      }
      errors=0;
     }

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {apiOrigin,localApi} from './origin.mjs';
 import {isPreview} from '../distribution';
 import { requestOnline } from './network';
@@ -47,13 +48,13 @@ async function probeHealth(signal:AbortSignal): Promise<Health> {
     cache: 'no-store', redirect: 'error',
     credentials: 'omit',
   });
-  if (!response.ok) throw new Error('Bağlantı hizmetine ulaşılamıyor.');
+  if (!response.ok) throw new Error(ui("Bağlantı hizmetine ulaşılamıyor.","Connection service unavailable."));
   const body: unknown = await response.json();
   if (
     typeof body !== 'object' || body === null ||
     !('status' in body) || body.status !== 'Healthy' ||
     !('service' in body) || body.service !== 'personal-os-api' ||
     !('scope' in body) || body.scope !== 'process-only'
-  ) throw new Error('Beklenmeyen health yanıtı.');
+  ) throw new Error(ui("Beklenmeyen health yanıtı.","Unexpected service status."));
   return body as Health;
 }

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {getTask,setTaskPlanning,type TaskOwner} from '../tasks/client';
 import {getWork,saveWork,names} from '../work/client';
 import {call as notes,type NoteRecord} from '../notes/client';
@@ -14,13 +15,13 @@ export const canArchive=(r:Row)=>work(r)||r.kind==='note'||r.kind==='assistant';
 export const canTrash=(r:Row)=>work(r)||r.kind==='note'||file(r)||r.kind==='automation';
 export function destination(rows:Row[]){
   if(!rows.length)return '';
-  if(rows.every(r=>r.kind==='note'))return 'Koleksiyon';
-  if(rows.every(r=>r.kind==='task'))return 'Proje';
-  if(rows.every(file))return 'Klasör';
+  if(rows.every(r=>r.kind==='note'))return ui("Koleksiyon","Collection");
+  if(rows.every(r=>r.kind==='task'))return ui("Proje","Project");
+  if(rows.every(file))return ui("Klasör","Folder");
   return '';
 }
 function check(row:Row,life:string){
-  if(row.lifecycle!==life)throw new Error('Kayıt değişti. Listeyi yenile.');
+  if(row.lifecycle!==life)throw new Error(ui("Kayıt değişti. Listeyi yenile.","Record changed. Refresh."));
 }
 
 // Read the latest payload before each edit. Native saves still enforce digest checks.

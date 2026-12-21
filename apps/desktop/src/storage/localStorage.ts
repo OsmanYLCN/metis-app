@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 export type StorageInfo = {
   engine: 'sqlite';
   schemaVersion: number;
@@ -51,12 +52,12 @@ export async function readLocalStorage(
 
 export function storageMessage(code: string): string {
   switch (code) {
-    case 'busy': return 'Kayıtlar şu anda başka bir işlemde kullanılıyor. Birkaç saniye sonra tekrar dene.';
-    case 'newerSchema': return 'Bu veri alanı daha yeni bir sürüme ait. Uygulamayı güncelle.';
-    case 'corrupt': return 'Kayıt dosyası okunamadı. Dosyayı silme. Ayarlar → Veri ve yedekler bölümünden son yedeğini kontrol et.';
-    case 'invalidSchema': return 'Bu sürüm kayıt dosyasını tanıyamadı. Dosya korunuyor. Metis’in güncel sürümüyle tekrar dene.';
-    case 'migrationFailed': return 'Kayıtlar yeni sürüme hazırlanamadı. Değişiklikler geri alındı. Diskte boş yer olduğunu kontrol edip Metis’i yeniden aç.';
-    case 'timeout': return 'Yerel alan henüz yanıt vermedi. Tekrar kontrol edebilirsin.';
-    default: return 'Bu cihazdaki kayıtlara ulaşılamadı. Diskte boş yer olduğunu ve veri klasörüne erişebildiğini kontrol et.';
+    case 'busy': return ui("Kayıtlar şu anda başka bir işlemde kullanılıyor. Birkaç saniye sonra tekrar dene.","Records busy. Try in a few seconds.");
+    case 'newerSchema': return ui("Bu veri alanı daha yeni bir sürüme ait. Uygulamayı güncelle.","Newer storage format. Update Metis.");
+    case 'corrupt': return ui("Kayıt dosyası okunamadı. Dosyayı silme. Ayarlar → Veri ve yedekler bölümünden son yedeğini kontrol et.","Cannot read data file. Keep the file and check your latest backup in Settings → Data and backups.");
+    case 'invalidSchema': return ui("Bu sürüm kayıt dosyasını tanıyamadı. Dosya korunuyor. Metis’in güncel sürümüyle tekrar dene.","Unrecognized file preserved. Retry with the latest Metis.");
+    case 'migrationFailed': return ui("Kayıtlar yeni sürüme hazırlanamadı. Değişiklikler geri alındı. Diskte boş yer olduğunu kontrol edip Metis’i yeniden aç.","Upgrade failed and changes were rolled back. Check disk space and reopen Metis.");
+    case 'timeout': return ui("Yerel alan henüz yanıt vermedi. Tekrar kontrol edebilirsin.","Storage not responding yet. Check again.");
+    default: return ui("Bu cihazdaki kayıtlara ulaşılamadı. Diskte boş yer olduğunu ve veri klasörüne erişebildiğini kontrol et.","Local data unavailable. Check disk space and folder permissions.");
   }
 }

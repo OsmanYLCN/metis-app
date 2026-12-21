@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {CalendarRange,ChartGantt,Grid2X2,CalendarDays, List, Plus, RefreshCw, Search, SlidersHorizontal, Table2, X} from 'lucide-react';
 import type {Entry} from '../workspace/client';
 
-const layouts = {list: [ui("Liste","List"), List], agenda: ['Ajanda', CalendarDays], table: [ui("Tablo","Table"), Table2], calendar:[ui("Takvim","Calendar"),CalendarRange],timeline:['Zaman çizelgesi',ChartGantt],matrix:['Eisenhower',Grid2X2]} as const;
+const layouts = {list: [ui("Liste","List"), List], agenda: [ui("Ajanda","Agenda"), CalendarDays], table: [ui("Tablo","Table"), Table2], calendar:[ui("Takvim","Calendar"),CalendarRange],timeline:[ui("Zaman çizelgesi","Timeline"),ChartGantt],matrix:['Eisenhower',Grid2X2]} as const;
 export type Layout = keyof typeof layouts;
 const layoutKey = 'metis.tasks.layout';
 export function readLayout(): Layout {
@@ -15,9 +15,9 @@ export function readLayout(): Layout {
   return 'list';
 }
 const statuses = {all:ui("Tümü","All"), open:ui("Açık","Open"), done:ui("Tamamlanan","Completed")};
-const dates = {all:'Tüm tarihler', overdue:ui("Geciken","Overdue"), today:ui("Bugün","Today"), week:'7 gün içinde', none:ui("Tarihsiz","No date"), range:'Tarih aralığı'};
-const priorities = {all:'Tüm öncelikler', critical:ui("Kritik","Critical"), highOnly:ui("Yüksek","High"), high:ui("Yüksek ve kritik","High and critical"), normal:'Normal', low:ui("Düşük","Low")};
-const sorts = {due:'En yakın tarih', latestDue:'En uzak tarih', priority:ui("Öncelik","Priority"), newest:'En yeni eklenen', oldest:'İlk eklenen'};
+const dates = {all:ui("Tüm tarihler","All dates"), overdue:ui("Geciken","Overdue"), today:ui("Bugün","Today"), week:ui("7 gün içinde","Within 7 days"), none:ui("Tarihsiz","No date"), range:ui("Tarih aralığı","Date range")};
+const priorities = {all:ui("Tüm öncelikler","All priorities"), critical:ui("Kritik","Critical"), highOnly:ui("Yüksek","High"), high:ui("Yüksek ve kritik","High and critical"), normal:'Normal', low:ui("Düşük","Low")};
+const sorts = {due:ui("En yakın tarih","Earliest due"), latestDue:ui("En uzak tarih","Latest due"), priority:ui("Öncelik","Priority"), newest:ui("En yeni eklenen","Newest first"), oldest:ui("İlk eklenen","Oldest first")};
 export type Filters = {
   status: keyof typeof statuses; date: keyof typeof dates; priority: keyof typeof priorities;
   project: string; sort: keyof typeof sorts; from: string; to: string;
@@ -38,7 +38,7 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
   const [draft,setDraft] = useState<Filters|null>(null);
   function apply(next:Filters) { setFilters(next); setDraft(null); }
   function reset() { setQuery(''); apply(clearFilters); }
-  const project = filters.project === 'none' ? ui("Projesiz","No project") : projects.find(p=>p.id===filters.project)?.title || 'Bağlı proje';
+  const project = filters.project === 'none' ? ui("Projesiz","No project") : projects.find(p=>p.id===filters.project)?.title || ui("Bağlı proje","Linked project");
   const date = filters.date === 'range' ? [filters.from,filters.to].map(d=>d.split('-').reverse().join('.')).join(' – ') : dates[filters.date];
   const active = ([
     ['status',statuses[filters.status]], ['date',date], ['project',project], ['priority',priorities[filters.priority]]
@@ -46,7 +46,7 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
   const invalidRange = draft?.date==='range' && draft.from > draft.to && !!draft.to;
   return <>
     <div className="task-tools">
-      <div className="task-layouts" role="group" aria-label="Görev görünümü">
+      <div className="task-layouts" role="group" aria-label={ui("Görev görünümü","Task view")}>
         {(Object.keys(layouts) as Layout[]).map(key=>{
           const [label,Icon] = layouts[key];
           return <button key={key} aria-pressed={layout===key} disabled={locked} onClick={()=>{
@@ -62,7 +62,7 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
       <button className="primary-button" disabled={busy||locked} onClick={onNew} aria-expanded={composing}>
         <Plus size={17}/>{ui("Yeni görev","New task")}</button>
     </div>
-    {draft && <form id="task-filters" aria-label="Görev filtreleri" onSubmit={e=>{e.preventDefault();if(!invalidRange)apply(draft)}}
+    {draft && <form id="task-filters" aria-label={ui("Görev filtreleri","Task filters")} onSubmit={e=>{e.preventDefault();if(!invalidRange)apply(draft)}}
       onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setDraft(null)}}}>
       <fieldset className="task-filters" disabled={locked}>
         <label>{ui("Durum","Status")}<select value={draft.status} onChange={e=>{
@@ -74,7 +74,7 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
           setDraft({...draft,date,status:date==='overdue'?'open':draft.status});
         }}>{options(dates)}</select></label>
         <label>{ui("Proje","Project")}<select value={draft.project} onChange={e=>setDraft({...draft,project:e.target.value})}>
-          <option value="all">Tüm projeler</option><option value="none">{ui("Projesiz","No project")}</option>
+          <option value="all">{ui("Tüm projeler","All projects")}</option><option value="none">{ui("Projesiz","No project")}</option>
           {!['none','all'].includes(draft.project)&&!projects.some(p=>p.id===draft.project)&&<option value={draft.project}>{ui("Bağlı proje","Linked project")}</option>}
           {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
         </select></label>
@@ -89,17 +89,17 @@ export function TaskTools({layout,setLayout,query,setQuery,filters,setFilters,pr
       </fieldset>
       <div className="task-filter-actions">
         <button type="button" className="text-button" disabled={locked} onClick={reset}>{ui("Filtreleri temizle","Clear filters")}</button>
-        {invalidRange&&<span role="alert">Bitiş tarihi başlangıçtan önce olamaz.</span>}
+        {invalidRange&&<span role="alert">{ui("Bitiş tarihi başlangıçtan önce olamaz.","End date cannot precede start date.")}</span>}
         <button type="button" className="text-button" onClick={()=>setDraft(null)}>{ui("Vazgeç","Cancel")}</button>
         <button className="primary-button" disabled={locked||invalidRange}>{ui("Uygula","Apply")}</button>
       </div>
     </form>}
     <div className="task-summary">
       <span aria-live="polite">{count}{more?'+':''} {ui("görev","tasks")}</span>
-      {active.map(([key,value])=><button disabled={locked} key={key} aria-label={value+' filtresini kaldır'} title={value}
+      {active.map(([key,value])=><button disabled={locked} key={key} aria-label={value+ui(" filtresini kaldır"," remove filter")} title={value}
         onClick={()=>apply({...filters,[key]:'all'})}><span>{value}</span><X size={12}/></button>)}
       {filters.sort!=='due'&&layout!=='agenda'&&<button disabled={locked} onClick={()=>apply({...filters,sort:'due'})}>{sorts[filters.sort]}<X size={12}/></button>}
-      {(active.length>1||query)&&<button className="task-clear" disabled={locked} onClick={reset}>Tümünü temizle</button>}
+      {(active.length>1||query)&&<button className="task-clear" disabled={locked} onClick={reset}>{ui("Tümünü temizle","Clear all")}</button>}
       <button className="task-refresh" aria-label={ui("Listeyi yenile","Refresh list")} title={ui("Listeyi yenile","Refresh list")} disabled={busy||locked} onClick={refresh}><RefreshCw size={15}/></button>
     </div>
   </>;

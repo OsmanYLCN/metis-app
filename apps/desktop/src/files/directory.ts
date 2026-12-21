@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useCallback,useEffect,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
 import {call} from './client';
@@ -22,12 +23,12 @@ export function reminders(items:Item[],today:string,until:string){
   const year=+today.slice(0,4);
   return items.flatMap(item=>{
     const events:{item:Item;date:string;label:string}[]=[];
-    if(item.due&&item.due<=until)events.push({item,date:item.due,label:item.kind==='document'?'Belge süresi':'Hatırlatma'});
+    if(item.due&&item.due<=until)events.push({item,date:item.due,label:item.kind==='document'?ui("Belge süresi","Document expiry"):ui("Hatırlatma","Reminder")});
     if(item.birthday){
       for(const y of [year,year+1]){
         const date=y+item.birthday.slice(4);
         const actual=date.endsWith('02-29')&&new Date(date+'T12:00:00').getDate()!==29?y+'-02-28':date;
-        if(actual>=today&&actual<=until)events.push({item,date:actual,label:'Doğum günü'});
+        if(actual>=today&&actual<=until)events.push({item,date:actual,label:ui("Doğum günü","Birthday")});
       }
     }
     return events;
@@ -41,7 +42,7 @@ export function useDirectory(owner:TaskOwner){
     window.addEventListener('metis-directory',update);
     call<Item[]>('directory_items',owner,{id:'',digest:'',payload:null}).then(rows=>{
       if(live&&Array.isArray(rows)){set(rows);fail('')}
-    }).catch(()=>{if(live)fail('Rehber ve belge ayrıntıları okunamadı.')});
+    }).catch(()=>{if(live)fail(ui("Rehber ve belge ayrıntıları okunamadı.","Could not load contact and document details."))});
     return ()=>{live=false;window.removeEventListener('metis-directory',update)};
   },[owner.projectRef,owner.userId,revision]);
   const save=useCallback(async(item:Item,remove=false)=>{

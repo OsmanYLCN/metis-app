@@ -26,31 +26,31 @@ function preset(title:string,fields:Field[],view:Grid['view']='table'){
  return {title,body:encode({fields,rows:[],view,sort:'',desc:false,group:view==='board'?fields.find(f=>f.kind==='select')!.id:''})};
 }
 export const presets=()=>[
- preset('Boş tablo',[field('Başlık')]),
- preset('Okuma listesi',[field('Kitap'),field('Yazar'),field('Durum','select','Okunacak, Okuyorum, Bitti'),field('Okunan','number'),field('Sayfa','number'),field('İlerleme %','formula','[Okunan] * 100 / [Sayfa]'),field('Notlar','note')],'gallery'),
- preset('İş takibi',[field('İş'),field('Aşama','select','Planlandı, Devam ediyor, Tamamlandı'),field('Teslim','date'),field('İlgili iş','relation'),field('Kontrol edildi','check')],'board'),
- preset('Alışveriş',[field('Ürün'),field('Adet','number'),field('Birim fiyat','number'),field('Toplam','formula','[Adet] * [Birim fiyat]'),field('Alındı','check')]),
- preset('Etkinlik planı',[field('Etkinlik'),field('Tarih','date'),field('Yer'),field('Katılım','select','Bekliyor, Onaylandı, İptal'),field('Ayrıntılar','note')],'list')
+ preset(ui("Boş tablo","Blank table"),[field(ui("Başlık","Title"))]),
+ preset(ui("Okuma listesi","Reading list"),[field(ui("Kitap","Book")),field(ui("Yazar","Author")),field(ui("Durum","Status"),'select',ui('Okunacak, Okuyorum, Bitti','To read, Reading, Done')),field(ui("Okunan","Read"),'number'),field(ui("Sayfa","Pages"),'number'),field(ui("İlerleme %","Progress %"),'formula',ui('[Okunan] * 100 / [Sayfa]','[Read] * 100 / [Pages]')),field(ui("Notlar","Notes"),'note')],'gallery'),
+ preset(ui("İş takibi","Work tracker"),[field(ui("İş","Work")),field(ui("Aşama","Stage"),'select',ui("Planlandı, Devam ediyor, Tamamlandı","Planned, In progress, Completed")),field(ui("Teslim","Due"),'date'),field(ui("İlgili iş","Related work"),'relation'),field(ui("Kontrol edildi","Checked"),'check')],'board'),
+ preset(ui("Alışveriş","Shopping"),[field(ui("Ürün","Item")),field(ui("Adet","Quantity"),'number'),field(ui("Birim fiyat","Unit price"),'number'),field(ui("Toplam","Total"),'formula',ui('[Adet] * [Birim fiyat]','[Quantity] * [Unit price]')),field(ui("Alındı","Purchased"),'check')]),
+ preset(ui("Etkinlik planı","Event plan"),[field(ui("Etkinlik","Event")),field(ui("Tarih","Date"),'date'),field(ui("Yer","Location")),field(ui("Katılım","Attendance"),'select',ui("Bekliyor, Onaylandı, İptal","Pending, Confirmed, Cancelled")),field(ui("Ayrıntılar","Details"),'note')],'list')
 ];
 
 // Numeric grammar only. Field references never run JavaScript.
 export function calculate(text:string,lookup:(name:string)=>number){
- if(!text||text.length>250)throw Error('Formül uzunluğu');
+ if(!text||text.length>250)throw Error(ui("Formül uzunluğu","Formula length"));
  const tokens=text.match(/\[[^\]]+\]|\d+(?:[.,]\d+)?|\S/g)??[];
  let i=0;
  function atom():number{
   const t=tokens[i++];
   if(t==='-')return -atom();
-  if(t==='('){const n=sum();if(tokens[i++]!==')')throw Error('Parantez');return n}
+  if(t==='('){const n=sum();if(tokens[i++]!==')')throw Error(ui("Parantez","Parentheses"));return n}
   if(t?.startsWith('[')&&t.endsWith(']'))return lookup(t.slice(1,-1));
-  if(!t||!/^\d/.test(t))throw Error('Geçersiz işlem');
+  if(!t||!/^\d/.test(t))throw Error(ui("Geçersiz işlem","Invalid operation"));
   return Number(t.replace(',','.'));
  }
  function product(){
   let n=atom();
   while(tokens[i]==='*'||tokens[i]==='/'){
    const op=tokens[i++],v=atom();
-   if(op==='/'&&!v)throw Error('Sıfıra bölme');
+   if(op==='/'&&!v)throw Error(ui("Sıfıra bölme","Division by zero"));
    n=op==='*'?n*v:n/v;
   }
   return n;
@@ -61,7 +61,7 @@ export function calculate(text:string,lookup:(name:string)=>number){
   return n;
  }
  const result=sum();
- if(i!==tokens.length||!Number.isFinite(result))throw Error('Geçersiz işlem');
+ if(i!==tokens.length||!Number.isFinite(result))throw Error(ui("Geçersiz işlem","Invalid operation"));
  return result;
 }
 export function depends(f:Field,target:Field){
@@ -72,24 +72,24 @@ export function values(g:Grid,row:Row,notes:Map<string,string>){
  const cache=new Map<string,number>(),stack=new Set<string>();
  function numeric(f:Field):number{
   if(cache.has(f.id))return cache.get(f.id)!;
-  if(stack.has(f.id))throw Error('Döngü');
+  if(stack.has(f.id))throw Error(ui("Döngü","Cycle"));
   const raw=row[f.id]||'';
   if(f.kind==='number'||f.kind==='check')return Number(raw);
   if(f.kind==='date'&&raw)return Date.parse(raw)/86400000;
   if(f.kind==='rollup'){
    const [link,source]=f.config.split(':');
-   if(!g.fields.some(c=>c.id===link&&c.kind==='relation'))throw Error('İlişki gerekli');
+   if(!g.fields.some(c=>c.id===link&&c.kind==='relation'))throw Error(ui("İlişki gerekli","Relation required"));
    const children=g.rows.filter(r=>r[link]===row.id);
    if(!source)return children.length;
-   if(!g.fields.some(c=>c.id===source&&['check','number'].includes(c.kind)))throw Error('Alan bulunamadı');
+   if(!g.fields.some(c=>c.id===source&&['check','number'].includes(c.kind)))throw Error(ui("Alan bulunamadı","Field not found"));
    return children.reduce((total,r)=>total+Number(r[source]||0),0);
   }
-  if(f.kind!=='formula')throw Error('Sayı gerekli');
+  if(f.kind!=='formula')throw Error(ui("Sayı gerekli","Number required"));
   stack.add(f.id);
   try{
    const n=calculate(f.config,name=>{
     const other=g.fields.find(c=>c.name===name);
-    if(!other)throw Error('Alan bulunamadı');
+    if(!other)throw Error(ui("Alan bulunamadı","Field not found"));
     return numeric(other);
    });
    cache.set(f.id,n);return n;
@@ -100,9 +100,9 @@ export function values(g:Grid,row:Row,notes:Map<string,string>){
   const raw=row[f.id]||'';
   try{
    result[f.id]=f.kind==='formula'||f.kind==='rollup'?String(+numeric(f).toFixed(8)):
-    f.kind==='check'?(raw==='1'?'Evet':'Hayır'):
-    f.kind==='relation'&&raw?g.rows.find(r=>r.id===raw)?.[g.fields[0].id]||'Kayıt yok':
-    f.kind==='note'&&raw?notes.get(raw)||'Not bulunamadı':raw;
+    f.kind==='check'?(raw==='1'?ui("Evet","Yes"):ui("Hayır","No")):
+    f.kind==='relation'&&raw?g.rows.find(r=>r.id===raw)?.[g.fields[0].id]||ui("Kayıt yok","Record missing"):
+    f.kind==='note'&&raw?notes.get(raw)||ui("Not bulunamadı","Note missing"):raw;
   }catch(e){result[f.id]='#'+(e as Error).message}
  }
  return result;

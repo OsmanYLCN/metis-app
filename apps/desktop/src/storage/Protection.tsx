@@ -56,10 +56,10 @@ export function ProtectionPanel({owner,refresh}:{owner:TaskOwner;refresh:()=>Pro
      void call(owner,'status').then(s=>{
       if(live){
        set(s);
-       warn(failures.has(scope)?'Otomatik yedek oluşturulamadı. Boş alanı kontrol edip yeniden dene.':'');
-       if(event)void refresh().catch(()=>warn('Yedek listesi yenilenemedi.'));
+       warn(failures.has(scope)?ui("Otomatik yedek oluşturulamadı. Boş alanı kontrol edip yeniden dene.","Automatic backup failed. Check free space and retry."):'');
+       if(event)void refresh().catch(()=>warn(ui("Yedek listesi yenilenemedi.","Could not refresh backups.")));
       }
-     },()=>{if(live){set(null);warn('Veritabanı veya koruma ayarları açılamadı.')}});
+     },()=>{if(live){set(null);warn(ui("Veritabanı veya koruma ayarları açılamadı.","Could not open database or protection settings."))}});
    }
    load();window.addEventListener(channel,load);
    return ()=>{live=false;window.removeEventListener(channel,load)};
@@ -71,53 +71,53 @@ export function ProtectionPanel({owner,refresh}:{owner:TaskOwner;refresh:()=>Pro
     const s=await call(owner,action,hours,keep);
     set(s);
     if(action==='now')failures.delete(scope);
-    show(s.paused?'Geri yükleme uzlaştırılana kadar otomatik yedekler duraklatıldı.':
-      action==='set'?'Tercihin kaydedildi. Bir sonraki denetimde uygulanacak.':
-      s.verified?'Veritabanları, bu hesabın dosya parçaları ve varsa son otomatik yedek doğrulandı.':
-      s.created?'Şifreli yedek oluşturuldu ve doğrulandı.':'Son yedekten beri değişiklik yok.');
+    show(s.paused?ui("Geri yükleme uzlaştırılana kadar otomatik yedekler duraklatıldı.","Automatic backups paused pending restore reconciliation."):
+      action==='set'?ui("Tercihin kaydedildi. Bir sonraki denetimde uygulanacak.","Preference saved. Applies at next check."):
+      s.verified?ui("Veritabanları, bu hesabın dosya parçaları ve varsa son otomatik yedek doğrulandı.","Verified databases, account file parts and latest automatic backup if available."):
+      s.created?ui("Şifreli yedek oluşturuldu ve doğrulandı.","Encrypted backup created and verified."):ui("Son yedekten beri değişiklik yok.","No changes since last backup."));
     if(action==='now')await refresh();
    }catch(error){
-    warn(error==='conflict'?'Gönderimi süren bir kayıt var. İşlem tamamlandığında yeniden dene.':action==='verify'?'Bütünlük doğrulanamadı. Önceki yedeklerini koru ve başka bir kopyayla karşılaştır.':
-      'İşlem tamamlanamadı. Disk alanını, yedek boyutunu ve Windows hesabını kontrol et.');
+    warn(error==='conflict'?ui("Gönderimi süren bir kayıt var. İşlem tamamlandığında yeniden dene.","Upload in progress. Retry when finished."):action==='verify'?ui("Bütünlük doğrulanamadı. Önceki yedeklerini koru ve başka bir kopyayla karşılaştır.","Integrity check failed. Keep previous backups and compare with another copy."):
+      ui("İşlem tamamlanamadı. Disk alanını, yedek boyutunu ve Windows hesabını kontrol et.","Check disk space, backup size and Windows account."));
    }finally{wait(false)}
  }
  return <article className="panel protection-settings" aria-busy={busy}>
-   <h3>Veri koruması</h3>
+   <h3>{ui("Veri koruması","Data protection")}</h3>
    {state&&<>
-   <p>Veritabanı ve eşitleme önbelleği bu Windows hesabıyla şifrelenir. Yeni bilgisayar için ayrıca taşınabilir yedek oluştur.</p>
+   <p>{ui("Veritabanı ve eşitleme önbelleği bu Windows hesabıyla şifrelenir. Yeni bilgisayar için ayrıca taşınabilir yedek oluştur.","Database and sync cache are encrypted for this Windows account. Make a portable backup for a new PC.")}</p>
     <div className="workspace-quick-links">
-      <label>Otomatik yedekleme
+      <label>{ui("Otomatik yedekleme","Automatic backups")}
        <select disabled={busy} value={state.hours} onChange={e=>void run('set',Number(e.target.value),state.keep)}>
-         <option value={0}>{ui("Kapalı","Off")}</option><option value={1}>Saatte bir</option><option value={6}>6 saatte bir</option>
-         <option value={24}>Günde bir</option><option value={168}>Haftada bir</option>
+         <option value={0}>{ui("Kapalı","Off")}</option><option value={1}>{ui("Saatte bir","Hourly")}</option><option value={6}>{ui("6 saatte bir","Every 6 hours")}</option>
+         <option value={24}>{ui("Günde bir","Daily")}</option><option value={168}>{ui("Haftada bir","Weekly")}</option>
        </select>
       </label>
-      <label>Saklanacak otomatik yedek
+      <label>{ui("Saklanacak otomatik yedek","Automatic backups to keep")}
        <select disabled={busy} value={state.keep} onChange={e=>void run('set',state.hours,Number(e.target.value))}>
-        {[3,7,14,30].map(n=><option key={n} value={n}>{ui("Son","Last")} {n} kopya</option>)}
+        {[3,7,14,30].map(n=><option key={n} value={n}>{ui("Son","Last")} {n} {ui("kopya","copies")}</option>)}
        </select>
       </label>
     </div>
-    <p>Metis açıkken değişiklik varsa yedek alınır. Sınırı aşan eski otomatik kopyalar sonraki yedek kontrolünde silinir. Elle oluşturulan ve geri yükleme öncesinde alınan kopyalar korunur.</p>
-    <p>Son otomatik yedek · {state.last?date(state.last):ui("Henüz yok","None yet")}{state.checked>0?' · Son denetim '+date(state.checked*1000):''}</p>
+    <p>{ui("Metis açıkken değişiklik varsa yedek alınır. Sınırı aşan eski otomatik kopyalar sonraki yedek kontrolünde silinir. Elle oluşturulan ve geri yükleme öncesinde alınan kopyalar korunur.","While open, Metis backs up changes. Older automatic copies beyond the limit are removed at the next check. Manual and pre-restore copies are kept.")}</p>
+    <p>{ui("Son otomatik yedek ·","Last automatic backup ·")} {state.last?date(state.last):ui("Henüz yok","None yet")}{state.checked>0?' · Son denetim '+date(state.checked*1000):''}</p>
     <div className="workspace-quick-links">
-      <button disabled={busy} className="secondary-button" onClick={()=>void run('now')}>Değişiklikleri yedekle</button>
-      <button disabled={busy} className="text-button" onClick={()=>void run('verify')}>Bütünlüğü doğrula</button>
+      <button disabled={busy} className="secondary-button" onClick={()=>void run('now')}>{ui("Değişiklikleri yedekle","Back up changes")}</button>
+      <button disabled={busy} className="text-button" onClick={()=>void run('verify')}>{ui("Bütünlüğü doğrula","Verify integrity")}</button>
     </div>
    </>}
-   <h3>Bu cihazdaki geçmiş</h3>
+   <h3>{ui("Bu cihazdaki geçmiş","History on this device")}</h3>
    <label className="history-switch"><input type="checkbox" checked={history} onChange={e=>{
-     try{changeHistory(owner,e.target.checked);remember(e.target.checked);warn('');show('Geçmiş tercihin kaydedildi.')}
-     catch{warn('Geçmiş tercihi kaydedilemedi.')}
-   }}/> Son açtığım kayıt ve dosyaları hatırla</label>
+     try{changeHistory(owner,e.target.checked);remember(e.target.checked);warn('');show(ui("Geçmiş tercihin kaydedildi.","History preference saved."))}
+     catch{warn(ui("Geçmiş tercihi kaydedilemedi.","Could not save history preference."))}
+   }}/> {ui("Son açtığım kayıt ve dosyaları hatırla","Remember recently opened items and files")}</label>
    {confirm?<div className="workspace-quick-links">
-    <span>Bu hesaptaki son kullanılanlar listeleri temizlensin mi? Favoriler ve kayıtlar korunur.</span>
+    <span>{ui("Bu hesaptaki son kullanılanlar listeleri temizlensin mi? Favoriler ve kayıtlar korunur.","Clear recent lists for this account? Favorites and records will remain.")}</span>
     <button className="secondary-button" onClick={()=>ask(false)}>{ui("Vazgeç","Cancel")}</button>
     <button className="text-button" onClick={()=>{
-     try{clearRecent(owner);ask(false);warn('');show('Son kullanılanlar temizlendi.')}
-     catch{warn('Geçmiş tamamen temizlenemedi.')}
+     try{clearRecent(owner);ask(false);warn('');show(ui("Son kullanılanlar temizlendi.","Recent lists cleared."))}
+     catch{warn(ui("Geçmiş tamamen temizlenemedi.","Some history could not be cleared."))}
     }}>{ui("Temizle","Clear")}</button>
-   </div>:<button className="text-button" onClick={()=>ask(true)}>Son kullanılanları temizle</button>}
+   </div>:<button className="text-button" onClick={()=>ask(true)}>{ui("Son kullanılanları temizle","Clear recent items")}</button>}
    {busy&&<p role="status">{ui("Kontrol ediliyor…","Checking…")}</p>}
    {message&&<p role="status">{message}</p>}
    {error&&<p className="workspace-error" role="alert">{error}</p>}

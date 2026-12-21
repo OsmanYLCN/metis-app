@@ -20,7 +20,7 @@ async function preview(owner:TaskOwner,id:string,p:FileInfo,signal:AbortSignal):
   const ext=p.title.split('.').pop()?.toLowerCase()||'';
   const format=images.get(ext);
   if(!p.title.includes('.')||(!format&&!texts.has(ext))||!p.bytes)return {};
-  if(format&&p.bytes>4*1024*1024)return {error:'Görsel önizleme sınırı 4 MB. Dosyayı dışa aktarabilirsin.'};
+  if(format&&p.bytes>4*1024*1024)return {error:ui("Görsel önizleme sınırı 4 MB. Dosyayı dışa aktarabilirsin.","Image preview limit is 4 MB. You can export the file.")};
   const bytes=new Uint8Array(format?p.bytes:Math.min(p.bytes,65536));
   let offset=0;
   for(let part=0;offset<bytes.length&&part<p.chunks.length;part++) {
@@ -48,7 +48,7 @@ export function FilePreview({owner,id,file}:{owner:TaskOwner;id:string;file:File
   useEffect(()=>{
     const controller=new AbortController();
     setResult(null);
-    preview(owner,id,file,controller.signal).catch(()=>({error:'Bu dosya önizlenemiyor.'})).then(value=>{
+    preview(owner,id,file,controller.signal).catch(()=>({error:ui("Bu dosya önizlenemiyor.","No preview available.")})).then(value=>{
       if(!controller.signal.aborted)setResult(value);
     });
     return ()=>controller.abort();
@@ -56,9 +56,9 @@ export function FilePreview({owner,id,file}:{owner:TaskOwner;id:string;file:File
   if(!result)return <small role="status">{ui("Önizleme hazırlanıyor…","Preparing preview…")}</small>;
   if(result.error)return <small>{result.error}</small>;
   if(result.image)return <img className="library-image" alt={file.title} src={result.image}
-    onError={()=>setResult({error:'Görsel önizlenemiyor.'})}/>;
+    onError={()=>setResult({error:ui("Görsel önizlenemiyor.","Cannot preview image.")})}/>;
   if(result.text)return <div><pre className="library-text" tabIndex={0}>{result.text}</pre>
-    {result.truncated&&<small>Yalnızca metnin başlangıcı gösteriliyor.</small>}</div>;
+    {result.truncated&&<small>{ui("Yalnızca metnin başlangıcı gösteriliyor.","Only the beginning of the text is shown.")}</small>}</div>;
   return null;
 }
 

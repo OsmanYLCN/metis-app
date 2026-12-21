@@ -40,7 +40,7 @@ export function QuickAdd({owner,initial,onClose,navigate,saved}:{
  const amount=over.amount??detected.amount,url=over.url??detected.url;
  const rule=over.rule??{frequency:detected.frequency,interval:detected.interval,weekdays:detected.weekdays,until:null,count:null};
  const dirty=!!(raw!==(source?.note.payload.title??'')||body!==(source?.note.payload.body??'')||
-   priority||pinned!==(source?.note.payload.pinned??false)||accountId||category!=='Diğer'||Object.keys(over).length);
+   priority||pinned!==(source?.note.payload.pinned??false)||accountId||category!==ui("Diğer","Other")||Object.keys(over).length);
  const suggestion=detected.suggested;
  const offer=!inbox&&smart&&suggestion!=='task'&&kind!==suggestion&&!(timed&&suggestion==='reminder');
  const preview=[captureTypes[kind],name,(timed||['task','goal','expense'].includes(kind))&&date&&
@@ -117,7 +117,7 @@ export function QuickAdd({owner,initial,onClose,navigate,saved}:{
        <button type="button" key={k} aria-pressed={kind===k} onClick={()=>switchKind(k)}>{captureTypes[k]}</button>)}</div>}
      <label>{inbox?ui("Aklında ne var?","What’s on your mind?"):ui("Başlık","Title")}
        <input ref={input} required={kind!=='link'} maxLength={inbox?200:4096}
-         placeholder={inbox?ui("Bir fikir, bağlantı veya daha sonra planlayacağın bir iş","An idea, link or task to plan later"):kind==='expense'?'Dün market 320,50 TL':kind==='link'?ui("Adres veya kısa bir başlık","Address or short title"):'Yarın saat 14:30 diş randevusu'}
+         placeholder={inbox?ui("Bir fikir, bağlantı veya daha sonra planlayacağın bir iş","An idea, link or task to plan later"):kind==='expense'?ui('Dün market 320,50 TL','Yesterday groceries 320.50 TL'):kind==='link'?ui("Adres veya kısa bir başlık","Address or short title"):ui('Yarın saat 14:30 diş randevusu','Tomorrow at 14:30 dentist')}
          value={raw} onChange={e=>{setRaw(e.target.value);setWrittenAt(new Date());setResult(undefined);setError('')}}/>
      </label>
      {inbox?<small>{ui("Notlar’daki Gelen kutusu koleksiyonuna eklenir. Türünü ve tarihini daha sonra seçebilirsin.","Added to the Inbox collection in Notes. Choose the type and date later.")}</small>:<>

@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {openRecord} from '../work/client';
 import {Media,LinkPreview} from '../notes/NoteMedia';
 import {filePattern} from '../notes/blocks';
@@ -33,7 +34,7 @@ export function NotePreview({body,onToggle,disabled=false,owner,compact=false,in
   if(!inside&&line.startsWith(':::details ')){
    const end=lines.indexOf(':::',i+1);
    if(end>=0){
-    blocks.push(<details className="note-collapse" key={key}><summary>{inline(line.slice(11)||'Ayrıntılar')}</summary>
+    blocks.push(<details className="note-collapse" key={key}><summary>{inline(line.slice(11)||ui("Ayrıntılar","Details"))}</summary>
       <NotePreview compact inside owner={owner} body={lines.slice(i+1,end).join('\n')} disabled={disabled||!onToggle} onToggle={n=>onToggle?.(key+1+n)}/>
     </details>);
     i=end;continue;
@@ -54,12 +55,12 @@ export function NotePreview({body,onToggle,disabled=false,owner,compact=false,in
   const bullet=/^\s*([-*]|\d+[.)]) (.*)$/.exec(line);if(bullet){blocks.push(<p className="note-bullet" key={key}><span>{bullet[1]==='-'||bullet[1]==='*'?'•':bullet[1]}</span>{inline(bullet[2])}</p>);continue}
   blocks.push(<p key={key}>{inline(line||' ')}</p>);
  }
- return <div className="note-preview" aria-label="Not önizlemesi">
-  {!body.trim()&&!compact?<p>Önizlenecek içerik yok.</p>:<>
-    {!compact&&checks>0&&<p className="section-description">{done}/{checks} madde tamamlandı</p>}
+ return <div className="note-preview" aria-label={ui("Not önizlemesi","Note preview")}>
+  {!body.trim()&&!compact?<p>{ui("Önizlenecek içerik yok.","Nothing to preview.")}</p>:<>
+    {!compact&&checks>0&&<p className="section-description">{done}/{checks} {ui("madde tamamlandı","items complete")}</p>}
     {!compact&&headings.length>1&&<details className="note-contents">
-      <summary>İçindekiler · {headings.length}</summary>
-      <nav className="note-outline" aria-label="Not başlıkları">{headings.map(h=>
+      <summary>{ui("İçindekiler ·","Contents ·")} {headings.length}</summary>
+      <nav className="note-outline" aria-label={ui("Not başlıkları","Note headings")}>{headings.map(h=>
         <button type="button" className="text-button" key={h.index} onClick={()=>{
           const el=document.getElementById('note-line-'+h.index);
           el?.scrollIntoView({block:'center'});

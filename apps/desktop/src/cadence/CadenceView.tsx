@@ -1,4 +1,4 @@
-import {ui} from '../ui/language';
+import {language,ui} from '../ui/language';
 import {remember} from '../search/library';
 import {openTemporalPicker} from '../ui/TemporalField';
 import {confirmAction} from '../ui/Interactions';
@@ -53,7 +53,7 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
  const update=(p:Partial<Practice>)=>setDraft(v=>({...v,...p}));
  async function save(){if(!editing)return;const p={...draft,title:draft.title.trim(),unit:draft.unit.trim()};await run(async()=>{await call<RecordItem>('cadence_save',owner,{id:editing==='new'?newId.current:editing.id,digest:editing==='new'?'':editing.digest,payload:p});if(editing==='new'){setOffset(0);setQuery('');setOnlyPlanned(false);setHistory(false);setDate(p.startDate)}setEditing(null);setNotice(ui("Plan kaydedildi.","Plan saved."));});}
  async function check(item:RecordItem,step:string,value:number){const log=item.logs.find(v=>v.payload.stepId===step);await run(async()=>{await call('cadence_check',owner,{id:item.id,day:date,step,value,expected:log?.digest??''})})}
- async function generate(id:string){await run(async()=>{const r=await call<{created:number;skipped:number;blocked:number}>('cadence_generate',owner,{id,day:date,automatic:false});if(r.created)window.dispatchEvent(new Event('metis-workspace-updated'));setNotice(`${r.created} görev oluşturuldu · ${r.skipped} daha önce oluşturulmuş · ${r.blocked} kaynak/çakışma kontrolü bekliyor.`)})}
+ async function generate(id:string){await run(async()=>{const r=await call<{created:number;skipped:number;blocked:number}>('cadence_generate',owner,{id,day:date,automatic:false});if(r.created)window.dispatchEvent(new Event('metis-workspace-updated'));setNotice((language==="en"?`${r.created} tasks created · ${r.skipped} already created · ${r.blocked} need review.`:`${r.created} görev oluşturuldu · ${r.skipped} daha önce oluşturulmuş · ${r.blocked} kaynak/çakışma kontrolü bekliyor.`))})}
  function selectDate(day:string){
    if(day<'0002-01-01'||day>'9999-12-31'||day.length!==10)return;
    setDate(day);setOffset(0);setNotice('');setError('')
@@ -96,7 +96,7 @@ export function CadenceBoard({initialMode='habit',onMode,owner,initialId=''}:Pra
    <label className="tr-checkbox"><input type="checkbox" checked={page?.automatic??false} disabled={busy||!page||loading} onChange={e=>{
      const enabled=e.target.checked;void run(async()=>{await call('cadence_auto',owner,{enabled});setNotice(enabled?ui("Otomatik oluşturma açıldı.","Automatic creation enabled."):ui("Otomatik oluşturma kapatıldı.","Automatic creation disabled."))})
    }}/> {ui("Uygulama açıkken bugünün görevlerini otomatik oluştur","Create today’s tasks automatically while Metis is open")}</label>
-   <small>Kaçırdığın görevleri son 90 günden bir tarih seçerek ekleyebilirsin.</small>
+   <small>{ui("Kaçırdığın görevleri son 90 günden bir tarih seçerek ekleyebilirsin.","Add missed tasks by choosing a date in the last 90 days.")}</small>
  </div>}
  {runtimeStatus&&<p role="status" className="workspace-notice">{runtimeStatus}</p>}
  {(loadError||(!editing&&error))&&<p role="alert" className="workspace-error">{loadError||error}</p>}

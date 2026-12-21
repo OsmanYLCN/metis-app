@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {loginStore,WorkspaceConflictError} from '../identity/login';
 import {syncPendingTasks} from '../tasks/sync';
 import type {TaskOwner} from '../tasks/client';
@@ -38,20 +39,20 @@ export function resetSweep(owner:TaskOwner){
 export function syncNow(owner:TaskOwner,signal:AbortSignal,automatic=false,receiveOnly=false):Promise<SyncReport>{
  const key=owner.projectRef+':'+owner.userId;
  const current=running.get(key);if(current)return current;
- activity.set(key,{busy:true,message:'Değişiklikler eşitleniyor…'});
+ activity.set(key,{busy:true,message:ui("Değişiklikler eşitleniyor…","Syncing changes…")});
  window.dispatchEvent(new Event(syncEvent));
  const job=perform(owner,signal,key,automatic,receiveOnly).then(result=>{
-  activity.set(key,{busy:false,message:result.sent+' işlem gönderildi; '+result.rejected+' yeni ret; '+result.received+' alınan/birleşen kayıt; '+result.conflicts+' çakışma. Son kontrol: '+new Date().toLocaleTimeString('tr-TR')});return result;
- },error=>{activity.set(key,{busy:false,message:error instanceof Error?error.message:'Gönderim durdu. Ayarlar → Veri ve yedekler bölümünden bekleyen işlemleri kontrol et.'});throw error;}).finally(()=>{running.delete(key);window.dispatchEvent(new Event(syncEvent));});
+  activity.set(key,{busy:false,message:result.sent+ui(" işlem gönderildi; "," operations sent · ")+result.rejected+' yeni ret; '+result.received+ui(" alınan/birleşen kayıt; "," received or merged · ")+result.conflicts+ui(" çakışma. Son kontrol: "," conflicts. Last check ")+new Date().toLocaleTimeString('tr-TR')});return result;
+ },error=>{activity.set(key,{busy:false,message:error instanceof Error?error.message:ui("Gönderim durdu. Ayarlar → Veri ve yedekler bölümünden bekleyen işlemleri kontrol et.","Upload stopped. Check pending actions under Settings → Data and backups.")});throw error;}).finally(()=>{running.delete(key);window.dispatchEvent(new Event(syncEvent));});
  running.set(key,job);return job;
 }
 async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:boolean,receiveOnly:boolean):Promise<SyncReport>{
  const active=async(kind?:'send'|'receive')=>{
-  if(globalThis.navigator?.onLine===false)throw new Error('Çevrimdışısın. Kayıtlar cihazında korunuyor.');
-  if(signal.aborted)throw new Error('Gönderim durduruldu; bekleyen işlemler korunuyor.');
+  if(globalThis.navigator?.onLine===false)throw new Error(ui("Çevrimdışısın. Kayıtlar cihazında korunuyor.","Offline. Data is safe on this device."));
+  if(signal.aborted)throw new Error(ui("Gönderim durduruldu; bekleyen işlemler korunuyor.","Upload stopped. Pending operations kept."));
   const state=await native<SyncStatus>('sync_status',{owner});
-  if(state.paused)throw new Error('Yedekten dönüş sonrası önce uzlaştırmayı tamamla.');
-  if(automatic&&((kind==='send'&&!state.enabled)||(kind==='receive'&&!state.receiving)||(!state.enabled&&!state.receiving)))throw new Error('Otomatik gönderim kapatıldı.');
+  if(state.paused)throw new Error(ui("Yedekten dönüş sonrası önce uzlaştırmayı tamamla.","Finish reconciliation after restoring."));
+  if(automatic&&((kind==='send'&&!state.enabled)||(kind==='receive'&&!state.receiving)||(!state.enabled&&!state.receiving)))throw new Error(ui("Otomatik gönderim kapatıldı.","Automatic upload disabled."));
   return state;
  };
  const initial=await active();
@@ -112,13 +113,13 @@ async function perform(owner:TaskOwner,signal:AbortSignal,key:string,automatic:b
 export async function downloadCloud(owner:TaskOwner,signal:AbortSignal,onProgress?:(count:number)=>void,maxPages=Infinity){
  let current=await native<{cursor:string}>('inbox_status',{owner});let count=0;
  for(let pages=1;;pages++){
-  if(signal.aborted)throw new Error('İndirme durduruldu. Alınan sayfalar korunuyor.');
+  if(signal.aborted)throw new Error(ui("İndirme durduruldu. Alınan sayfalar korunuyor.","Download stopped. Received pages kept."));
   const page=await loginStore.readChanges(owner,current.cursor,signal);
-  if(signal.aborted)throw new Error('İndirme durduruldu.');
+  if(signal.aborted)throw new Error(ui("İndirme durduruldu.","Download stopped."));
   const previous=current.cursor;
   current=await native<{cursor:string}>('inbox_stage',{owner,expected:current.cursor,page});
   const summary=page as {items:unknown[];hasMore:boolean};count+=summary.items.length;onProgress?.(count);
-  if(summary.hasMore&&current.cursor===previous)throw new Error('Eşitleme ilerlemedi. Son kontrol noktası korunuyor.');
+  if(summary.hasMore&&current.cursor===previous)throw new Error(ui("Eşitleme ilerlemedi. Son kontrol noktası korunuyor.","Sync stalled. Last checkpoint kept."));
   if(!summary.hasMore||pages>=maxPages)return {more:summary.hasMore,cursor:current.cursor};
  }
 }

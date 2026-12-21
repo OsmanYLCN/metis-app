@@ -247,3 +247,32 @@ test('language, keyboard help and reading preferences work across window sizes',
   }
   expect(errors).toEqual([]);
 });
+
+test.describe('scaled Windows layout',()=>{
+  test.use({viewport:{width:612,height:340},deviceScaleFactor:2,reducedMotion:'reduce'});
+  test('sign-in, larger text and keyboard help fit a short window',async ({page})=>{
+    await page.addInitScript(()=>localStorage.setItem('metis.ui.language','en'));
+    await fixtures(page);
+    expect(await page.evaluate(()=>window.devicePixelRatio)).toBe(2);
+    await expect(page.locator('.auth-brand')).toHaveCSS('animation-name','none');
+    await expect(page.locator('.login-language')).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(612);
+    await page.getByLabel('Email',{exact:true}).fill('test@example.test');
+    await page.getByLabel('Password',{exact:true}).fill('fake-test-password');
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.locator('main h1').first()).toContainText('Deniz');
+    await page.locator('#primary-sidebar').getByRole('button',{name:'Settings',exact:true}).click();
+    await page.locator('.preferences > .pref-tabs').getByText('Appearance',{exact:true}).click();
+    await page.getByLabel('Content size',{exact:true}).selectOption('120');
+    await page.keyboard.press('F1');
+    const help=page.locator('.help-dialog');
+    await expect(help.getByRole('searchbox')).toBeFocused();
+    await expect(help.getByRole('searchbox')).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(help).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>Math.max(...['html','.main-layout','.topbar','main'].map(s=>{
+      const el=document.querySelector(s)!;
+      return el.scrollWidth-el.clientWidth;
+    })))).toBeLessThanOrEqual(1);
+  });
+});

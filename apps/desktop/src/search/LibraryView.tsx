@@ -120,7 +120,7 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
     }
     if(!alive.current)return;
     setBusy(false);show('');setSelected(failed);
-    if(failed.length)notifyError((items.length-failed.length)+ui(" kayıt güncellendi. "," items updated. ")+failed.length+' kayıt değişmiş veya işlem engellenmiş olabilir. Seçili kayıtları kontrol et.');
+    if(failed.length)notifyError((items.length-failed.length)+ui(" kayıt güncellendi. "," items updated. ")+failed.length+ui(" kayıt değişmiş veya işlem engellenmiş olabilir. Seçili kayıtları kontrol et."," items may have changed or been blocked. Check selected items."));
     else {notify(items.length+ui(" kayıt güncellendi."," items updated."));if(edit.type==='untag'&&label===edit.value)setLabel('')}
     refresh();
   }
@@ -153,7 +153,7 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
     {tab==='recent'&&prefs.recent.length>0&&<button className="text-button" onClick={()=>{
       try{setPrefs(update(owner,p=>{p.recent=[]}));reset()}catch{notifyError(ui("Geçmiş temizlenemedi.","Could not clear history."))}
     }}><History size={15}/>{ui("Görüntüleme geçmişini temizle","Clear viewing history")}</button>}
-    {error||searchError?<p role="alert">{error||'Arama tamamlanamadı. Yeniden dene.'}</p>:invalid?<p role="alert">{ui("Tarih aralığını kontrol et.","Check date range.")}</p>:waiting?<p role="status">{ui("Kayıtlar aranıyor…","Searching records…")}</p>:!shown.length?
+    {error||searchError?<p role="alert">{error||ui("Arama tamamlanamadı. Yeniden dene.","Search failed. Try again.")}</p>:invalid?<p role="alert">{ui("Tarih aralığını kontrol et.","Check date range.")}</p>:waiting?<p role="status">{ui("Kayıtlar aranıyor…","Searching records…")}</p>:!shown.length?
       <p className="lib-empty">{criteria.query||criteria.kind!=='all'||label||criteria.from||criteria.to?ui("Bu filtrelerle eşleşen kayıt yok.","No matches for these filters."):tab==='stars'?ui("Bir kaydı favorilere eklemek için yıldızı seç.","Select the star to add an item to favorites."):tab==='pins'?ui("Üstte tutmak istediğin kayıtları iğneyle sabitle.","Pin items to keep them at the top."):tab==='recent'?ui("Açtığın kayıtlar burada görünecek.","Items you open will appear here."):ui("Bu bölümde henüz kayıt yok.","No records here yet.")}</p>:
     <>
       <div className="lib-line lib-selection">
@@ -174,7 +174,7 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
       </div>
 
       {chosen.some(r=>r.kind==='automation')&&<small>{ui("Çöpten geri yüklenen otomasyonlar kapalı kalır.","Restored automations stay off.")}</small>}
-      {chosen.length>0&&live&&!chosen.every(canTrash)&&<small>Bu seçimdeki bazı kayıtlar için geri alınabilir silme yok. Silme işlemi kapalı.</small>}
+      {chosen.length>0&&live&&!chosen.every(canTrash)&&<small>{ui("Bu seçimdeki bazı kayıtlar için geri alınabilir silme yok. Silme işlemi kapalı.","Delete disabled. Some selected items cannot be restored after deletion.")}</small>}
       {chosen.length>0&&tool&&<div className="lib-editor">
         {tool==='tag'&&<form className="lib-line" onSubmit={e=>{e.preventDefault();if(value.trim())void apply({type:'tag',value:value.trim()})}}>
           <input aria-label={ui("Etiket adı","Tag name")} placeholder={ui("Etiket adı","Tag name")} maxLength={40} list="lib-tags" autoFocus value={value} onChange={e=>setValue(e.target.value)}/>
@@ -233,9 +233,9 @@ export default function LibraryView({owner,layout,change,navigate}:Props){
       </div>}
     </>}
     <details className="lib-help"><summary>{ui("Kayıtlarım nasıl düzenlenir?","How do I organize my records?")}</summary>
-      <p>Notları koleksiyonlara, görevleri projelere, dosyaları klasörlere taşıyabilirsin. Aynı türü seçtiğinde taşıma açılır. Çöp kutusu kalıcı silme yapmaz.</p>
-      <p>Not, görev ve proje etiketleri, not sabitleri ve desteklenen görev ve proje bağlantıları kaydın parçasıdır. Diğer etiket, sabit ve bağlantılar ile favoriler, son görüntülenenler ve kayıtlı aramalar bu cihazda hesabına özel tutulur.</p>
-      <p>Aramalar metni, türü ve tarih aralığını kaydeder. Etiket ve görünüm seçimleri ayrı çalışır.</p>
+      <p>{ui("Notları koleksiyonlara, görevleri projelere, dosyaları klasörlere taşıyabilirsin. Aynı türü seçtiğinde taşıma açılır. Çöp kutusu kalıcı silme yapmaz.","Select one type to move notes to collections, tasks to projects or files to folders. Trash keeps items recoverable.")}</p>
+      <p>{ui("Not, görev ve proje etiketleri, not sabitleri ve desteklenen görev ve proje bağlantıları kaydın parçasıdır. Diğer etiket, sabit ve bağlantılar ile favoriler, son görüntülenenler ve kayıtlı aramalar bu cihazda hesabına özel tutulur.","Note, task and project tags, note pins and supported task and project links stay with their records. Other tags, pins and links, favorites, recent items and saved searches stay local to your account.")}</p>
+      <p>{ui("Aramalar metni, türü ve tarih aralığını kaydeder. Etiket ve görünüm seçimleri ayrı çalışır.","Searches save text, type and date range. Tags and views are separate.")}</p>
     </details>
     </fieldset>
   </section>

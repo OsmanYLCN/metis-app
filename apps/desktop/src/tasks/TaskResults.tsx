@@ -35,7 +35,7 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
       {pick(task)}<label className="task-check">
         <input type="checkbox" checked={task.completed}
           disabled={locked||phase==='pendingRename'||phase==='pendingDelete'||phase==='conflict'}
-          onChange={()=>onToggle(task)} aria-label={task.title+(task.completed?': yeniden aç':': tamamla')}/>
+          onChange={()=>onToggle(task)} aria-label={task.title+(task.completed?ui(": yeniden aç",": reopen"):': tamamla')}/>
         <Check size={13} strokeWidth={3}/>
       </label>
       <button className="task-open" disabled={locked} title={ui("Ayrıntıları aç","Open details")} onClick={()=>onOpen(task)}>{task.title}</button>
@@ -43,14 +43,14 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
         {task.planning.group&&<small>{task.planning.group}</small>}
         {!task.completed&&(task.planning.status||task.planning.stage!=='todo')&&<small>{task.planning?.status||laneLabel(stageName(task))}</small>}
         {task.planning.steps>0&&<small>✓ {task.planning.done}/{task.planning.steps}</small>}
-        {task.planning.minutes>0&&<small>{task.planning.minutes} dk</small>}
-        {task.planning.files>0&&<small>{task.planning.files} ek</small>}
+        {task.planning.minutes>0&&<small>{task.planning.minutes} {ui("dk","min")}</small>}
+        {task.planning.files>0&&<small>{task.planning.files} {ui("ek","attachments")}</small>}
       </span>}
-      {phase==='conflict'&&<span className="small-tag">Çakışma</span>}
+      {phase==='conflict'&&<span className="small-tag">{ui("Çakışma","Conflict")}</span>}
     </div>;
   }
   function project(task:Task) {
-    const text = task.projectId && (projectNames.get(task.projectId) || 'Bağlı proje');
+    const text = task.projectId && (projectNames.get(task.projectId) || ui("Bağlı proje","Linked project"));
     return text ? <span className="task-project" title={text}>{text}</span> : null;
   }
   function date(task:Task) {
@@ -82,13 +82,13 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
       <section key={day}>
         <details open>
           <summary><ChevronRight size={15}/>
-            {day===today?ui("Bugün · ","Today · "):day===tomorrow?'Yarın · ':''}
+            {day===today?ui("Bugün · ","Today · "):day===tomorrow?ui("Yarın · ","Tomorrow · "):''}
             {day?longDate.format(new Date(day+'T12:00:00')):ui("Tarihsiz","No date")}
             <small>{items.length}</small>
           </summary>
           <ul className="task-lines">{items.map(row)}</ul>
         </details>
-        <button className="icon-button" title={ui("Görev ekle","Add task")} aria-label={(day||'Tarihsiz')+' için görev ekle'}
+        <button className="icon-button" title={ui("Görev ekle","Add task")} aria-label={(day||'Tarihsiz')+ui(" için görev ekle"," add task")}
           disabled={locked} onClick={()=>onNew(day)}><Plus size={16}/></button>
       </section>
     )}</div>;
@@ -104,9 +104,9 @@ export function TaskResults({pick,layout,tasks,projects,cloud,today,tomorrow,loc
         </button>
       </th>;
     }
-    return <div className="task-sheet"><table aria-label="Görev tablosu">
+    return <div className="task-sheet"><table aria-label={ui("Görev tablosu","Task table")}>
       <thead><tr><th scope="col">{ui("Görev","Task")}</th><th scope="col">{ui("Proje","Project")}</th>{heading(ui("Son tarih","Due date"),'due','latestDue')}
-        {heading(ui("Öncelik","Priority"),'priority')}{heading('Eklenme','newest','oldest')}<th scope="col" aria-label={ui("İşlemler","Transactions")}/></tr></thead>
+        {heading(ui("Öncelik","Priority"),'priority')}{heading(ui("Eklenme","Created"),'newest','oldest')}<th scope="col" aria-label={ui("İşlemler","Transactions")}/></tr></thead>
       <tbody>{tasks.map(task=>{
         const form=editor(task);
         return <Fragment key={task.id}>

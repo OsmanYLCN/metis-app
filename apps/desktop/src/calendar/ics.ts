@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {defaultPlan,type Recurrence} from '../planning/client';
 import {iso,local,moveDate} from './calendarModel';
 import type {CalendarEvent,EventDraft} from './client';
@@ -86,6 +87,6 @@ export function readICS(input:string){
  return {drafts,skipped:blocks.length-drafts.length};
 }
 export const providers=[
- {name:'Google Takvim',format:'text/calendar',import:readICS,export:writeICS},
+ {name:ui("Google Takvim","Google Calendar"),format:'text/calendar',import:readICS,export:writeICS},
  {name:'Outlook',format:'text/calendar',import:(text:string)=>readICS(text.replace(/^(DTSTART|DTEND);TZID="?Turkey Standard Time"?:/gmi,'$1;TZID=Europe/Istanbul:')),export:writeICS}
 ];

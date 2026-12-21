@@ -1,7 +1,10 @@
+import {ui,language} from '../ui/language';
 import {zipSync,unzipSync,strFromU8,strToU8} from 'fflate';
 import {amountText,cents,type Entry} from './money';
-export const columns=['Tarih','Tür','Başlık','Kategori','Tutar'];
-export const fields=(p:Entry)=>[p.entryDate,p.direction==='income'?'Gelir':'Gider',p.title,p.category,amountText(p.amountCents)];
+const trHeaders=['Tarih','Tür','Başlık','Kategori','Tutar'];
+const enHeaders=['Date','Type','Title','Category','Amount'];
+export const columns=language==='en'?enHeaders:trHeaders;
+export const fields=(p:Entry)=>[p.entryDate,p.direction==='income'?ui('Gelir','Income'):ui('Gider','Expense'),p.title,p.category,amountText(p.amountCents)];
 export function csv(rows:string[][]){
   return '\ufeff'+rows.map(row=>row.map((s,i)=>{
     const safe=/^\s*[=+\-@]/.test(s)?"'"+s:s;
@@ -22,7 +25,7 @@ export function parseCsv(raw:string){
       if(c==='\n'){if(row.some(Boolean))rows.push(row);row=[]}
     }else field+=c;
   }
-  if(quoted)throw Error('CSV tırnakları kapanmamış.');
+  if(quoted)throw Error(ui("CSV tırnakları kapanmamış.","Unclosed CSV quote."));
   return rows;
 }
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -45,14 +48,14 @@ export function readSheet(bytes:Uint8Array){
   const parts=unzipSync(bytes,{filter:f=>{
     if(f.name!==strings&&f.name!==sheet)return false;
     size+=f.originalSize;
-    if(size>4000000)throw Error('Çalışma sayfası çok büyük.');
+    if(size>4000000)throw Error(ui("Çalışma sayfası çok büyük.","Worksheet too large."));
     return true;
   }});
   function xml(key:string){
     const raw=strFromU8(parts[key]);
     if(/<!DOCTYPE/i.test(raw))throw Error();
     const doc=new DOMParser().parseFromString(raw,'application/xml');
-    if(doc.querySelector('parsererror, f'))throw Error('Formülleri değer olarak yapıştır.');
+    if(doc.querySelector('parsererror, f'))throw Error(ui("Formülleri değer olarak yapıştır.","Paste formulas as values."));
     return doc;
   }
   const shared=parts[strings]?Array.from(xml(strings).querySelectorAll('si'),s=>s.textContent??''):[];
@@ -61,7 +64,7 @@ export function readSheet(bytes:Uint8Array){
     for(const c of r.querySelectorAll('c')){
       const ref=c.getAttribute('r')??'';
       const v=c.querySelector('v')?.textContent??'';
-      if(!/^[A-E]\d+$/.test(ref)){if(c.textContent)throw Error('Şablonda beş sütun bulunmalı.');continue}
+      if(!/^[A-E]\d+$/.test(ref)){if(c.textContent)throw Error(ui("Şablonda beş sütun bulunmalı.","Expected five columns."));continue}
       const type=c.getAttribute('t');
       let value=type==='s'?shared[Number(v)]:type==='inlineStr'?c.textContent:v;
       if(ref.startsWith('A')&&value&&/^\d{1,7}$/.test(value)&&!type?.includes('s'))value=new Date((+value-25569)*86400000).toISOString().slice(0,10);
@@ -71,21 +74,21 @@ export function readSheet(bytes:Uint8Array){
   }).filter(row=>row.some(Boolean));
 }
 export function entries(rows:string[][],existing:Entry[]){
-  if(rows[0]?.join('|')!==columns.join('|'))throw Error('Sütunlar örnek dosyayla aynı olmalı.');
-  if(rows.length<2||rows.length>501)throw Error('Bir seferde 1–500 satır seç.');
+  if(![trHeaders,enHeaders].some(header=>rows[0]?.join('|')===header.join('|')))throw Error(ui("Sütunlar örnek dosyayla aynı olmalı.","Columns must match the sample."));
+  if(rows.length<2||rows.length>501)throw Error(ui("Bir seferde 1–500 satır seç.","Choose 1–500 rows."));
   const seen=new Set(existing.map(p=>JSON.stringify(fields(p))));
   const items:Entry[]=[];
   rows.slice(1).forEach((row,i)=>{
     try{
       const [entryDate,kind,title,category,amount]=row.map(s=>s.trim());
       if(row.length!==5||!title||!category||[...title].length>200||[...category].length>60||/[\u0000-\u001f]/.test(title+category)
-        ||!['Gelir','Gider'].includes(kind)||!/^\d{4}-\d\d-\d\d$/.test(entryDate)||entryDate<'1900-01-01'||entryDate>'9996-12-31'
+        ||!['Gelir','Gider','Income','Expense'].includes(kind)||!/^\d{4}-\d\d-\d\d$/.test(entryDate)||entryDate<'1900-01-01'||entryDate>'9996-12-31'
         ||new Date(entryDate).toISOString().slice(0,10)!==entryDate)throw Error();
-      const p:Entry={title,entryDate,category,amountCents:cents(amount),direction:kind==='Gelir'?'income':'expense',
+      const p:Entry={title,entryDate,category,amountCents:cents(amount),direction:kind==='Gelir'||kind==='Income'?'income':'expense',
         currency:'TRY',book:{accountId:null,memo:'',voided:false,reason:''}};
       const key=JSON.stringify(fields(p));
       if(!seen.has(key)){items.push(p);seen.add(key)}
-    }catch{throw Error('Satır '+(i+2)+' geçersiz. Tarih, tür, başlık, kategori ve tutarı kontrol et.')}
+    }catch{throw Error(ui("Satır ","Row ")+(i+2)+ui(" geçersiz. Tarih, tür, başlık, kategori ve tutarı kontrol et."," invalid. Check date, type, title, category and amount."))}
   });
   return {items,duplicates:rows.length-1-items.length};
 }

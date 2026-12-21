@@ -12,20 +12,20 @@ export function converted(units:number,currency:Currency,raw:string){
   if(currency==='TRY')return {amount:units,fx:undefined};
   const text=raw.trim().replace(',','.');
   const rate=Math.round(Number(text)*10000);
-  if(!/^\d+(\.\d{1,4})?$/.test(text)||rate<1||rate>1e9)throw Error('Kuru en fazla dört ondalık basamakla gir.');
+  if(!/^\d+(\.\d{1,4})?$/.test(text)||rate<1||rate>1e9)throw Error(ui("Kuru en fazla dört ondalık basamakla gir.","Use up to four decimal places."));
   const amount=Number((BigInt(units)*BigInt(rate)+5000n)/10000n);
-  if(amount<1||amount>999999999999)throw Error('TL karşılığını kontrol et.');
+  if(amount<1||amount>999999999999)throw Error(ui("TL karşılığını kontrol et.","Check TRY equivalent."));
   return {amount,fx:{units,currency,rate}};
 }
 export function progress(t:Track,date:string){
   return t.entries.reduce((n,e)=>n+(e.date<=date?e.amount:0),0);
 }
 export function checkTrack(t:Track){
-  if(!t.title||(t.kind!=='saving'&&!t.person))throw Error('Ad alanlarını doldur.');
-  if(t.due<t.start)throw Error('Vade başlangıçtan önce olamaz.');
+  if(!t.title||(t.kind!=='saving'&&!t.person))throw Error(ui("Ad alanlarını doldur.","Fill in the name fields."));
+  if(t.due<t.start)throw Error(ui("Vade başlangıçtan önce olamaz.","Due date cannot precede start."));
   let n=0;
   for(const e of t.entries){
     n+=e.amount;
-    if(e.date<t.start||n<0||n>t.amount)throw Error('Hareket tarihini ve tutarını kontrol et. Bakiye sıfır ile toplam tutar arasında kalmalı.');
+    if(e.date<t.start||n<0||n>t.amount)throw Error(ui("Hareket tarihini ve tutarını kontrol et. Bakiye sıfır ile toplam tutar arasında kalmalı.","Check date and amount. Balance must stay between zero and total."));
   }
 }

@@ -11,7 +11,7 @@ const commands=[
  [ui("Büyük başlık","Heading"),Heading1,'# '],['Alt başlık',Heading2,'## '],[ui("Küçük başlık","Subheading"),Heading3,'### '],
  [ui("Yapılacaklar","To-do list"),CheckSquare,'- [ ] '],[ui("Madde listesi","Bullet list"),List,'- '],[ui("Numaralı liste","Numbered list"),ListOrdered,'1. '],
  [ui("Alıntı","Quote"),Quote,'> '],[ui("Kod bloğu","Code block"),Code,'\x60\x60\x60\n\n\x60\x60\x60'],[ui("Tablo","Table"),Table2,'| Konu | Durum |\n| --- | --- |\n|  |  |'],
- [ui("Katlanabilir bölüm","Collapsible section"),ChevronRight,':::details Ayrıntılar\n\n:::'],[ui("Ayırıcı","Divider"),Minus,'---'],
+ [ui("Katlanabilir bölüm","Collapsible section"),ChevronRight,ui(":::details Ayrıntılar\n\n:::",":::details Details\n\n:::")],[ui("Ayırıcı","Divider"),Minus,'---'],
  [ui("Görsel","Image"),Image,'image'],[ui("Dosya","File"),Paperclip,'file'],[ui("Bağlantı","Link"),Link2,'url']
 ] as const;
 const formats=[

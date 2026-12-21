@@ -110,3 +110,12 @@ it('changes recurring costs prospectively without extending their term',()=>{
   p.rules=changeSeries(rule,{...rule,date:'2026-02-28',amount:1000},'2026-02','new');
   expect(forecast(p,[],'2026-02-01').rows.slice(0,5).map(r=>r.daily)).toEqual([2500,1000,0,1000,0]);
 });
+
+it('recognizes both languages in a single ledger without duplicating salary',()=>{
+  const plan=newPlan('2026-01');
+  plan.salaries={'2026-01':3000};
+  const ledger:LedgerRow[]=['SALARY','Kira','Bills','FIXED EXPENSE'].map((category,i)=>({
+    kind:'finance',id:String(i),schedule:[],payload:{title:'Test',category,direction:i?'expense':'income',amountCents:i?100:2000,entryDate:'2026-01-01',currency:'TRY',book}
+  }));
+  expect(forecast(plan,ledger,'2026-01-01').rows[0]).toMatchObject({income:2000,fixed:300,daily:0,actualSalary:true});
+});

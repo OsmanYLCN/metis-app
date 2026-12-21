@@ -20,3 +20,8 @@ it('never includes prior turns when history starts hidden',()=>{
   vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({hideHistory:true,withHistory:true})});
   expect(preferences(owner).withHistory).toBe(false);
 });
+
+it('understands English searches across week and year boundaries',()=>{
+  expect(interpret('Show my tasks next week','note','2026-12-31')).toEqual({kind:'task',from:'2027-01-04',to:'2027-01-10',query:''});
+  expect(interpret('Find notes about Metis yesterday','task','2026-03-01')).toEqual({kind:'note',from:'2026-02-28',to:'2026-02-28',query:'metis'});
+});

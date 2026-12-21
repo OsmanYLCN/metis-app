@@ -72,7 +72,7 @@ export function CalendarEditor({owner,editor,close,updated,onTask,settings,assig
   async function save(){
     if(!draft.title.trim()||busy||deleting)return;
     if(moving&&series&&occurrence){
-      if(!move||dirty){setError('Tek tarihi taşımak için seri değişikliklerini geri al ve yeni tarihi seç.');return}
+      if(!move||dirty){setError(ui("Tek tarihi taşımak için seri değişikliklerini geri al ve yeni tarihi seç.","To move one date, undo series changes and select the new date."));return}
       changeOccurrence(false);return;
     }
     if(end&&start&&end<=start){setError(ui("Bitiş saati başlangıçtan sonra olmalı.","End time must be after start time."));return}

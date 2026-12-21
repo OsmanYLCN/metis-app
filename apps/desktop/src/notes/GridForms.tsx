@@ -40,7 +40,7 @@ export function FieldForm({grid,initial,save,close}:Props&{initial:Field}){
      if(!f||f.id===field.id||!['formula','number','check','date','rollup'].includes(f.kind))throw Error(ui("Alanı kontrol et · ","Check field · ")+key);
      return 1;
     });
-   }catch(e){if((e as Error).message!=='Sıfıra bölme')return fail((e as Error).message)}
+   }catch(e){if((e as Error).message!==ui("Sıfıra bölme","Division by zero"))return fail((e as Error).message)}
   }
   const next={...field,name};
   const fields=existing?grid.fields.map(f=>f.id===field.id?next:f.kind==='formula'?{...f,config:f.config.replaceAll('['+initial.name+']','['+name+']')}:f):[...grid.fields,next];
@@ -54,7 +54,7 @@ export function FieldForm({grid,initial,save,close}:Props&{initial:Field}){
   <label>{ui("Alan adı","Field name")}<input autoFocus required maxLength={48} value={field.name} onChange={e=>set({...field,name:e.target.value})}/></label>
   <label>{ui("Alan türü","Field type")}<select disabled={existing} value={field.kind} onChange={e=>set({...field,kind:e.target.value as Field['kind'],config:''})}>
    {Object.entries(kinds).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-  {field.kind==='select'&&<label>{ui("Seçenekler","Options")}<input required placeholder="Planlandı, Başladı, Bitti" value={field.config} onChange={e=>set({...field,config:e.target.value})}/></label>}
+  {field.kind==='select'&&<label>{ui("Seçenekler","Options")}<input required placeholder={ui("Planlandı, Başladı, Bitti","Planned, Started, Done")} value={field.config} onChange={e=>set({...field,config:e.target.value})}/></label>}
   {field.kind==='rollup'&&<>
    <label>{ui("İlişki alanı","Relation field")}<select required value={field.config.split(':')[0]} onChange={e=>set({...field,config:e.target.value})}>
     <option value="">{ui("Seç","Choose")}</option>{grid.fields.filter(c=>c.kind==='relation').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -63,8 +63,8 @@ export function FieldForm({grid,initial,save,close}:Props&{initial:Field}){
    <small>{ui("Seçtiğin ilişki alanıyla bu kayda bağlanan satırları hesaplar.","Calculates rows linked to this item by the selected relation.")}</small>
   </>}
   {field.kind==='formula'&&<>
-   <label>{ui("Formül","Formula")}<input maxLength={250} required placeholder="[Adet] * [Fiyat]" value={field.config} onChange={e=>set({...field,config:e.target.value})}/></label>
-   <small>+ − * / ve parantez kullan. İki tarihin farkı gün sayısıdır. İşaretli onay 1, boş sayı 0 sayılır.</small>
+   <label>{ui("Formül","Formula")}<input maxLength={250} required placeholder={ui("[Adet] * [Fiyat]","[Quantity] * [Price]")} value={field.config} onChange={e=>set({...field,config:e.target.value})}/></label>
+   <small>{ui("+ − * / ve parantez kullan. İki tarihin farkı gün sayısıdır. İşaretli onay 1, boş sayı 0 sayılır.","Use + − * / and parentheses. Subtract dates for days. A checked box counts as 1 and a blank number as 0.")}</small>
    <div>{grid.fields.filter(f=>f.id!==field.id&&['number','date','check','rollup','formula'].includes(f.kind)).map(f=><button key={f.id} type="button" className="text-button" onClick={()=>set({...field,config:field.config+'['+f.name+']'})}>{f.name}</button>)}</div></>}
   {existing&&!first&&(used.length?<small>{ui("Bağımlı alanlar ·","Dependent fields ·")} {used.map(f=>f.name).join(', ')}</small>:
    <button type="button" className="text-button" onClick={()=>remove?drop():ask(true)}>{remove?ui("Alanı ve tüm değerlerini silmeyi onayla","Confirm deletion of the field and all its values"):ui("Alanı sil","Delete field")}</button>)}

@@ -77,14 +77,15 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 - [x] **I1 · Pre 0.98.0** Açılış, RAM ve işlemci, büyük listeler, veri sorguları, ağ istekleri, önbellek, arka plan işleri, büyük dosyalar, çökme kurtarma ve veri koruması.
   - [Ölçümler ve kurtarma](performance.md) · Hedefli yerel kontroller tamamlandı. Kurulu Windows sürümünde kaynak kullanımı ve kesinti denemeleri J2’de.
-- [ ] **I2 · Pre 0.99.0** Tüm ekranlar, çözünürlükler, Windows ölçeği, temalar, klavye ve erişilebilirlik, boş ve yüklenme durumları. Türkçe metinler, İngilizce, yardım, ipuçları ve son kullanıcı geri bildirimleri.
+- [x] **I2 · Pre 0.99.1** Tüm ekranlar, çözünürlükler, Windows ölçeği, temalar, klavye ve erişilebilirlik, boş ve yüklenme durumları. Türkçe metinler, İngilizce, yardım, ipuçları ve son kullanıcı geri bildirimleri.
   - [x] [Görünüm, dil ve yardım](usage.md) · Dar pencere, klavye, kontrast, yüklenme ve boş görünüm düzenlemeleri, İngilizce ön izleme, sayfaya özel yardım ve kullanıcı denetimli geri bildirim metni.
-  - [ ] İngilizce ön izlemeyi tamamla. Özellikle gelişmiş finans, asistan, veri kurtarma, otomasyon ve yerel hizmetlerden gelen hata metinlerini gözden geçir. Gerçek kullanıcı geri bildirimleri ve kurulu Windows üzerinde farklı ekran ölçekleri ile ekran okuyucu denemeleri yayın kontrolünde bekliyor.
+  - [x] Gelişmiş finans, asistan, veri kurtarma, otomasyon ve hata metinlerinde İngilizce desteği genişletildi. İki dilde hızlı ekleme, finans aktarımı ve not formülleri kontrol edildi. Küçük pencerede 2× piksel yoğunluğu, %120 metin boyutu ve azaltılmış hareketle giriş ve klavye yardımı denendi.
 
 ## J · 1.0.0 · Dağıtım ve yayın
 
 - [ ] **J1** Windows kurulumu, kısayollar, kaldırma, güncelleme kontrolü, otomatik ve imzalı güncellemeler, sürüm notları, uygulama imzalama seçenekleri, veri koruması ve bağımlılıklar.
 - [ ] **J2** Sunucu, veritabanı ve dosya deposu, bakım ve yedek, hata ve maliyet takibi. İki fiziksel cihaz, temiz Windows kurulumu, hesap ayrımı, bağlantı kesintisi ve kabul testleri. Güncel README, rehber ve tanıtım görselleri.
+  - [ ] İngilizce ön izlemede kalan Windows bildirimlerini, hizmet hatalarını ve sabit onay ifadelerini gözden geçir. Kurulu uygulamada %125, %150 ve %200 ekran ölçeklerini ve ekran okuyucuyu dene. Gerçek kullanıcı geri bildirimlerini değerlendir.
 - [ ] Gerekirse üçüncü turda cihaz testlerinde bulunan sorunların giderilmesi.
 
 ## Her teslimde

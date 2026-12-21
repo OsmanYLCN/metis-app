@@ -11,7 +11,7 @@ async function invoke(owner:TaskOwner,op:Action,args:object={}){
   try{return await window.__TAURI__!.core.invoke('device_lock',{owner,op,...args}) as Policy|null}
   catch(e){
     const errors:Record<string,string>={pin:ui("PIN yanlış.","Incorrect PIN."),wait:ui("Çok fazla deneme. Biraz bekleyip tekrar dene.","Too many attempts. Wait a moment and try again."),hello:ui("Windows Hello doğrulanamadı. Windows oturum açma seçeneklerini kontrol et.","Windows Hello failed. Check your Windows sign-in options."),invalid:'6–12 haneli bir PIN belirle.',busy:ui("Bir doğrulama sürüyor.","Verification in progress.")};
-    throw Error(errors[String(e)]??'Kilit bilgisi okunamadı. Oturumunu kontrol et.');
+    throw Error(errors[String(e)]??ui("Kilit bilgisi okunamadı. Oturumunu kontrol et.","Cannot read lock details. Check your session."));
   }
 }
 type Control={policy:Policy|null;lock:()=>void;save:(remove:boolean,args:object)=>Promise<void>};
@@ -111,7 +111,7 @@ export function LockSettings(){
    }}>
     <fieldset disabled={busy}>
      {policy&&<label>{ui("Geçerli PIN","Current PIN")}<input name="pin" required type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{6,12}"/></label>}
-     <label>{ui("Yeni PIN · 6–12 rakam","New PIN · 6–12 digits")} {policy&&'(değişmeyecekse boş bırak)'}<input type="password" name="newPin" required={!policy} autoComplete="off" inputMode="numeric" pattern="[0-9]{6,12}" maxLength={12}/></label>
+     <label>{ui("Yeni PIN · 6–12 rakam","New PIN · 6–12 digits")} {policy&&ui("(değişmeyecekse boş bırak)","(leave blank to keep)")}<input type="password" name="newPin" required={!policy} autoComplete="off" inputMode="numeric" pattern="[0-9]{6,12}" maxLength={12}/></label>
      <label>{ui("PIN tekrarı","Confirm PIN")}<input type="password" name="again" required={!policy} autoComplete="off" inputMode="numeric" maxLength={12}/></label>
      <label>{ui("Hareketsiz kalınca kilitle","Lock after inactivity")}<select name="minutes" defaultValue={policy?.minutes??5}>{[1,5,10,15,30,60].map(n=><option key={n} value={n}>{n} {ui("dakika","minutes")}</option>)}</select></label>
      <label className="workspace-check"><input type="checkbox" name="hello" defaultChecked={policy?.hello}/>{ui("Windows Hello ile de aç","Allow Windows Hello")}</label>

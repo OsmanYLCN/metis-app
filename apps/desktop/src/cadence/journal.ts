@@ -90,7 +90,7 @@ export function useJournal(owner:TaskOwner,year:number|null){
       const result=v as Data;
       if(!Array.isArray(result?.rows)||year&&!result.activity)throw Error();
       set(result);
-    }).catch(()=>{if(current===generation.current)fail('Takip kayıtları okunamadı.')});
+    }).catch(()=>{if(current===generation.current)fail(ui("Takip kayıtları okunamadı.","Could not load trackers."))});
     return ()=>{generation.current++};
   },[owner.userId,owner.projectRef,year,nonce]);
   async function save(id:string,payload:Payload|null){
@@ -103,7 +103,7 @@ export function useJournal(owner:TaskOwner,year:number|null){
       if(current!==generation.current)return false;
       set(next);fail('');return true;
     }catch(e){
-      const message=e==='conflict'?'Kayıt değişti. Yenile ve tekrar dene.':'Kaydedilemedi. Tarihi ve değerleri kontrol et.';
+      const message=e==='conflict'?ui("Kayıt değişti. Yenile ve tekrar dene.","Record changed. Refresh and retry."):ui("Kaydedilemedi. Tarihi ve değerleri kontrol et.","Could not save. Check date and values.");
       fail(message);notifyError(message);return false;
     }finally{guard.current=false;lock(false)}
   }

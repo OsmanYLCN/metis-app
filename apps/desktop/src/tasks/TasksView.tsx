@@ -1,4 +1,4 @@
-import {ui} from '../ui/language';
+import {language,ui} from '../ui/language';
 import {TaskVisuals} from './TaskVisuals';
 import {TaskActions} from './TaskActions';
 import {lanes,mutate,readSet,stageName,writeSet,type Mutation,type SavedView,type Template} from './planner';
@@ -280,7 +280,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   const latestToggle=useRef(toggle);
   latestToggle.current=toggle;
   async function toggle(task: Task,undo=false) {
-    if (inFlight.current||action){if(undo)notifyError('Mevcut işlemi bitirdikten sonra görev durumunu değiştirebilirsin.');return}
+    if (inFlight.current||action){if(undo)notifyError(ui("Mevcut işlemi bitirdikten sonra görev durumunu değiştirebilirsin.","Finish the current action before changing status."));return}
     const attempt = ++request.current;
     inFlight.current = true; setBusy(true); setWriting(true); setError(''); setNotice('');
     try {
@@ -315,7 +315,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
   function actions(task:Task) {
     return <div className="task-row-actions">
         <button className="icon-button" disabled={busy||!!action} aria-label={`${task.title}: kopyala`} title={ui("Yeni taslak olarak kopyala","Copy to new draft")} onClick={()=>copyTask(task)}><Copy size={16}/></button>
-        <button className="icon-button" disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} aria-label={`${task.title}: düzenle`} title={ui("Başlığı düzenle","Edit title")} onClick={event => beginAction('edit', task, event.currentTarget)}><Pencil size={16} /></button>
+        <button className="icon-button" disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} aria-label={(language==="en"?`${task.title}: edit`:`${task.title}: düzenle`)} title={ui("Başlığı düzenle","Edit title")} onClick={event => beginAction('edit', task, event.currentTarget)}><Pencil size={16} /></button>
         <button className="icon-button" disabled={busy || !!action || ['pendingRename', 'pendingComplete', 'pendingDelete', 'conflict'].includes(cloud[task.id]?.phase ?? '')} aria-label={`${task.title}: sil`} title={ui("Görevi sil","Delete task")} onClick={event => beginAction('delete', task, event.currentTarget)}><Trash2 size={16} /></button>
       </div>;
   }
@@ -327,7 +327,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
           <input id="task-edit-title" autoFocus value={action.draft} maxLength={200} disabled={busy}
             onChange={event => setAction({ ...action, draft: event.target.value })} />
           <div className="task-planning-fields"><label>{ui("Proje","Project")}<select value={action.projectId} onChange={event => setAction({ ...action, projectId: event.target.value })}><option value="">{ui("Projesiz","No project")}</option>{action.projectId&&!projects.some(p=>p.id===action.projectId)&&<option value={action.projectId}>{ui("Bağlı proje","Linked project")}</option>}{projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label><label>{ui("Son tarih","Due date")}<TemporalField type="date" min={action.task.planning?.startDate||undefined} value={action.dueDate} onChange={event => setAction({ ...action, dueDate: event.target.value })} /></label><label>{ui("Öncelik","Priority")}<select value={action.priority} onChange={event => setAction({ ...action, priority: Number(event.target.value) as TaskPriority })}><option value={0}>Normal</option><option value={1}>{ui("Düşük","Low")}</option><option value={2}>{ui("Yüksek","High")}</option><option value={3}>{ui("Kritik","Critical")}</option></select></label></div></>
-          : <><h3>{ui("Bu görev silinsin mi?","Delete this task?")}</h3><p className="task-delete-title">{action.task.title}</p><p>Kayıt çöp kutusuna taşınacak. Pano → Filtre → Çöp kutusu bölümünden geri getirebilirsin.</p></>}
+          : <><h3>{ui("Bu görev silinsin mi?","Delete this task?")}</h3><p className="task-delete-title">{action.task.title}</p><p>{ui("Kayıt çöp kutusuna taşınacak. Pano → Filtre → Çöp kutusu bölümünden geri getirebilirsin.","Moved to trash. Restore under Board → Filter → Trash.")}</p></>}
         {actionError && <p className="task-message" role="alert">{actionError}</p>}
         <div className="task-editor-actions">
           <button className="secondary-button" type="button" autoFocus={action.kind === 'delete'} disabled={busy} onClick={cancelAction}>{ui("İptal","Cancel")}</button>
@@ -387,7 +387,7 @@ function TaskList({ owner, intent, onList }: { owner: TaskOwner; intent: string;
     {hasMore && <button className="text-button" disabled={busy || !!action} onClick={() => void load(items.length)}>{ui("Daha fazla göster","Show more")}</button>}
     {targetMode?<div id="task-detail">{detail}</div>:detailId&&
       <dialog ref={dialog} className="task-dialog" aria-label={ui("Görev ayrıntıları","Task details")} onCancel={e=>{e.preventDefault();closeDetail()}}>
-        <div className="task-new-heading"><h2>{items.find(t=>t.id===detailId)?.title||'Görev ayrıntıları'}</h2>
+        <div className="task-new-heading"><h2>{items.find(t=>t.id===detailId)?.title||ui("Görev ayrıntıları","Task details")}</h2>
           <button className="icon-button" aria-label={ui("Ayrıntıları kapat","Close details")} onClick={closeDetail}><X size={19}/></button></div>
         {detail}
       </dialog>}

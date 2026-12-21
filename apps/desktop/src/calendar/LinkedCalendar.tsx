@@ -11,10 +11,10 @@ type Result={events:Remote[];write:boolean};
 const errors:Record<string,string>={
   auth:ui("Oturum yenilenemedi. Hesabı yeniden bağla.","Session refresh failed. Reconnect your account."),
   denied:ui("Takvim izni verilmedi. Hesap izinlerini kontrol edip yeniden bağla.","Calendar access denied. Check permissions and reconnect."),
-  config:'Google için masaüstü istemci dosyasını, Outlook için uygulama kimliğini kontrol et.',
+  config:ui("Google için masaüstü istemci dosyasını, Outlook için uygulama kimliğini kontrol et.","Check your Google desktop client file or Outlook application ID."),
   cancel:ui("Dosya seçimi iptal edildi.","File selection cancelled."),timeout:ui("Giriş süresi doldu. Tekrar bağlan.","Sign-in timed out. Reconnect."),
   callback:ui("Tarayıcı veya yerel dönüş adresi açılamadı.","Could not open the browser or local callback."),
-  limit:'İstek veya etkinlik sınırına ulaşıldı. Daha dar bir tarih aralığında tekrar dene.',
+  limit:ui("İstek veya etkinlik sınırına ulaşıldı. Daha dar bir tarih aralığında tekrar dene.","Request or event limit reached. Try a shorter period."),
   busy:ui("Bir bağlantı işlemi sürüyor. Biraz sonra tekrar dene.","Already connecting. Try again shortly."),
   duplicate:ui("Bu etkinliğin bir kopyası zaten var.","This event already has a copy."),date:'Tarih, saat veya saat dilimini kontrol et.',
   storage:ui("Windows üzerinde bağlantı bilgileri okunamadı veya kaydedilemedi.","Could not read or save connection details on Windows."),
@@ -26,7 +26,7 @@ export function overlay(provider:Provider,events:Remote[],zone:string,from:strin
  for(const e of events){
    const a=e.all?null:instant(e.start),b=e.all?null:instant(e.end);
    const first=a?.day??e.start.slice(0,10),last=b?.day??e.end.slice(0,10);
-   const title=(provider==='google'?'Google':'Outlook')+' · '+(e.title?.trim()||'Meşgul');
+   const title=(provider==='google'?'Google':'Outlook')+' · '+(e.title?.trim()||ui("Meşgul","Busy"));
    for(let day=first<from?from:first;day<=to&&(day<last||day===last&&!!b?.minute);){
      const startTime=a?day===first?toTime(a.minute):'00:00':null;
      const endTime=b?day===last?toTime(b.minute):'23:59':null;
@@ -50,7 +50,7 @@ export function LinkedCalendar({provider,owner,from,to,zone,local,setRows}:Props
    if(!window.__TAURI__)throw 'owner';
    return window.__TAURI__.core.invoke('linked_calendar',{provider,owner,op,args}) as Promise<T>;
  }
- const explain=(e:unknown)=>errors[String(e)]??'Takvim işlemi tamamlanamadı. İzinleri kontrol edip yeniden dene.';
+ const explain=(e:unknown)=>errors[String(e)]??ui("Takvim işlemi tamamlanamadı. İzinleri kontrol edip yeniden dene.","Could not complete calendar action. Check permissions and retry.");
  useEffect(()=>{
    let live=true;
    call<boolean>('status').then(v=>{if(live)setLinked(!!v)}).catch(e=>{if(live)setError(explain(e))});
@@ -87,7 +87,7 @@ export function LinkedCalendar({provider,owner,from,to,zone,local,setRows}:Props
      if(op==='publish'&&event){
        const {title,eventDate,startTime,endTime,id}=event;
        await call(op,{confirmed:true,event:{title,eventDate,startTime,endTime,id,zone}});
-       setSent(previous=>[...previous,id]);choose('');setNotice('Etkinlik kopyası gönderildi. Sonraki düzenlemeler birbirinden bağımsızdır.');
+       setSent(previous=>[...previous,id]);choose('');setNotice(ui("Etkinlik kopyası gönderildi. Sonraki düzenlemeler birbirinden bağımsızdır.","Event copy sent. Future changes are independent."));
      }else if(op!=='publish'){
        await call(op,{client:client.trim(),write:requested});
        setRows([]);setError('');setLinked(op==='connect');setSent([]);setWrite(false);setStamp('');choose('');
@@ -99,7 +99,7 @@ export function LinkedCalendar({provider,owner,from,to,zone,local,setRows}:Props
    <summary>{name} · {busy?ui("İşlem sürüyor…","In progress…"):linked?error?ui("Kontrol gerekli","Needs review"):stamp?ui("Son yenileme ","Last refresh ")+stamp:ui("Bağlı","Connected"):ui("Bağlan","Connect")}</summary>
    {actionError&&<p role="alert">{actionError}</p>}{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
    <fieldset disabled={busy}>
-     <p>Birincil takvimdeki etkinlikler görünür dönem için alınır. Takvim açıkken beş dakikada bir yenilenir.</p>
+     <p>{ui("Birincil takvimdeki etkinlikler görünür dönem için alınır. Takvim açıkken beş dakikada bir yenilenir.","Loads primary calendar events for the visible period. Refreshes every five minutes while open.")}</p>
      {linked&&<div className="work-actions">
        <button className="text-button" onClick={()=>setReload(n=>n+1)}>{ui("Yenile","Refresh")}</button>
        <button className="text-button" onClick={()=>void action('disconnect')}>{ui("Bu cihazdan kaldır","Remove from this device")}</button>
@@ -112,7 +112,7 @@ export function LinkedCalendar({provider,owner,from,to,zone,local,setRows}:Props
        <button className="secondary-button" onClick={()=>void action('publish')}>{name} {ui("hesabına kopyala","copy to account")}</button></>}
      </div>}
      {(!linked||error)&&<>
-       {google?<p>Google Cloud’dan indirdiğin masaüstü OAuth JSON dosyasını seç. Ardından tarayıcıda izin ver.</p>:
+       {google?<p>{ui("Google Cloud’dan indirdiğin masaüstü OAuth JSON dosyasını seç. Ardından tarayıcıda izin ver.","Choose your desktop OAuth JSON from Google Cloud and grant permission in the browser.")}</p>:
        <label>{ui("Microsoft uygulama kimliği","Microsoft application ID")}<input value={client} onChange={e=>setClient(e.target.value)} maxLength={36}/></label>}
        <label className="workspace-check"><input type="checkbox" checked={requested} onChange={e=>setRequested(e.target.checked)}/>{ui("Seçtiğim etkinlikleri bu hesaba kopyalamaya izin ver","Allow copying selected events to this account")}</label>
        <button className="secondary-button" onClick={()=>void action('connect')}>{google?ui("Dosya seç ve bağlan","Select file and connect"):ui("Tarayıcıda bağlan","Connect in browser")}</button>

@@ -1,7 +1,8 @@
+import {ui} from '../ui/language';
 import type {Note,NoteRecord} from './client';
 
 export const icons=['','📓','📌','🌿','🎯','💡','📚','🗓️','✈️','💼','🔖','☕'];
-export const covers=['Yok','Gece','Gün batımı','Orman','Deniz','Lavanta'];
+export const covers=[ui("Yok","None"),ui("Gece","Night"),ui("Gün batımı","Sunset"),ui("Orman","Forest"),ui("Deniz","Sea"),ui("Lavanta","Lavender")];
 export type Page={parent:string;folder:string;icon:string;cover:number};
 export const emptyPage:Page={parent:'',folder:'',icon:'',cover:0};
 export type PageRow={id:string;title:string;collection:string;meta:string;links:string[]};

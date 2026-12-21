@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import {useEffect,useState} from 'react';
 import type {TaskOwner} from '../tasks/client';
 import {loginStore} from '../identity/login';
@@ -38,7 +39,7 @@ export function usePlanCloud(owner:TaskOwner|null){
         if(!navigator.onLine||session.phase!=='signedIn'||session.localOnly)throw Error();
         const sync=await call<{paused:boolean;recovering:boolean}>('sync_status',account);
         if(sync.paused||sync.recovering){
-          report({text:'Kurtarma tamamlanana kadar plan eşitlemesi duraklatıldı.'});return;
+          report({text:ui("Kurtarma tamamlanana kadar plan eşitlemesi duraklatıldı.","Plan sync paused until recovery finishes.")});return;
         }
         const local=await call<Snapshot>('finance_plan',account,{plan:null,expected:null});
         if(!enabled()||abort.signal.aborted)return;
@@ -50,7 +51,7 @@ export function usePlanCloud(owner:TaskOwner|null){
         if(action!=='same'&&canonical(local.plan)===canonical(cloud.plan))action='same';
         if(action==='conflict'){
           if(force?.digest!==digest||force.revision!==revision||!['push','pull'].includes(force.action)){
-            report({text:'İki farklı plan var. Hangi kopya korunsun?',conflict:{digest,revision}});return;
+            report({text:ui("İki farklı plan var. Hangi kopya korunsun?","Plans differ. Which copy should be kept?"),conflict:{digest,revision}});return;
           }
           action=force.action;
         }
@@ -64,8 +65,8 @@ export function usePlanCloud(owner:TaskOwner|null){
         }
         if(abort.signal.aborted||!enabled())return;
         localStorage.setItem(key+'.base',JSON.stringify({revision,digest}));
-        report({text:revision?'Plan eşitlendi.':'İlk plan kaydı bekleniyor.'});
-      }catch{if(!abort.signal.aborted)report({text:'Plan bu cihazda korunuyor. Bağlantı ve 0021 kurulumu kontrol edildikten sonra tekrar denenecek.'})}
+        report({text:revision?ui("Plan eşitlendi.","Plan synced."):ui("İlk plan kaydı bekleniyor.","Waiting for first plan.")});
+      }catch{if(!abort.signal.aborted)report({text:ui("Plan bu cihazda korunuyor. Bağlantı ve 0021 kurulumu kontrol edildikten sonra tekrar denenecek.","Plan saved locally. Check connection and migration 0021 before retry.")})}
       finally{busy=false;if(again&&!abort.signal.aborted){again=false;void run()}}
     }
     const interval=setInterval(run,90000);
@@ -76,7 +77,7 @@ export function usePlanCloud(owner:TaskOwner|null){
 export function useCloudStatus(owner:TaskOwner){
   const key=financeKey(owner);
   const [enabled,set]=useState(()=>localStorage.getItem(key+'.cloud')==='on');
-  const [status,update]=useState<Status>({text:'Plan kontrol ediliyor…'});
+  const [status,update]=useState<Status>({text:ui("Plan kontrol ediliyor…","Checking plan…")});
   useEffect(()=>{
     const listener=(e:Event)=>{const {key:k,value}=(e as CustomEvent).detail;if(k===key)update(value)};
     window.addEventListener(statusEvent,listener);planChanged();

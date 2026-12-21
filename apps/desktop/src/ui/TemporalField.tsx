@@ -53,7 +53,7 @@ function Picker({field,choose}:{field:HTMLInputElement;choose:(value:string)=>vo
       <select aria-label={ui("Saat","Time")} value={value.slice(0,2)} onChange={e=>setValue(e.target.value+value.slice(2))}>
         {numbers(24).map(n=><option key={n}>{n}</option>)}
       </select>∶
-      <select aria-label="Dakika" value={value.slice(3,5)} onChange={e=>setValue(value.slice(0,3)+e.target.value)}>
+      <select aria-label={ui("Dakika","Minutes")} value={value.slice(3,5)} onChange={e=>setValue(value.slice(0,3)+e.target.value)}>
         {numbers(60).map(n=><option key={n}>{n}</option>)}
       </select>
     </div>:<>

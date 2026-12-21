@@ -1,3 +1,4 @@
+import {ui} from '../ui/language';
 import { offline, requestOnline } from '../api/network';
 import { API_URL } from '../api/health';
 
@@ -26,14 +27,14 @@ export async function readIdentityStatus(signal?: AbortSignal): Promise<Identity
       await new Promise(resolve=>setTimeout(resolve,Math.min(150*(attempt+1),700)));
     }
   }
-  if (!response.ok) throw new Error('Hesap durumuna erişilemiyor.');
+  if (!response.ok) throw new Error(ui("Hesap durumuna erişilemiyor.","Account status unavailable."));
   const value: unknown = await response.json();
-  if (typeof value !== 'object' || value === null) throw new Error('Hesap durumu doğrulanamadı.');
+  if (typeof value !== 'object' || value === null) throw new Error(ui("Hesap durumu doğrulanamadı.","Could not verify account status."));
   const item = value as Partial<IdentityStatus>;
   if (item.signInAvailable !== false || item.sessionPersistence !== 'none'
     || !((item.status === 'notConfigured' && item.provider === null)
       || ((item.status === 'connectionPending' || item.status === 'verificationConfigured') && item.provider === 'supabase'))) {
-    throw new Error('Hesap durumu doğrulanamadı.');
+    throw new Error(ui("Hesap durumu doğrulanamadı.","Could not verify account status."));
   }
   return item as IdentityStatus;
 }

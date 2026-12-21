@@ -18,7 +18,7 @@ export function TaskActions({owner,view,apply,rows,selected,select,disabled,proj
   const value=(v:string)=>setOp({...op,value:v});
   async function save(key:string,item?:SavedView){
     if(views.some(v=>v.name===key)&&!await confirmAction(item?ui("Kayıtlı görünüm güncellensin mi?","Update saved view?"):ui("Bu görünüm kaldırılsın mı?","Remove this view?"),item?ui("Güncelle","Update"):ui("Kaldır","Remove")))return;
-    try{setViews(writeSet(owner,'views',key,item));setName('');setEditing(false)}catch{notifyError('Görünüm saklanamadı. En fazla 30 görünüm kaydedilebilir.')}
+    try{setViews(writeSet(owner,'views',key,item));setName('');setEditing(false)}catch{notifyError(ui("Görünüm saklanamadı. En fazla 30 görünüm kaydedilebilir.","Could not save view. Limit 30 views."))}
   }
   const presets=[['all',ui("Açık","Open")],['today',ui("Bugün","Today")],['week',ui("Yaklaşan","Upcoming")],['overdue',ui("Geciken","Overdue")]] as const;
   const picked=rows.filter(t=>selected?.includes(t.id));
@@ -57,7 +57,7 @@ export function TaskActions({owner,view,apply,rows,selected,select,disabled,proj
        </select>}
       <button className="secondary-button" disabled={!picked.length||op.field==='status'&&(!op.value.trim()||op.value.trim().toLocaleLowerCase('tr')===lanes.done.toLocaleLowerCase('tr')||picked.some(t=>t.completed))} onClick={()=>run(picked,{...op,value:op.value.trim()})}>
         {op.field==='dueDate'&&!op.value?ui("Tarihi kaldır","Remove date"):ui("Uygula","Apply")}</button>
-      {op.field==='status'&&picked.some(t=>t.completed)&&<small>Durum değiştirmek için tamamlanmış görevleri önce yeniden aç.</small>}
+      {op.field==='status'&&picked.some(t=>t.completed)&&<small>{ui("Durum değiştirmek için tamamlanmış görevleri önce yeniden aç.","Reopen completed tasks before changing status.")}</small>}
     </div>}
   </fieldset>
 }

@@ -38,7 +38,7 @@ export function dragMove(event:PointerEvent<HTMLElement>,onDrop:(target:string)=
 }
 
 const week=[ui("Pzt","Mon"),ui("Sal","Tue"),ui("Çar","Wed"),ui("Per","Thu"),ui("Cum","Fri"),ui("Cmt","Sat"),ui("Paz","Sun")];
-const quadrants=['Acil ve önemli','Önemli · Planla','Acil · Devret','Daha sonra'];
+const quadrants=[ui("Acil ve önemli","Urgent and important"),ui("Önemli · Planla","Important · Schedule"),ui("Acil · Devret","Urgent · Delegate"),ui("Daha sonra","Later")];
 type Props={layout:Layout;tasks:Task[];today:string;locked:boolean;open:(t:Task)=>void;add:(day:string)=>void;move:(t:Task,day:string)=>void;pick:(t:Task)=>React.ReactNode};
 export function TaskVisuals({layout,tasks,today,locked,open,add,move,pick}:Props){
   const [anchor,setAnchor]=useState(today);
@@ -52,7 +52,7 @@ export function TaskVisuals({layout,tasks,today,locked,open,add,move,pick}:Props
     {!drag&&<small>{t.dueDate?.slice(5).split('-').reverse().join('.')||'—'}</small>}
   </div>;
   if(layout==='matrix')return <>
-    <p className="c1-help">Bugün ve geciken işler acil, yüksek ve kritik öncelikler önemli sayılır.</p>
+    <p className="c1-help">{ui("Bugün ve geciken işler acil, yüksek ve kritik öncelikler önemli sayılır.","Today and overdue count as urgent. High and critical priorities count as important.")}</p>
     <div className="c1-matrix">{quadrants.map((name,i)=>{
       const matches=tasks.filter(t=>quadrant(t,today)===i);
       return <section key={name}><h3>{name} <small>{matches.length}</small></h3>{matches.map(t=>render(t))}</section>
@@ -75,23 +75,23 @@ export function TaskVisuals({layout,tasks,today,locked,open,add,move,pick}:Props
       <button className="icon-button" aria-label={ui("Önceki dönem","Previous period")} onClick={()=>change(-1)}><ChevronLeft size={16}/></button>
       <button className="text-button" onClick={()=>setAnchor(today)}>{ui("Bugün","Today")}</button>
       <button className="icon-button" aria-label={ui("Sonraki dönem","Next period")} onClick={()=>change(1)}><ChevronRight size={16}/></button>
-      {starts.length>0&&<select aria-label="Görev tarihine git" value="" onChange={e=>{if(e.target.value)setAnchor(e.target.value)}}><option value="">{ui("Tarihe git","Go to date")}</option>{starts.map(day=><option key={day} value={day}>{label(day)}</option>)}</select>}
+      {starts.length>0&&<select aria-label={ui("Görev tarihine git","Go to task date")} value="" onChange={e=>{if(e.target.value)setAnchor(e.target.value)}}><option value="">{ui("Tarihe git","Go to date")}</option>{starts.map(day=><option key={day} value={day}>{label(day)}</option>)}</select>}
     </div>
     {month?<>
-      <small className="c1-help">Bitişi değiştirmek için görevi başka bir güne sürükle. Yeni görev için gün numarasına tıkla.</small>
+      <small className="c1-help">{ui("Bitişi değiştirmek için görevi başka bir güne sürükle. Yeni görev için gün numarasına tıkla.","Drag to another day to change the deadline. Click a day number to add a task.")}</small>
       <div className="c1-month">{week.map(w=><strong key={w}>{w}</strong>)}{days.map(day=>
         <div key={day} data-c1-drop={day} data-faded={day.slice(0,7)!==anchor.slice(0,7)}>
-          <button className="c1-day" aria-current={day===today?'date':undefined} aria-label={label(day)+' görev ekle'} disabled={locked} onClick={()=>add(day)}>{Number(day.slice(-2))}</button>
+          <button className="c1-day" aria-current={day===today?'date':undefined} aria-label={label(day)+ui(" görev ekle"," add task")} disabled={locked} onClick={()=>add(day)}>{Number(day.slice(-2))}</button>
           {tasks.filter(t=>t.dueDate===day).map(t=>render(t,true))}
         </div>)}</div>
     </>:<div className="c1-scroll"><div className="c1-timeline">
       <div className="c1-track"><strong>{ui("Görev","Task")}</strong>{days.map(d=><small key={d} aria-current={d===today?'date':undefined}>{d.slice(-2)}</small>)}</div>
       {tasks.map(t=>{
         const range=span(t,days);if(!range)return null;
-        return <div className="c1-track" key={t.id}>{render(t)}<button disabled={locked} className="c1-bar" data-done={t.completed} title={[t.planning?.startDate,t.dueDate].filter(Boolean).join(' – ')} aria-label={t.title+' tarihlerini düzenle'} style={{gridColumn:(range.left+2)+' / '+(range.right+3)}} onClick={()=>open(t)}/></div>
+        return <div className="c1-track" key={t.id}>{render(t)}<button disabled={locked} className="c1-bar" data-done={t.completed} title={[t.planning?.startDate,t.dueDate].filter(Boolean).join(' – ')} aria-label={t.title+ui(" tarihlerini düzenle"," edit dates")} style={{gridColumn:(range.left+2)+' / '+(range.right+3)}} onClick={()=>open(t)}/></div>
       })}
-      {!tasks.some(t=>span(t,days))&&<p>Bu döneme planlanan görev yok.</p>}
+      {!tasks.some(t=>span(t,days))&&<p>{ui("Bu döneme planlanan görev yok.","No tasks scheduled this period.")}</p>}
     </div></div>}
-    {undated.length>0&&<section className="c1-unscheduled"><h3>{month?'Bitiş tarihi yok':ui("Tarihsiz","No date")} · {undated.length}</h3>{undated.map(t=>render(t,month))}</section>}
+    {undated.length>0&&<section className="c1-unscheduled"><h3>{month?ui("Bitiş tarihi yok","No due date"):ui("Tarihsiz","No date")} · {undated.length}</h3>{undated.map(t=>render(t,month))}</section>}
   </>
 }

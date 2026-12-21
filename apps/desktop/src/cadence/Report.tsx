@@ -16,9 +16,9 @@ export function Report({day,today,range,rows,days,save,busy}:Props){
   }
   return <>
     <div className="tr-line tr-tools">
-      <h2>{annual?ui("Yıllık","Yearly"):ui("Aylık","Monthly")} rapor · {annual?from.slice(0,4):new Date(from+'T12:00:00Z').toLocaleDateString(dateLocale,{month:'long',year:'numeric'})}</h2>
+      <h2>{annual?ui("Yıllık","Yearly"):ui("Aylık","Monthly")} {ui("rapor ·","report ·")} {annual?from.slice(0,4):new Date(from+'T12:00:00Z').toLocaleDateString(dateLocale,{month:'long',year:'numeric'})}</h2>
       <details className="jr-custom">
-        <summary><SlidersHorizontal size={14}/> Raporu düzenle</summary>
+        <summary><SlidersHorizontal size={14}/> {ui("Raporu düzenle","Edit report")}</summary>
         {[...active,...areas.filter(a=>!active.includes(a))].map((a,i)=>{
           const on=active.includes(a);
           return <div key={a} className="tr-line">
@@ -29,18 +29,18 @@ export function Report({day,today,range,rows,days,save,busy}:Props){
             </>}
           </div>
         })}
-        <button className="text-button" disabled={busy} onClick={()=>update(areas)}>Varsayılana dön</button>
+        <button className="text-button" disabled={busy} onClick={()=>update(areas)}>{ui("Varsayılana dön","Restore defaults")}</button>
       </details>
     </div>
     <div className="tr-line tr-summary"><strong>{dateLabel(from)} – {dateLabel(to)}</strong>
-      <span>Karşılaştırılan dönem · {dateLabel(before)} – {dateLabel(until)}</span></div>
+      <span>{ui("Karşılaştırılan dönem ·","Comparison period ·")} {dateLabel(before)} – {dateLabel(until)}</span></div>
     {active.map(a=>{
       const total=sum(days[a],from,to),past=sum(days[a],before,until);
       const points=spans.map(s=>sum(days[a],s.start,s.end));
       const peak=Math.max(1,...points);
       return <article className="tr-row" key={a}>
         <div className="tr-line tr-tools"><h2>{names[a]}</h2>
-          <div className="tr-line"><strong>{show(total)}</strong><small>{ui("Önceki","Previous")} {show(past)} · Fark {total>past?'+':''}{show(total-past)}</small></div>
+          <div className="tr-line"><strong>{show(total)}</strong><small>{ui("Önceki","Previous")} {show(past)} {ui("· Fark","· Difference")} {total>past?'+':''}{show(total-past)}</small></div>
         </div>
         <div className="jr-scroll"><div className="jr-bars" style={{gridTemplateColumns:'repeat('+(annual?12:Number(last.slice(8)))+',minmax(16px,1fr))'}}>
           {spans.map(({start},i)=>{
@@ -52,11 +52,11 @@ export function Report({day,today,range,rows,days,save,busy}:Props){
             </div>
           })}
         </div></div>
-        <details><summary>{annual?ui("Ay","Month"):ui("Gün","Day")} bazında değerler</summary>
+        <details><summary>{annual?ui("Ay","Month"):ui("Gün","Day")} {ui("bazında değerler","values")}</summary>
           <div className="jr-totals">{spans.map(({start},i)=><span key={start}>{annual?start.slice(0,7):dateLabel(start)} · <strong>{show(points[i])}</strong></span>)}</div>
         </details>
       </article>
     })}
-    <small>Takvim kayıtları başlangıç gününde bir kez sayılır. Değerlendirmeler günlük kayıtları ve pazartesiye yazılan haftalık kayıtları içerir. Silinen kayıtlar toplamlardan çıkar.</small>
+    <small>{ui("Takvim kayıtları başlangıç gününde bir kez sayılır. Değerlendirmeler günlük kayıtları ve pazartesiye yazılan haftalık kayıtları içerir. Silinen kayıtlar toplamlardan çıkar.","Calendar items count once on their start date. Reviews include daily entries and weekly entries on Monday. Deleted entries are excluded.")}</small>
   </>
 }

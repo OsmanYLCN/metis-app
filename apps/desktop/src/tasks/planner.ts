@@ -45,8 +45,8 @@ export async function mutate(owner:TaskOwner,row:Task,{field,value}:Mutation){
     return;
   }
   const [{work,digest},task]=await Promise.all([getWork(owner,'task',row.id),getTask(owner,row.id)]);
-  if(work.lifecycle!=='active'||task.completed!==row.completed||task.updatedAt!==row.updatedAt)throw new Error('Görev değişmiş. Listeyi yenile.');
-  if((field==='group'||field==='status')&&((row.planning?.group||'')!==(work.taskPlan?.group||'')||(row.planning?.status||'')!==(work.taskPlan?.status||'')||row.planning&&row.planning.stage!==work.stage))throw new Error('Görev planı değişmiş. Listeyi yenile.');
+  if(work.lifecycle!=='active'||task.completed!==row.completed||task.updatedAt!==row.updatedAt)throw new Error(ui("Görev değişmiş. Listeyi yenile.","Task changed. Refresh."));
+  if((field==='group'||field==='status')&&((row.planning?.group||'')!==(work.taskPlan?.group||'')||(row.planning?.status||'')!==(work.taskPlan?.status||'')||row.planning&&row.planning.stage!==work.stage))throw new Error(ui("Görev planı değişmiş. Listeyi yenile.","Task plan changed. Refresh."));
   const before=scheduleOf(row);
   const after={...before};
   const next={...work};
@@ -57,13 +57,13 @@ export async function mutate(owner:TaskOwner,row:Task,{field,value}:Mutation){
     const plan={...(work.taskPlan??blankPlan())};
     if(field==='status'){
       const standard=(Object.keys(lanes) as (keyof typeof lanes)[]).find(k=>lanes[k]===value);
-      if(task.completed||standard==='done')throw new Error('Önce görevi yeniden aç.');
+      if(task.completed||standard==='done')throw new Error(ui("Önce görevi yeniden aç.","Reopen task first."));
       if(standard)next.stage=standard;
       plan.status=standard?'':value;
     }else plan.group=value;
     next.taskPlan=plan;
   }
-  if(after.dueDate&&after.dueDate<(next.taskPlan?.startDate||''))throw new Error('Bitiş tarihi başlangıçtan önce olamaz.');
+  if(after.dueDate&&after.dueDate<(next.taskPlan?.startDate||''))throw new Error(ui("Bitiş tarihi başlangıçtan önce olamaz.","End date cannot precede start."));
   await saveWork(owner,'task',row.id,digest,next,{before,after});
 }
 
@@ -88,7 +88,7 @@ export function readSet<K extends keyof Sets>(o:TaskOwner,k:K):Sets[K][]{
 export function writeSet<K extends keyof Sets>(owner:TaskOwner,k:K,name:string,item?:Sets[K]){
   const next=readSet(owner,k).filter(v=>v.name!==name);
   if(item)next.unshift(item);
-  if(next.length>30)throw new Error('Önce kayıtlı seçeneklerden birini kaldır.');
+  if(next.length>30)throw new Error(ui("Önce kayıtlı seçeneklerden birini kaldır.","Remove a saved option first."));
   localStorage.setItem(storageKey(owner,k),JSON.stringify(next));
   return next;
 }

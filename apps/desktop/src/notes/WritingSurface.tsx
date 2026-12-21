@@ -19,7 +19,7 @@ const blocks=[
   {name:ui("Alıntı","Quote"),icon:Quote,text:'> '},
   {name:ui("Ayırıcı","Divider"),icon:Minus,text:'---\n'},
   {name:ui("Kod bloğu","Code block"),icon:Code,text:'\x60\x60\x60\n',end:'\n\x60\x60\x60\n'},
-  {name:ui("Tablo","Table"),icon:Table2,text:'| Başlık | Değer |\n| --- | --- |\n|  |  |\n'},
+  {name:ui("Tablo","Table"),icon:Table2,text:ui("| Başlık | Değer |\n| --- | --- |\n|  |  |\n","| Heading | Value |\n| --- | --- |\n|  |  |\n")},
 ];
 const fold=(text:string)=>text.toLocaleLowerCase('tr-TR').replaceAll('ı','i').normalize('NFD').replace(/\p{M}/gu,'');
 type Menu={from:number;to:number;items:typeof blocks;index:number;top:number;left:number;above:boolean};

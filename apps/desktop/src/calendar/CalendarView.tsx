@@ -238,7 +238,7 @@ export function CalendarBoard({owner,onTasks,initialId,initialDay}:BoardProps){
       <label>{ui("Proje","Project")}<select disabled={!filters.tasks} value={filters.project} onChange={e=>setFilters({...filters,project:e.target.value})}>
         <option value="">{ui("Tüm görevler","All tasks")}</option>
         {[...new Set([...projects.keys(),...tasks.flatMap(t=>t.projectId?[t.projectId]:[]),filters.project])].filter(Boolean)
-          .map(id=><option value={id} key={id}>{projects.get(id)??'Bağlı proje'}</option>)}</select></label>
+          .map(id=><option value={id} key={id}>{projects.get(id)??ui("Bağlı proje","Linked project")}</option>)}</select></label>
       <label>{ui("Saat dilimi","Time zone")}<select value={zone} onChange={e=>setZone(e.target.value)}>{zoneOptions.map(z=><option key={z}>{z}</option>)}</select></label>
       <button className="text-button" onClick={()=>{reset();setZone(deviceZone())}}>{ui("Sıfırla","Reset")}</button>
     </div>}

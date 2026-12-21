@@ -35,7 +35,7 @@ export function SearchTools({owner,value,change}:{owner:TaskOwner;value:Criteria
       </button>
       <button className="text-button" onClick={()=>change(empty)}>{ui("Temizle","Clear")}</button>
     </div>
-    <small>{invalid?ui("Başlangıç tarihi bitişten sonra olamaz.","Start date cannot be after end date."):'Takvimde etkinlik günü, finansta işlem günü, diğerlerinde son güncelleme. Tarihsiz kayıtlar tarih filtresinde gösterilmez.'}</small>
+    <small>{invalid?ui("Başlangıç tarihi bitişten sonra olamaz.","Start date cannot be after end date."):ui("Takvimde etkinlik günü, finansta işlem günü, diğerlerinde son güncelleme. Tarihsiz kayıtlar tarih filtresinde gösterilmez.","Filters use event dates, transaction dates or last update. Undated items are excluded.")}</small>
     {saved.length>0&&<div className="lib-saved lib-line" aria-label={ui("Kaydedilmiş aramalar","Saved searches")}>
       {saved.map((c,i)=>{
         const title=[c.query,types[c.kind],c.from||c.to?[c.from||'…',c.to||'…'].join(' – '):''].filter(Boolean).join(' · ');

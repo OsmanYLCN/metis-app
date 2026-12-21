@@ -1,6 +1,6 @@
 # Metis
 
-**Windows masaüstü v0.99.0** · Ön sürüm · Türkçe ve İngilizce (ön izleme)
+**Windows masaüstü v0.99.1** · Ön sürüm · Türkçe ve İngilizce (ön izleme)
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 
@@ -60,7 +60,7 @@ Görev tamamlama veya yeniden açma, dosya favorileri ve sol menüde sağ tıkla
 | Dün market 320,50 TL | Harcama | Dünün tarihi ve 320,50 TL |
 | Kaynak https://example.org | Bağlantı | Başlık ve web adresi |
 
-Metis başlığı bu cihazda, Türkçe kurallarla ayrıştırır. Gelen kutusundaki göreli tarihler için notun son güncelleme zamanı esas alınır. Algılamayı kapatabilir veya önerileri değiştirebilirsin. Kaydetmeden önce tarih ve tutarı gözden geçir.
+Metis bu cihazda Türkçe ve İngilizce ifadeleri tanır. Örneğin etkinlik için “Tomorrow at 14:30 Dentist” de yazabilirsin. Gelen kutusundaki göreli tarihler için notun son güncelleme zamanı esas alınır. Algılamayı kapatabilir veya önerileri değiştirebilirsin. Kaydetmeden önce tarih ve tutarı gözden geçir.
 
 Not ve bağlantı dönüşümleri mevcut notu günceller. Bağlantılar **Notlar → Bağlantılar** içinde saklanır. Başka bir kayıt türü oluşturulduğunda asıl not arşivlenir. Arşivleme aksarsa **Yalnızca arşivlemeyi dene** düğmesi yeni bir kayıt oluşturmaz.
 

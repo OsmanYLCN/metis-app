@@ -66,10 +66,10 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
    if(!live)return;
    if(r.kind==='folder'&&r.payload.lifecycle==='active')setFolder(r.id);
    else {if(r.kind==='file'&&r.payload.lifecycle==='active')mark(r.id);setEditing(r);setDraft(structuredClone(r.payload));}
-  }).catch(()=>{if(live)setError('Aradığın dosya veya klasör artık kullanılamıyor.')});
+  }).catch(()=>{if(live)setError(ui("Aradığın dosya veya klasör artık kullanılamıyor.","File or folder no longer available."))});
   return()=>{live=false};
  },[initialId,initialKind,owner.projectRef,owner.userId]);
- async function abandon(){return !dirty||await confirmAction('Kaydedilmemiş dosya/klasör düzenlemesinden vazgeçilsin mi?',ui("Kaydetmeden devam et","Continue without saving"))}
+ async function abandon(){return !dirty||await confirmAction(ui("Kaydedilmemiş dosya/klasör düzenlemesinden vazgeçilsin mi?","Discard file or folder changes?"),ui("Kaydetmeden devam et","Continue without saving"))}
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');try{await fn()}catch(e){if(mounted.current)setError(e instanceof Error?e.message:ui("İşlem tamamlanamadı.","Could not complete the action."))}finally{lock.current=false;if(mounted.current){setBusy(false);setProgress(null);setRefresh(n=>n+1)}}}
  function change(){window.dispatchEvent(new Event('metis-workspace-updated'));}
  async function edit(r:FileRecord){if(!await abandon())return;await run(async()=>{const current=await call<FileRecord>('files_get',owner,{kind:r.kind,id:r.id});if(mounted.current){if(current.kind==='file'&&current.payload.lifecycle==='active')mark(current.id);setEditing({...current,category:r.category});setDraft(structuredClone(current.payload))}})}
@@ -131,7 +131,7 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
      const controller=new AbortController();abort.current=controller;
      try{
        const r=await loginStore.fileRequest(owner,'status',controller.signal) as {configured:boolean;demo:boolean};
-       setCloud(r.configured?r.demo?ui("Yerel demo deposu etkin.","Local demo storage enabled."):'Bulut deposu ayarlandı. Bağlantı aktarım sırasında doğrulanır.':'Bulut deposu ayarlanmamış. Yerel dosyalarını kullanabilirsin.');
+       setCloud(r.configured?r.demo?ui("Yerel demo deposu etkin.","Local demo storage enabled."):ui("Bulut deposu ayarlandı. Bağlantı aktarım sırasında doğrulanır.","Cloud storage configured. Connection verified during transfer."):ui("Bulut deposu ayarlanmamış. Yerel dosyalarını kullanabilirsin.","Cloud storage not set up. Local files are available."));
      }finally{abort.current=null}
    })
  }
@@ -142,12 +142,12 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
    while(id&&id!=='all'&&!visited.has(id)){
      visited.add(id);
      const f=folders.get(id);
-     result.unshift({id,title:f?.title??'Klasör henüz alınmadı'});
+     result.unshift({id,title:f?.title??ui("Klasör henüz alınmadı","Folder has not been downloaded")});
      id=f?.parentId??null;
    }
    return result;
  }
- const path=(id:string|null)=>trail(id).map(f=>f.title).join(' / ')||'Ana dizin';
+ const path=(id:string|null)=>trail(id).map(f=>f.title).join(' / ')||ui("Ana dizin","Home folder");
  function locations(selected:string|null,move=false){
    return <><option value="">{ui("Ana dizin","Home folder")}</option>
      {selected&&selected!=='all'&&!folders.has(selected)&&<option value={selected}>{ui("Klasör henüz alınmadı","Folder not yet available")}</option>}
@@ -222,11 +222,11 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
      <button className="icon-button" title={ui("Yenile","Refresh")} aria-label={ui("Dosyaları yenile","Refresh files")} disabled={loading||busy} onClick={()=>{setMessage('');setError('');setRefresh(n=>n+1)}}><RefreshCw size={15}/></button>
    </div>
    {showCloud&&<div className="library-cloud">
-     <span>Dosya içeriğini yüklemek için dosyayı seçip Bulut aktarımı bölümünü aç. {cloud}</span>
+     <span>{ui("Dosya içeriğini yüklemek için dosyayı seçip Bulut aktarımı bölümünü aç.","Select a file and open Cloud transfer to upload it.")} {cloud}</span>
      <button className="text-button" disabled={busy} onClick={checkCloud}>{ui("Bağlantıyı kontrol et","Check connection")}</button>
    </div>}
    {active>0&&!filters&&<div className="library-selection">
-     {[options.category!=='all'&&categories[options.category as keyof typeof categories],options.attached&&'Not ekleri',options.large&&'1 MB ve üzeri'].filter(Boolean).join(' · ')}
+     {[options.category!=='all'&&categories[options.category as keyof typeof categories],options.attached&&ui("Not ekleri","Note attachments"),options.large&&ui("1 MB ve üzeri","1 MB and above")].filter(Boolean).join(' · ')}
      <button className="icon-button" aria-label={ui("Filtreleri kaldır","Remove filters")} onClick={()=>filter({...defaults,sort:options.sort})}><X size={14}/></button>
    </div>}
    {canAdd&&!noteId&&<DropZone owner={owner} folder={folder} disabled={busy||!!editing} run={run} change={change} message={setMessage}/>}
@@ -272,8 +272,8 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
        <FolderOpen size={30}/>
        <strong>{query||active?ui("Eşleşen kayıt yok","No matching records"):trashed?ui("Çöp kutusu boş","Trash is empty"):view==='favorites'?ui("Henüz favori yok","No favorites yet"):view==='recent'?ui("Henüz dosya açmadın","No recently opened files"):noteId?ui("Bu notun eki yok","This note has no attachments"):folder==='all'?ui("Henüz dosya eklemedin","No files yet"):ui("Klasör boş","Empty folder")}</strong>
        {query||active?<button className="text-button" onClick={reset}>{ui("Aramayı ve filtreleri temizle","Clear search and filters")}</button>:
-         view==='favorites'?<span>Burada görmek istediğin dosyanın yıldızına tıkla.</span>:
-         canAdd&&<span>İçe aktardığın dosyanın aslı değişmez. Dosya başına en fazla 20 MB.</span>}
+         view==='favorites'?<span>{ui("Burada görmek istediğin dosyanın yıldızına tıkla.","Star a file to see it here.")}</span>:
+         canAdd&&<span>{ui("İçe aktardığın dosyanın aslı değişmez. Dosya başına en fazla 20 MB.","The original file stays unchanged. Limit 20 MB per file.")}</span>}
      </div>}
    </div>
    {(offset>0||data?.hasMore)&&<div className="library-pages">
@@ -286,7 +286,7 @@ export function FileBoard({view,owner,noteId='',onOpenNote,initialId='',initialK
      feedback={feedback} openNote={onOpenNote} exportCopy={()=>exportCopy(editing)} transfer={direction=>upload(editing,direction)}
      resetUpload={()=>void run(async()=>{
        await call('files_ack',owner,{id:editing.id,part:null});await reloadParts(editing);
-       setMessage('Yükleme ilerlemesi sıfırlandı. Yerel içerik korundu.');
+       setMessage(ui("Yükleme ilerlemesi sıfırlandı. Yerel içerik korundu.","Upload progress reset. Local content kept."));
      })}/>}
  </section>
 }

@@ -145,7 +145,7 @@
   .auth-switch { margin-top: 18px; }
 }
 @media(prefers-reduced-motion: reduce) {
-  .auth-screen * { transition: none !important; }
+  .auth-screen * { transition: none !important; animation: none !important; }
 }
 
 .auth-names {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -156,4 +156,14 @@
  .auth-signup .auth-brand p,.auth-signup .auth-switch {margin-block:10px}
  .auth-signup .auth-field {gap:5px}
  .auth-signup .auth-emblem {width:42px;height:42px}
+}
+@media (max-height: 600px) {
+  .auth-brand { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
+  .auth-panel .auth-emblem { margin:0; width:32px; height:32px; }
+  .auth-brand h1 { font-size:28px; }
+  .auth-panel .auth-brand p { flex-basis:100%; margin:0 0 14px; }
+  .auth-form fieldset { gap:10px; }
+  .auth-panel .auth-field { gap:4px; }
+  .auth-panel .auth-input, .auth-screen .auth-submit { height:40px; }
+  .auth-panel .auth-switch { margin-block:12px 0; }
 }

@@ -46,6 +46,6 @@ function ProfileForm({profile,localOnly}:{profile?:Profile;localOnly:boolean}){
       <label>{ui("Soyad","Last name")}<input required autoComplete="family-name" maxLength={60} value={last} onChange={e=>setLast(e.target.value)}/></label>
       <button type="submit" className="primary-button" disabled={!dirty}>{saving?'Kaydediliyor…':ui("Kaydet","Save")}</button>
     </fieldset>
-    {error?<p role="alert">{error}</p>:<p role="status">{localOnly?ui("Adını değiştirmek için internete bağlan.","Connect to the internet to change your name."):message||'Görünen adı boş bırakırsan genel bakışta adın kullanılır.'}</p>}
+    {error?<p role="alert">{error}</p>:<p role="status">{localOnly?ui("Adını değiştirmek için internete bağlan.","Connect to the internet to change your name."):message||ui("Görünen adı boş bırakırsan genel bakışta adın kullanılır.","Leave blank to use your first name on the overview.")}</p>}
   </form>;
 }
