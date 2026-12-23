@@ -1,0 +1,17 @@
+groups:
+  - name: metis
+    rules:
+      - alert: MetisProbeMissing
+        expr: absent(metis_last_probe_seconds) or time() - metis_last_probe_seconds > 720
+        for: 2m
+      - alert: MetisDependencyUnavailable
+        expr: (metis_reader_up == 0) or (metis_writer_up == 0) or ((metis_storage_enabled == 1) and (metis_storage_up == 0))
+        for: 5m
+      - alert: MetisRepeatedFailures
+        expr: increase(metis_failures_total[20m]) >= 5
+      - alert: MetisBackupOverdue
+        expr: absent(metis_backup_seconds) or time() - metis_backup_seconds > 108000
+        for: 10m
+      - alert: MetisMaintenanceLong
+        expr: metis_maintenance == 1
+        for: 1h

@@ -56,6 +56,8 @@ Paketli ve merkezi modlarda uygulama günlükleri hizmet hatasının durum koduy
 
 ## J2 kabul listesi
 
+[Sunucu kurulumu ve kabul adımları](production.md) dağıtım dosyalarını, aylık maliyet kontrolünü ve kurtarma denemesini kapsar.
+
 - [ ] Canlı HTTPS, 0024, iki ayrı hesapta erişim ayrımı, uzaktan oturum kapatma ve ikinci adım doğrulaması.
 - [ ] Aynı hesabın iki fiziksel cihazında çevrimdışı düzenleme, silme, çakışma, yeniden açma ve büyük kayıt listesi.
 - [ ] Özel R2 deposunda kesintili aktarım, indirilen dosyanın bütünlüğü, kota ve saklama politikası.

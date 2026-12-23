@@ -1,0 +1,7 @@
+Metis Pre 0.99.3
+
+Sunucu bağlantısı ve dosya deposu için durum kontrolleri eklendi.
+Bakım sırasında hizmet geçici olarak duraklatılabiliyor.
+Tanıtım görselleri ve Windows yayın rehberi güncellendi.
+
+Added central database and file storage readiness checks, a maintenance switch and updated screenshots.

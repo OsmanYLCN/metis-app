@@ -1,0 +1,19 @@
+[Unit]
+Description=Metis verified database and file backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=metis-backup
+Group=metis-backup
+EnvironmentFile=/etc/metis/backup.env
+StateDirectory=metis-backup
+StateDirectoryMode=0750
+UMask=0027
+ExecStart=/bin/bash /opt/metis/ops/backup.sh
+TimeoutStartSec=4h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+LimitCORE=0

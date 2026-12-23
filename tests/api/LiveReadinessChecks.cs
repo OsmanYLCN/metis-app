@@ -1,10 +1,31 @@
 using Microsoft.Extensions.Configuration;
 using Npgsql;
+using PersonalOS.Api.Modules.Operations;
 using System.Text.RegularExpressions;
 
 // Explicit opt-in, metadata-only production preflight. No account claims, rows or secrets printed.
 internal static class LiveReadinessChecks
 {
+    // Only report fixed categories. Provider messages can contain hosts and role names.
+    private static string Reason(Exception error)
+    {
+        if(error is PostgresException pg)return pg.SqlState switch
+        {
+            "28P01" or "28000"=>"database authentication rejected",
+            "42501"=>"missing permission",
+            "42883" or "42P01"=>"required function or table missing",
+            _=>"database check failed"
+        };
+        return error.GetBaseException() switch
+        {
+            TimeoutException=>"connection or query timed out",
+            System.Net.Sockets.SocketException s when s.SocketErrorCode==System.Net.Sockets.SocketError.HostNotFound=>"DNS lookup failed",
+            System.Net.Sockets.SocketException=>"network connection failed",
+            System.Security.Authentication.AuthenticationException or System.Security.Cryptography.CryptographicException=>"TLS verification failed",
+            InvalidOperationException=>"role or installation mismatch",
+            _=>"connection or role check failed"
+        };
+    }
     public static async Task<int> Run()
     {
         var config=new ConfigurationBuilder().AddUserSecrets("metis-local-api").Build();
@@ -33,19 +54,24 @@ internal static class LiveReadinessChecks
                     await using(var installation=new NpgsqlCommand("SELECT count(*)=1 FROM metis.installation WHERE id=1 AND project_ref=@project",db)){
                         installation.Parameters.AddWithValue("project",reference);if(await installation.ExecuteScalarAsync() is not true)throw new InvalidOperationException();
                     }
-                    await using var versions=new NpgsqlCommand("SELECT version FROM metis.schema_migrations WHERE version BETWEEN 1 AND 9 ORDER BY version",db);
+                    await using var versions=new NpgsqlCommand("SELECT version FROM metis.schema_migrations ORDER BY version",db);
                     var present=new HashSet<int>();await using(var reader=await versions.ExecuteReaderAsync())while(await reader.ReadAsync())present.Add(reader.GetInt32(0));
-                    var missing=Enumerable.Range(1,9).Where(v=>!present.Contains(v)).ToArray();
+                    var missing=Enumerable.Range(1,18).Concat([20,21]).Where(v=>!present.Contains(v)).ToArray();
                     if(missing.Length>0){Console.WriteLine("CentralTasks: missing migrations "+string.Join(", ",missing.Select(v=>v.ToString("0000"))));ok=false;}
-                    else Console.WriteLine("CentralTasks: verified TLS, restricted reader, matching installation, migrations 0001–0009 present.");
+                    else {
+                        await using var features=new NpgsqlCommand(ServiceReadiness.ReaderSql,db);
+                        features.Parameters.AddWithValue("project",reference);
+                        if(await features.ExecuteScalarAsync() is not true){Console.WriteLine("Check 0019 and 0022–0024 functions.");ok=false;}
+                        else Console.WriteLine("CentralTasks: reader, installation and migration checks through 0024 passed.");
+                    }
                 } else {
                     await using var functions=new NpgsqlCommand("SELECT has_function_privilege(current_user,to_regprocedure('metis.apply_workspace_write(uuid,uuid,uuid,text,text,bigint,jsonb)'),'EXECUTE') AND has_function_privilege(current_user,to_regprocedure('metis.apply_task_plan(uuid,uuid,uuid,text,text,bigint,jsonb)'),'EXECUTE')",db);
                     if(await functions.ExecuteScalarAsync() is not true){Console.WriteLine("CentralTaskWriter: workspace/taskPlan functions or permissions missing.");ok=false;}
                     else Console.WriteLine("CentralTaskWriter: verified TLS, restricted writer, workspace/taskPlan permissions present.");
                 }
                 await tx.RollbackAsync();
-            } catch(Exception e) when(e is NpgsqlException or InvalidOperationException or System.IO.IOException or System.Security.Cryptography.CryptographicException) {
-                Console.WriteLine(section+": could not verify connection/role (details and credentials suppressed).");ok=false;
+            } catch(Exception e) when(e is NpgsqlException or InvalidOperationException or System.IO.IOException or System.Security.Cryptography.CryptographicException or TimeoutException or System.Security.Authentication.AuthenticationException) {
+                Console.WriteLine(section+": "+Reason(e)+".");ok=false;
             }
         }
         Console.WriteLine("Read-only metadata check; no user records read or changed. This is not two-device acceptance.");return ok?0:1;

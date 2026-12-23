@@ -1,0 +1,16 @@
+{
+  "version": "0.99.3",
+  "checks": {
+    "https": false,
+    "database": false,
+    "mail": false,
+    "storage": false,
+    "backup": false,
+    "monitoring": false,
+    "accounts": false,
+    "devices": false,
+    "installer": false,
+    "accessibility": false,
+    "feedback": false
+  }
+}

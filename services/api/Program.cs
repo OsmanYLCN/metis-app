@@ -6,10 +6,22 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PersonalOS.Api.Modules.Identity;
 using PersonalOS.Api.Modules.Tasks;
+using PersonalOS.Api.Modules.Operations;
 
 var desktop = Environment.GetEnvironmentVariable("METIS_DESKTOP_API") == "1";
 var central = Environment.GetEnvironmentVariable("METIS_CENTRAL_API") == "1";
-var builder = WebApplication.CreateBuilder(args);
+var probe = args is ["--check-service"];
+if(probe&&!central)throw new InvalidOperationException("Central mode required.");
+var builder = WebApplication.CreateBuilder(probe ? Array.Empty<string>() : args);
+var opsDirectory=central?Environment.GetEnvironmentVariable("METIS_OPS_DIR"):null;
+if(!string.IsNullOrEmpty(opsDirectory))
+{
+    if(!Path.IsPathFullyQualified(opsDirectory)||!Directory.Exists(opsDirectory))
+        throw new InvalidOperationException("METIS_OPS_DIR must point to an existing absolute directory.");
+    builder.Services.AddSingleton(s=>new ServiceMonitor(opsDirectory,s,
+        s.GetRequiredService<ILoggerFactory>().CreateLogger("Metis.Service")));
+    builder.Services.AddHostedService(s=>s.GetRequiredService<ServiceMonitor>());
+}
 if (central)
 {
     var config = builder.Configuration;
@@ -66,6 +78,14 @@ builder.Services.AddCors(options => options.AddPolicy("LocalDesktop", policy =>
         .WithHeaders("Content-Type", "Authorization")));
 
 var app = builder.Build();
+if(probe)
+{
+    var report=await ServiceReadiness.Inspect(app.Services,CancellationToken.None);
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(report));
+    Environment.ExitCode=report.Ready?0:1;
+    await app.DisposeAsync();
+    return;
+}
 if (central || desktop)
 {
     var safeLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Metis.Service");
@@ -83,6 +103,7 @@ if (central || desktop)
         await next(context);
     });
 }
+if(app.Services.GetService<ServiceMonitor>() is {} monitor)app.Use(monitor.Observe);
 app.UseExceptionHandler();
 if (central || desktop || app.Environment.IsDevelopment()) app.UseCors("LocalDesktop");
 if (central)

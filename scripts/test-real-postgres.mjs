@@ -1,6 +1,6 @@
 // Dedicated disposable PostgreSQL server; never accepts a production connection string.
 import {spawn} from 'node:child_process';
-import {mkdir,mkdtemp,writeFile,access} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,access,readdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 
@@ -34,6 +34,17 @@ try {
  await psql(fixture);
  for(const file of ['0001_central_tasks.sql','0002_task_reader.sql','0003_task_writer.sql','0004_task_writer_claims.sql','0005_task_writer_lifecycle.sql','0006_change_feed.sql','0007_workspace.sql','0008_domain_records.sql','0009_task_planning.sql','0010_work_management.sql'])await psql(resolve('services/api/Database/Migrations',file));
  const setup=join(directory,'setup.sql');await writeFile(setup,"INSERT INTO metis.installation VALUES(1,'test-project');");await psql(setup);
+ if(process.argv.includes('--ops')){
+   const auth=join(directory,'session-tables.sql');
+   await writeFile(auth,`CREATE TABLE auth.sessions(id uuid,user_id uuid,not_after timestamptz,aal text,created_at timestamptz,updated_at timestamptz,refreshed_at timestamptz,user_agent text);
+     CREATE TABLE auth.mfa_factors(user_id uuid,status text);`);
+   await psql(auth);
+   const migrations=resolve('services/api/Database/Migrations');
+   for(const file of (await readdir(migrations)).sort()){
+     if(/^\d{4}_.*\.sql$/.test(file)&&Number(file.slice(0,4))>10)await psql(join(migrations,file));
+   }
+   console.log(await run('dotnet',['tests/api/bin/Release/net10.0/PersonalOS.Api.Tests.dll','--check-operations'],{METIS_OPS_TEST_PORT:String(port)}));
+ }else{
  const output=await run('dotnet',['run','--project','tests/api/PersonalOS.Api.Tests.csproj','--configuration','Release','--no-build'],{METIS_TEST_CONCURRENCY_PORT:String(port)});
  const reset=join(directory,'reset-synthetic.sql');
  await writeFile(reset,"TRUNCATE auth.users CASCADE; INSERT INTO auth.users VALUES('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');");await psql(reset);
@@ -41,6 +52,7 @@ try {
  const checks=(output+'\n'+native).split(/\r?\n/).filter(line=>line.startsWith('PASS'));
  await writeFile(join(directory,'report.json'),JSON.stringify({time:new Date().toISOString(),engine:'PostgreSQL native multi-session; Npgsql and ASP.NET TestServer; ephemeral JWT keys, no Supabase',checks},null,2));
  console.log(checks.join('\n'));console.log('Report: '+join(directory,'report.json'));
+ }
 } finally {
  if(started)await run(join(bin,'pg_ctl.exe'),['-D',data,'-m','fast','-w','stop']);
 }

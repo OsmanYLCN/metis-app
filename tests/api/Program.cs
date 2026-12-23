@@ -29,6 +29,7 @@ if (args.Contains("--check-planning-contract")) { PlanningContractChecks.Run(); 
 
 if (args.Contains("--check-work-contract")) { WorkContractChecks.Run(); return; }
 
+if (args.Contains("--check-operations")) { await OperationsChecks.Run(); return; }
 if (args.Contains("--check-live-package1")) { Environment.ExitCode=await LiveReadinessChecks.Run(); return; }
 
 // Real authentication + HTTP pipeline in memory. Only the remote JWKS transport is fake.

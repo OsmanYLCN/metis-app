@@ -1,4 +1,5 @@
 * text=auto
+deploy/** text eol=lf
 *.sql text eol=lf
 *.rs text eol=lf
 *.png binary

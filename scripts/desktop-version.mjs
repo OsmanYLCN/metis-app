@@ -25,7 +25,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   npm.version=npm.packages[''].version=npm.packages['apps/desktop'].version=next;
   files.set('package-lock.json',JSON.stringify(npm,null,2)+'\n');
   for(const path of [cargo,lock]) files.set(path,read(path).replace(crateVersion,(_,prefix)=>prefix+next+'"'));
-  files.set('README.md',read('README.md').replace('Windows masaüstü v'+old,'Windows masaüstü v'+next));
+  files.set('README.md',read('README.md').replace('Windows masaüstü v'+old,'Windows masaüstü v'+next)
+    .replace('releases/'+old+'.txt','releases/'+next+'.txt'));
   for(const [path,contents] of files)writeFileSync(new URL(path,root),contents);
   console.log('Metis Pre '+checkVersion());
 }

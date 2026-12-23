@@ -1,8 +1,10 @@
 # Metis
 
-**Windows masaüstü v0.99.2** · Ön sürüm · Türkçe ve İngilizce (ön izleme)
+**Windows masaüstü v0.99.3** · Ön sürüm · Türkçe ve İngilizce (ön izleme)
 
-[Windows kurulumu ve güncellemeler](docs/windows-release.md) · [Sürüm notları](releases/0.99.2.txt)
+[Windows kurulumu ve güncellemeler](docs/windows-release.md) · [Sürüm notları](releases/0.99.3.txt) · [Yayın kontrolleri](docs/production.md)
+
+**Yayın durumu** — Bu sürüm test aşamasında. Canlı hizmetler, yedekten dönüş, imzalı yükseltme ve iki fiziksel cihazdaki denemeler henüz doğrulanmadı. `npm run check:release` yerel hazırlık durumunu gösterir. Görsellerdeki kayıtlar örnektir.
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 

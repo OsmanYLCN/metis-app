@@ -1,0 +1,11 @@
+{
+  "month": "YYYY-MM",
+  "limit": null,
+  "server": null,
+  "database": null,
+  "storage": null,
+  "backup": null,
+  "email": null,
+  "assistant": null,
+  "other": null
+}

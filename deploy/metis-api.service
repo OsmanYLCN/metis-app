@@ -1,0 +1,25 @@
+[Unit]
+Description=Metis central API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=metis
+Group=metis
+WorkingDirectory=/opt/metis/api
+EnvironmentFile=/etc/metis/api.env
+StateDirectory=metis
+StateDirectoryMode=0750
+UMask=0027
+ExecStart=/usr/bin/dotnet /opt/metis/api/PersonalOS.Api.dll
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

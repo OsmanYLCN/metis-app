@@ -70,8 +70,16 @@ public sealed class FileContentStore:IFileContentStore,IDisposable{
  string DemoPath(string key){if(!ValidKey(key))throw new InvalidDataException();return Path.Combine(demoRoot,key.Replace('/',Path.DirectorySeparatorChar));}
  public async Task Put(string key,byte[] content,CancellationToken ct){if(!Ready||!ValidKey(key)||content.Length>FilePayload.ChunkSize)throw new InvalidDataException();if(Demo){var path=DemoPath(key);Directory.CreateDirectory(Path.GetDirectoryName(path)!);var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{await File.WriteAllBytesAsync(temp,content,ct);File.Move(temp,path,true);}finally{if(File.Exists(temp))File.Delete(temp);}return;}using var req=Signed(HttpMethod.Put,key,content,DateTimeOffset.UtcNow);using var response=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Object storage write failed");}
  public async Task<byte[]?> Get(string key,CancellationToken ct){if(!Ready||!ValidKey(key))throw new InvalidDataException();if(Demo){var path=DemoPath(key);if(!File.Exists(path))return null;await using var f=File.OpenRead(path);return await FileModule.ReadBounded(f,FilePayload.ChunkSize,ct);}using var req=Signed(HttpMethod.Get,key,[],DateTimeOffset.UtcNow);using var response=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);if(response.StatusCode==System.Net.HttpStatusCode.NotFound)return null;if(!response.IsSuccessStatusCode)throw new HttpRequestException("Object storage read failed");await using var stream=await response.Content.ReadAsStreamAsync(ct);return await FileModule.ReadBounded(stream,FilePayload.ChunkSize,ct);}
+ internal async Task<bool> CheckBucket(CancellationToken ct){
+  if(!Ready || Demo)return false;
+  using var request=Signed(HttpMethod.Head,"",[],DateTimeOffset.UtcNow);
+  using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
+  return response.IsSuccessStatusCode;
+ }
  public HttpRequestMessage Signed(HttpMethod method,string key,byte[] content,DateTimeOffset now){
-  if(!ValidKey(key))throw new InvalidDataException();var host=options.AccountId+".r2.cloudflarestorage.com";var path="/"+options.Bucket+"/"+key;var hash=FileModule.Hex(content);var stamp=now.UtcDateTime.ToString("yyyyMMddTHHmmssZ",System.Globalization.CultureInfo.InvariantCulture);var day=stamp[..8];var scope=day+"/auto/s3/aws4_request";
+  var bucketOnly=method==HttpMethod.Head&&key=="";
+  if(!bucketOnly&&!ValidKey(key))throw new InvalidDataException();
+  var host=options.AccountId+".r2.cloudflarestorage.com";var path="/"+options.Bucket+(bucketOnly?"":"/"+key);var hash=FileModule.Hex(content);var stamp=now.UtcDateTime.ToString("yyyyMMddTHHmmssZ",System.Globalization.CultureInfo.InvariantCulture);var day=stamp[..8];var scope=day+"/auto/s3/aws4_request";
   const string headers="host;x-amz-content-sha256;x-amz-date";var canonical=$"{method.Method}\n{path}\n\nhost:{host}\nx-amz-content-sha256:{hash}\nx-amz-date:{stamp}\n\n{headers}\n{hash}";
   static byte[] H(byte[] key,string value)=>HMACSHA256.HashData(key,Encoding.UTF8.GetBytes(value));
   var signing=H(H(H(H(Encoding.UTF8.GetBytes("AWS4"+options.SecretAccessKey),day),"auto"),"s3"),"aws4_request");var signature=Convert.ToHexStringLower(H(signing,$"AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{FileModule.Hex(Encoding.UTF8.GetBytes(canonical))}"));CryptographicOperations.ZeroMemory(signing);

@@ -1,0 +1,12 @@
+api.example.org {
+    @metis path /health /api/*
+    handle @metis {
+        header Cache-Control "no-store"
+        reverse_proxy 127.0.0.1:5080 {
+            header_up Host {host}
+        }
+    }
+    handle {
+        respond 404
+    }
+}

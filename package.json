@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.99.2",
+  "version": "0.99.3",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -11,7 +11,10 @@
   "scripts": {
     "build:setup": "node scripts/desktop.mjs setup",
     "build:release": "node scripts/desktop.mjs release",
-    "test:release": "node --test scripts/windows-release.test.mjs",
+    "test:release": "node --test scripts/windows-release.test.mjs scripts/release-status.test.mjs",
+    "check:release": "node scripts/release-status.mjs",
+    "test:operations": "dotnet build tests/api/PersonalOS.Api.Tests.csproj -c Release --no-restore && node scripts/test-real-postgres.mjs --ops",
+    "screenshots": "playwright test --config tests/showcase/playwright.config.ts --timeout 45000",
     "dev": "npm run dev --workspace @personal-os/desktop",
     "desktop": "node scripts/desktop.mjs dev",
     "build": "npm run build --workspace @personal-os/desktop",
