@@ -1,6 +1,8 @@
 # Metis
 
-**Windows masaüstü v0.99.1** · Ön sürüm · Türkçe ve İngilizce (ön izleme)
+**Windows masaüstü v0.99.2** · Ön sürüm · Türkçe ve İngilizce (ön izleme)
+
+[Windows kurulumu ve güncellemeler](docs/windows-release.md) · [Sürüm notları](releases/0.99.2.txt)
 
 Metis, günlük planını, notlarını, alışkanlıklarını ve bütçeni bir arada tutabileceğin kişisel bir çalışma alanı. Örneğin bir gezi için proje açabilir, hazırlıklarını takvime yerleştirebilir, biletlerini notlarına ekleyebilir ve harcamalarını aylık bütçende izleyebilirsin.
 

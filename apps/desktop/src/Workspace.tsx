@@ -24,6 +24,7 @@ import {loginSettings} from './identity/config';
 import {useSyncExternalStore,lazy,Suspense} from 'react';
 import {ArrowUp,ArrowDown,ChevronDown,EyeOff,PanelLeft,ArrowLeft,ArrowRight,Settings,Plus,Moon,Monitor} from 'lucide-react';
 import {DesktopRuntime} from './desktop/DesktopRuntime';
+import {UpdateNotice} from './desktop/Updates';
 import { BackupRuntime } from './storage/Protection';
 import { SyncRuntime } from './storage/SyncRuntime';
 import { GlobalSearch } from './search/GlobalSearch';
@@ -328,6 +329,7 @@ export default function Workspace({theme,setTheme,themeError}:{theme:Theme;setTh
         <nav aria-label={ui("Sayfalar","Pages")}>
           {menuButton(modules[0])}
           {pinned.map(menuButton)}
+          <UpdateNotice navigate={navigate}/>
         </nav>
         {menuButton(modules[modules.length-1])}
         {owner&&(isPreview ? <button className="sync-indicator" onClick={()=>navigate('Settings:data')} title={ui("Ön izleme · Veri ve yedekler","Preview · Data and backups")} aria-label={ui("Yalnızca bu cihaz · Veri ve yedekler","Device only · Data and backups")}>

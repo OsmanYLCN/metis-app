@@ -1,0 +1,9 @@
+Metis Pre 0.99.2
+
+Windows için kullanıcı bazlı kurulum ve kaldırma desteği eklendi.
+Güncelleme kanalı açık sürümlerde yeni sürümleri ve sürüm notlarını Ayarlar üzerinden görebilirsin.
+Güncellemeden önce açık çalışmalarını kaydet ve yedeğini kontrol et.
+
+Windows now supports per-user installation and removal.
+On builds with updates enabled, check Settings for new versions and release notes.
+Save your work and check your backup before updating.

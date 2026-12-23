@@ -1,6 +1,6 @@
 {
   "name": "personal-os",
-  "version": "0.99.1",
+  "version": "0.99.2",
   "private": true,
   "workspaces": [
     "apps/desktop"
@@ -9,6 +9,9 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "build:setup": "node scripts/desktop.mjs setup",
+    "build:release": "node scripts/desktop.mjs release",
+    "test:release": "node --test scripts/windows-release.test.mjs",
     "dev": "npm run dev --workspace @personal-os/desktop",
     "desktop": "node scripts/desktop.mjs dev",
     "build": "npm run build --workspace @personal-os/desktop",

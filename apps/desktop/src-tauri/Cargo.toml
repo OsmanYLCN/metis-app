@@ -1,6 +1,6 @@
 [package]
 name = "personal-os-desktop"
-version = "0.99.1"
+version = "0.99.2"
 description = "Personal OS desktop foundation"
 edition = "2021"
 
@@ -25,6 +25,7 @@ pbkdf2 = "0.12.2"
 zeroize = "1"
 rfd = { version = "0.15", default-features = false }
 tauri-plugin-notification = "=2.8.1"
+tauri-plugin-updater = "2"
 
 # Keep the password KDF responsive in development without producing release installers.
 [profile.dev.package.pbkdf2]

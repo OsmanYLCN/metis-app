@@ -7,13 +7,16 @@ import { loadEnv } from 'vite';
 import { checkVersion } from './desktop-version.mjs';
 import { checkDesktopCommands } from './desktop-commands.mjs';
 
-checkVersion();
+import {windowsConfig,collectInstaller} from './windows-release.mjs';
+const version=checkVersion();
 checkDesktopCommands();
 
 // Add only the selected public project origin to Tauri CSP; no wildcard hosts or remote IPC.
 const desktop = fileURLToPath(new URL('../apps/desktop/', import.meta.url));
 const preview = process.argv[2] === 'preview';
-const command = preview ? 'build' : process.argv[2];
+const signed=process.argv[2]==='release';
+const installer=signed||process.argv[2]==='setup';
+const command = preview||installer ? 'build' : process.argv[2];
 if (!['dev', 'build'].includes(command)) throw new Error('Expected dev or build.');
 const env = loadEnv(preview ? 'metis-preview' : command === 'dev' ? 'development' : 'production', desktop, 'VITE_');
 let origin = '';
@@ -37,6 +40,12 @@ for (const key of ['csp', 'devCsp']) {
 }
 const cli = fileURLToPath(new URL('../node_modules/@tauri-apps/cli/tauri.js', import.meta.url));
 const config = { app: { security } };
+const notes=installer?readFileSync(new URL('../releases/'+version+'.txt',import.meta.url),'utf8').trim():'';
+if(installer){
+  if(process.platform!=='win32'||process.arch!=='x64'||!origin||!remote||!notes)
+    throw Error('Setup needs Windows x64, Supabase Auth, a central HTTPS API and release notes.');
+  Object.assign(config,windowsConfig(process.env,signed));
+}
 if (preview) {
   if (process.platform !== 'win32' || process.arch !== 'x64' || !origin)
     throw new Error('Preview requires Windows x64 and public Supabase Auth settings.');
@@ -51,10 +60,13 @@ if (preview) {
   security.devCsp = security.csp;
 }
 const args = [cli, command, '--config', JSON.stringify(config)];
-if (command === 'build') args.push('--no-bundle');
+if (command === 'build'&&!installer) args.push('--no-bundle');
+if(installer)args.push('--bundles','nsis','--target','x86_64-pc-windows-msvc','--','--locked');
 // Only the published executable and the public issuer are embedded. Never copy
 // an API project directory, local settings or the developer's user secrets.
 const runtime = { ...process.env };
+runtime.VITE_METIS_UPDATER=signed?'enabled':'disabled';
+if(installer)runtime.CARGO_TARGET_DIR=fileURLToPath(new URL('../work/installer-target',import.meta.url));
 if(remote){
   delete runtime.METIS_API_BINARY;
   delete runtime.METIS_API_ISSUER;
@@ -88,4 +100,10 @@ if(remote){
 }
 const result = spawnSync(process.execPath, args, { cwd: desktop, stdio: 'inherit', env: runtime });
 if (result.error) throw result.error;
+if(installer&&result.status===0){
+  const out=fileURLToPath(new URL('../outputs/Metis-'+version+(signed?'-release':'-setup'),import.meta.url));
+  collectInstaller(join(runtime.CARGO_TARGET_DIR,'x86_64-pc-windows-msvc','release','bundle','nsis'),
+    out,version,signed?runtime.METIS_UPDATE_BASE:null,notes);
+  console.log('Windows x64: '+out);
+}
 process.exit(result.status ?? 1);

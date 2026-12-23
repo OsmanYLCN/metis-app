@@ -237,6 +237,8 @@ test('language, keyboard help and reading preferences work across window sizes',
   await expect(page.getByLabel('Text to copy')).toHaveValue(/^Metis Pre [\d.]+\nIssue\nExample feedback$/);
   await page.getByRole('button',{name:'Clear',exact:true}).click();
   await expect(page.locator('.feedback-preview')).toHaveCount(0);
+  await tabs.getByText('Updates',{exact:true}).click();
+  await expect(page.getByText('Updates are disabled in this build.')).toBeVisible();
   await page.setViewportSize({width:760,height:620});
   for(const button of await page.locator('#primary-sidebar nav button').all()){
     await button.click();

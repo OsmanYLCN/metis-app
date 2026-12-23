@@ -343,6 +343,9 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .on_window_event(desktop_runtime::window_event)
         .setup(|app| {
+            if app.config().plugins.0.contains_key("updater") {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             let root=storage_directory(app.handle()).map_err(|_|std::io::Error::other("Metis veri klasörü açılamadı"))?;
             std::fs::create_dir_all(&root)?;
             let lock=storage::portable::device_lock(&root)?;

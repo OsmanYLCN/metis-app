@@ -1,6 +1,6 @@
 {
   "name": "@personal-os/desktop",
-  "version": "0.99.1",
+  "version": "0.99.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tauri-apps/plugin-updater": "2.14.1",
     "fflate": "^0.8.2",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",

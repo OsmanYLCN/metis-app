@@ -49,6 +49,7 @@ export function GlobalSearch({expanded,expand,owner,onClose,navigate,quick,modul
    ...[...modules,
      {name:'Settings:account',label:ui("Hesap ve bağlantı","Account and connection")},
      {name:'Settings:help',label:ui("Yardım ve geri bildirim","Help & feedback")},
+     {name:'Settings:updates',label:ui("Güncellemeler","Updates")},
      {name:'Settings:appearance',label:ui("Görünüm, tema ve içerik boyutu","Appearance, theme and content size")},
      {name:'Settings:menu',label:ui("Sol menüyü düzenle","Customize sidebar")},
      {name:'Settings:overview',label:ui("Genel bakış bölümleri","Overview sections")},

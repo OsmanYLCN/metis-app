@@ -22,6 +22,9 @@ playwright-report/
 # Local tools and release artifacts
 /work/
 /outputs/
+*.key
+*.pfx
+*.p12
 /services/api/work/file-demo/
 
 # Personal encrypted recovery archives

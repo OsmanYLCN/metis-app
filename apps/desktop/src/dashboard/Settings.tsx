@@ -1,5 +1,6 @@
 import {LanguagePicker} from '../ui/LanguagePicker';
 import {Help} from '../ui/Help';
+import {Updates} from '../desktop/Updates';
 import {ui} from '../ui/language';
 import {Languages} from 'lucide-react';
 import {isPreview} from '../distribution';
@@ -50,7 +51,8 @@ export function LayoutEditor({layout,change}:Controls) {
 }
 const sections = [
   ['',ui("Genel","General")],['appearance',ui("Görünüm","Appearance")],['menu',ui("Sol menü","Sidebar")],['overview',ui("Genel bakış","Overview")],
-  ['shortcuts',ui("Klavye kısayolları","Keyboard shortcuts")],['notifications',ui("Bildirimler","Notifications")],['assistant',ui("Asistan","Assistant")],['automations',ui("Otomasyonlar","Automations")],['account',ui("Hesap","Account")],['data',ui("Veri ve yedekler","Data and backups")],['help',ui('Yardım ve geri bildirim','Help & feedback')],
+  ['shortcuts',ui("Klavye kısayolları","Keyboard shortcuts")],['notifications',ui("Bildirimler","Notifications")],['assistant',ui("Asistan","Assistant")],['automations',ui("Otomasyonlar","Automations")],['account',ui("Hesap","Account")],['data',ui("Veri ve yedekler","Data and backups")],
+  ['updates',ui('Güncellemeler','Updates')],['help',ui('Yardım ve geri bildirim','Help & feedback')],
 ] as const;
 type Module = {name:string;label:string;icon:LucideIcon};
 
@@ -119,6 +121,7 @@ export function SettingsView({layout,change,theme,setTheme,modules,navigate,sect
    </nav>
    <section className="pref-content" key={active} aria-label={sections.find(([id])=>id===active)?.[1]}>
      {active==='help'&&<Help/>}
+     {active==='updates'&&<Updates/>}
      {active===''&&<>
        <h2>{ui("Başlangıç ve kullanım","Getting started")}</h2>
        <Row icon={Languages} title={ui('Uygulama dili','App language')} hint={ui('Bu Windows profilinde geçerli. İngilizce ön izlemede bazı ayrıntılar Türkçe kalır.','Applies to this Windows profile. Some details remain in Turkish in the English preview.')}>

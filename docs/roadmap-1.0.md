@@ -83,7 +83,8 @@ C1 için [0020 geçişi](../services/api/Database/Migrations/0020_task_plans.sql
 
 ## J · 1.0.0 · Dağıtım ve yayın
 
-- [ ] **J1** Windows kurulumu, kısayollar, kaldırma, güncelleme kontrolü, otomatik ve imzalı güncellemeler, sürüm notları, uygulama imzalama seçenekleri, veri koruması ve bağımlılıklar.
+- [x] **J1 · Pre 0.99.2** [Windows kurulumu ve güncelleme altyapısı](windows-release.md). Kullanıcı bazlı NSIS kurulumu, kısayollar, kaldırma, WebView2, otomatik denetim ve indirme, imza doğrulama, onaylı kurulum, sürüm notları ve isteğe bağlı Windows yayıncı imzası.
+  - [ ] Yayın kabulünde merkezi adresleri ve imza anahtarlarını hazırla. Temiz Windows üzerinde kurulumu, kısayolları, iki imzalı sürüm arasında veri kaybetmeden geçişi ve kaldırmayı doğrula.
 - [ ] **J2** Sunucu, veritabanı ve dosya deposu, bakım ve yedek, hata ve maliyet takibi. İki fiziksel cihaz, temiz Windows kurulumu, hesap ayrımı, bağlantı kesintisi ve kabul testleri. Güncel README, rehber ve tanıtım görselleri.
   - [ ] İngilizce ön izlemede kalan Windows bildirimlerini, hizmet hatalarını ve sabit onay ifadelerini gözden geçir. Kurulu uygulamada %125, %150 ve %200 ekran ölçeklerini ve ekran okuyucuyu dene. Gerçek kullanıcı geri bildirimlerini değerlendir.
 - [ ] Gerekirse üçüncü turda cihaz testlerinde bulunan sorunların giderilmesi.
