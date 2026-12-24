@@ -1,5 +1,9 @@
 using Microsoft.Extensions.Options;
 using Npgsql;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Text.Json.Serialization;
 using PersonalOS.Api.Modules.Files;
 using PersonalOS.Api.Modules.Tasks;
 
@@ -25,7 +29,40 @@ public static class ServiceReadiness
         SELECT has_function_privilege(current_user,'metis.apply_workspace_write(uuid,uuid,uuid,text,text,bigint,jsonb)','EXECUTE')
           AND has_function_privilege(current_user,'metis.apply_task_plan(uuid,uuid,uuid,text,text,bigint,jsonb)','EXECUTE')
         """;
-    private static async Task<bool> CheckDb(string connection,string role,string? project,CancellationToken ct)
+    // Release logs are shared. Never serialize database errors, connection strings or queries.
+    private static string FailureCode(Exception error)
+    {
+        for (Exception? cause = error; cause != null; cause = cause.InnerException)
+        {
+            switch (cause)
+            {
+                case PostgresException pg:
+                    return pg.SqlState switch
+                    {
+                        "28P01" or "28000" => "authentication",
+                        "42501" => "permission",
+                        "42883" or "42P01" or "3F000" => "schema",
+                        "53300" => "connection_limit",
+                        _ => "database"
+                    };
+                case AuthenticationException or CryptographicException: return "tls";
+                case FileNotFoundException or DirectoryNotFoundException: return "file_missing";
+                case TimeoutException or OperationCanceledException: return "timeout";
+                case SocketException socket:
+                    return socket.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData
+                        ? "dns" : "network";
+            }
+        }
+        return "unknown";
+    }
+
+    private static async Task<string?> CheckDb(Func<string> connection,string role,string? project,CancellationToken ct)
+    {
+        try { return await VerifyDb(connection(), role, project, ct); }
+        catch (Exception error) when (!ct.IsCancellationRequested) { return FailureCode(error); }
+    }
+
+    private static async Task<string?> VerifyDb(string connection,string role,string? project,CancellationToken ct)
     {
         await using var db=new NpgsqlConnection(connection);
         await db.OpenAsync(ct);
@@ -38,10 +75,11 @@ public static class ServiceReadiness
               FROM pg_roles r WHERE rolname=current_user
             """,db,tx);
         guard.Parameters.AddWithValue("role",role);
-        if(await guard.ExecuteScalarAsync(ct) is not true)return false;
+        if(await guard.ExecuteScalarAsync(ct) is not true)return "role";
         await using var check=new NpgsqlCommand(project==null?WriterSql:ReaderSql,db,tx);
         if(project!=null)check.Parameters.AddWithValue("project",project);
-        return await check.ExecuteScalarAsync(ct) is true;
+        return await check.ExecuteScalarAsync(ct) is true ? null :
+            project == null ? "write_permissions" : "installation_or_migrations";
     }
 
     static async Task<bool> Probe(Func<Task<bool>> action,CancellationToken ct)
@@ -52,6 +90,10 @@ public static class ServiceReadiness
 
     public sealed record Report(bool Reader,bool Writer,string Storage)
     {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ReaderError { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? WriterError { get; init; }
         public bool Ready=>Reader&&Writer&&Storage!="failed";
     }
 
@@ -60,10 +102,14 @@ public static class ServiceReadiness
         var reader=services.GetRequiredService<IOptions<CentralTaskOptions>>().Value;
         var writer=services.GetRequiredService<IOptions<CentralTaskWriterOptions>>().Value;
         var storage=services.GetRequiredService<IOptions<FileStorageOptions>>().Value;
-        var read=Probe(()=>CheckDb(reader.ConnectionString(),"metis_reader",reader.ProjectRef,ct),ct);
-        var write=Probe(()=>CheckDb(writer.ConnectionString(),"metis_writer",null,ct),ct);
+        var read=CheckDb(reader.ConnectionString,"metis_reader",reader.ProjectRef,ct);
+        var write=CheckDb(writer.ConnectionString,"metis_writer",null,ct);
         var bucket=storage.Provider=="Disabled"?"disabled":
             await Probe(()=>((FileContentStore)services.GetRequiredService<IFileContentStore>()).CheckBucket(ct),ct)?"ready":"failed";
-        return new(await read,await write,bucket);
+        var errors = await Task.WhenAll(read, write);
+        return new(errors[0] == null, errors[1] == null, bucket)
+        {
+            ReaderError = errors[0], WriterError = errors[1]
+        };
     }
 }

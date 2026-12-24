@@ -34,6 +34,9 @@ internal static class HerokuHosting
             config[$"{section}:ProjectRef"] = project;
             config[$"{section}:Host"] = pooler;
             config[$"{section}:Port"] = "5432";
+            // The Supabase pooler CA is not in the dyno's default OS trust store.
+            config[$"{section}:RootCertificate"] ??=
+                Path.Combine(AppContext.BaseDirectory, "Certificates", "supabase-prod-ca-2021.crt");
             config[$"{section}:Username"] = $"{role}.{project}";
             config[$"{section}:Password"] = Required(passwordKey);
         }

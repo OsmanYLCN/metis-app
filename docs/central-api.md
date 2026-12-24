@@ -26,6 +26,12 @@ Parolaları doğrudan gir. Bağlantı dizesini, yönetici parolasını veya API 
 2. Web işlemi başladıktan sonra tarayıcıda `https://<Heroku alan adı>/health` adresinde `Healthy` yanıtını doğrula. Bu kontrol yalnızca sürecin çalıştığını gösterir. Oturum ve eşitlemeyi ayrıca dene.
 3. Özel alan adını Heroku'ya ekleyip DNS ve HTTPS sertifikasını doğruladıktan sonra `METIS_API_HOST` değerini `api.metisapp.dev` olarak değiştir. Tek alan adına izin verilir. Kontrolü yeni alan adıyla tekrarla. Masaüstü paketine bu adresi ver.
 
+### Yayın denetimi başarısız olursa
+
+Heroku paketi her iki rol için [Supabase kök sertifikasını](../services/api/Certificates/supabase-prod-ca-2021.crt) içerir. Bu dosya yalnızca herkese açık CA sertifikasıdır. Supabase sertifikayı değiştirdiğinde veya 26 Nisan 2031'den önce [Database Settings üzerinden güncel sertifikayı al](https://supabase.com/docs/guides/platform/ssl-enforcement), paket içindeki dosyayı güncelle ve yeniden yayımla. TLS doğrulaması `VerifyFull` olarak kalmalı.
+
+Release log içinde `ReaderError` ve `WriterError` yalnızca ilgili kontrol başarısız olduğunda görünür. `tls` veya `file_missing` için sertifikayı, `dns` veya `network` için Session pooler adresini, `authentication` için proje referansını ve ilgili rol parolasını kontrol et. `role`, `permission`, `schema`, `installation_or_migrations` veya `write_permissions` için önce kurulu rolleri ve geçişleri incele. `Storage` alanının `disabled` olması tek başına yayını engellemez.
+
 Heroku'da systemd, Caddy ve kalıcı yerel disk varsayan yedekleme ya da izleme betikleri çalışmaz. Bunlar için bağımsız hizmetler gerekir.
 
 ## Kendi Linux sunucunda kurulum
