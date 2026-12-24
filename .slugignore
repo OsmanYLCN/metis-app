@@ -1,0 +1,10 @@
+/apps/
+/docs/
+/deploy/
+/releases/
+/scripts/
+/playwright*.ts
+/package.json
+/package-lock.json
+/services/api/Database/
+/services/api/Properties/launchSettings.json

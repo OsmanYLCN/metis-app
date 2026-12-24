@@ -8,11 +8,13 @@ using PersonalOS.Api.Modules.Identity;
 using PersonalOS.Api.Modules.Tasks;
 using PersonalOS.Api.Modules.Operations;
 
+var heroku = args is ["--heroku"] or ["--heroku", "--check-service"];
 var desktop = Environment.GetEnvironmentVariable("METIS_DESKTOP_API") == "1";
-var central = Environment.GetEnvironmentVariable("METIS_CENTRAL_API") == "1";
-var probe = args is ["--check-service"];
+var central = heroku || Environment.GetEnvironmentVariable("METIS_CENTRAL_API") == "1";
+var probe = args is ["--check-service"] or ["--heroku", "--check-service"];
 if(probe&&!central)throw new InvalidOperationException("Central mode required.");
-var builder = WebApplication.CreateBuilder(probe ? Array.Empty<string>() : args);
+var builder = WebApplication.CreateBuilder(probe || heroku ? Array.Empty<string>() : args);
+if (heroku) HerokuHosting.Configure(builder.Configuration);
 var opsDirectory=central?Environment.GetEnvironmentVariable("METIS_OPS_DIR"):null;
 if(!string.IsNullOrEmpty(opsDirectory))
 {
@@ -36,8 +38,8 @@ if (central)
         || config["FileStorage:Provider"] is not ("Disabled" or "R2")
         || config.GetSection("Kestrel:Endpoints").Exists())
         throw new InvalidOperationException("Invalid central API settings. See docs/central-api.md.");
-    // TLS terminates at the same-host reverse proxy. Do not expose raw Kestrel or trust forwarded headers.
-    builder.WebHost.UseUrls("http://127.0.0.1:5080");
+    // Only the explicit Heroku web command can listen outside loopback.
+    if (!probe) builder.WebHost.UseUrls(heroku ? HerokuHosting.WebUrl() : "http://127.0.0.1:5080");
     builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 }
 if (desktop)
@@ -100,6 +102,12 @@ if (central || desktop)
                 safeLog.LogWarning("Service failure {Status}", context.Response.StatusCode);
             return Task.CompletedTask;
         });
+        // Reject cleartext or ambiguous router requests before handling auth or CORS.
+        if (heroku && context.Request.Headers["X-Forwarded-Proto"].ToString() != "https")
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
         await next(context);
     });
 }

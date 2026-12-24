@@ -6,7 +6,29 @@ Pre 0.94.0 ile iki çalışma biçimi var. Ayarlar → Veri ve yedekler ekranın
 - **Merkezi sunucu** seçildiğinde aynı Metis sürümünü kullanan kişiler kendi hesaplarıyla giriş yapar. Bilgisayarlarında PostgreSQL parolası, R2 anahtarı veya yerel API kurulumu gerekmez. Ortak sunucu kullanmak çalışma alanlarını paylaşmaz.
 - **Paylaşılabilir ön izleme** yalnızca hesap hizmetine bağlanır. Eşitleme ve dosya aktarımı kapalıdır.
 
-## Son kurulumda sunucu
+## Heroku Cedar üzerinde merkezi API
+
+GitHub bağlantısında otomatik dağıtımı kapalı tut. İlk kurulumda Settings → Buildpacks altında yalnızca `heroku/dotnet` kullan. [Heroku .NET derlemesi](https://devcenter.heroku.com/articles/dotnet-behavior-in-heroku) kökteki `PersonalOS.slnx` dosyasını kullanır. `.slugignore` masaüstü ve Node dosyalarını derlemenin dışında tutar. Test projesi yayımlanmaz.
+
+Settings → Domains bölümünden uygulamanın tam Heroku alan adını kopyala. Adın sonunda Heroku'nun eklediği karakterleri koru. Settings → Config Vars altında şu beş değeri ayarla.
+
+| Anahtar | Değer |
+| --- | --- |
+| `METIS_API_HOST` | İlk kontrolde Heroku alan adı. Yalnızca sunucu adı gir, `https://` ve yol ekleme. |
+| `METIS_SUPABASE_PROJECT` | Supabase projesinin Reference ID değeri |
+| `METIS_SUPABASE_POOLER` | Supabase → Connect → [Session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) içindeki `aws-…pooler.supabase.com` sunucu adı. Port 5432 otomatik kullanılır. |
+| `METIS_READER_PASSWORD` | `metis_reader` rolünün parolası |
+| `METIS_WRITER_PASSWORD` | `metis_writer` rolünün ayrı parolası |
+
+Parolaları doğrudan gir. Bağlantı dizesini, yönetici parolasını veya API anahtarını kullanma. Değerleri Git'e, ekran görüntüsüne ya da sohbete ekleme. `PORT` değerini Heroku sağlar. Üretim ortamı varsayılanını koru. `METIS_DESKTOP_API` ve `METIS_OPS_DIR` tanımlama. R2 ayarlanana kadar dosya deposu kapalı kalır.
+
+1. Değişiklikleri GitHub'a gönderdikten sonra Deploy → Manual deploy kısmında gönderilen dalı doğrula. İlk dağıtımda [Procfile](../Procfile) içindeki [release adımı](https://devcenter.heroku.com/articles/release-phase) veritabanına yazmadan iki rolü ve şemayı denetler. Başarısız olursa Activity üzerinden ilgili sürümün çıktısını incele. Bu adım SQL kurulumunu yapmaz.
+2. Web işlemi başladıktan sonra tarayıcıda `https://<Heroku alan adı>/health` adresinde `Healthy` yanıtını doğrula. Bu kontrol yalnızca sürecin çalıştığını gösterir. Oturum ve eşitlemeyi ayrıca dene.
+3. Özel alan adını Heroku'ya ekleyip DNS ve HTTPS sertifikasını doğruladıktan sonra `METIS_API_HOST` değerini `api.metisapp.dev` olarak değiştir. Tek alan adına izin verilir. Kontrolü yeni alan adıyla tekrarla. Masaüstü paketine bu adresi ver.
+
+Heroku'da systemd, Caddy ve kalıcı yerel disk varsayan yedekleme ya da izleme betikleri çalışmaz. Bunlar için bağımsız hizmetler gerekir.
+
+## Kendi Linux sunucunda kurulum
 
 Bu bölüm sunucuyu yöneten kişi içindir. H2 yeni SQL dosyası eklemez. [Mevcut geçişlerin](../services/api/Database/Migrations) sırasını ve özellikle [0024 oturum denetimini](account-security.md) doğrula. Kurulu geçişleri tekrar çalıştırma.
 

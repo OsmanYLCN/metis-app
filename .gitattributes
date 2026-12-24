@@ -1,4 +1,6 @@
 * text=auto
+Procfile text eol=lf
+.slugignore text eol=lf
 deploy/** text eol=lf
 *.sql text eol=lf
 *.rs text eol=lf
