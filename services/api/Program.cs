@@ -116,6 +116,7 @@ app.UseExceptionHandler();
 if (central || desktop || app.Environment.IsDevelopment()) app.UseCors("LocalDesktop");
 if (central)
 {
+    EmailConfirmation.Map(app);
     // Protect new API routes by default. Existing filters still perform authorization.
     app.Use(async (context, next) =>
     {

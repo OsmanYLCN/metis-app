@@ -1,5 +1,5 @@
 api.example.org {
-    @metis path /health /api/*
+    @metis path /health /auth/confirm /api/*
     handle @metis {
         header Cache-Control "no-store"
         reverse_proxy 127.0.0.1:5080 {

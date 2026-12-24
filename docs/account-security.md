@@ -3,15 +3,9 @@
 ## Supabase kurulumu
 
 1. **SQL Editor → New query** ekranında [0024_account_security.sql](../services/api/Database/Migrations/0024_account_security.sql) dosyasının tamamını çalıştır. Bu kurulum hesap veya oturum silmez. Merkezi okuyucu açıksa yeni API her istekte aktif oturumu ve gerekli ikinci adımı bu işlevle kontrol eder. Dosya uygulamadan önce yüklenmeli.
-2. **Son kuruluma ertelendi.** Önce Authentication → Emails → Set up SMTP bölümünden özel göndericiyi yapılandır. Şablon düzenleme açıldıktan sonra **Authentication → Email Templates → Reset Password** şablonunda kodu göster. Örnek metin aşağıda. Metis'e dönüp e-postadaki kodu gir. Bağlantıya tıklaman gerekmez. Aynı projede bağlantıyla kurtarma yapan başka bir uygulama varsa mevcut bağlantıyı koru.
+2. [Resend SMTP ayarları ve Türkçe hesap e-postaları](supabase-emails.md) ile göndericiyi ve iki şablonu yapılandır. Kayıt doğrulaması bağlantıyla, parola sıfırlama Metis'e girilen tek kullanımlık kodla yapılır. Aynı projede bağlantıyla kurtarma yapan başka bir uygulama varsa mevcut bağlantıyı koru.
 3. **Authentication → Multi-Factor Authentication** bölümünde doğrulayıcı uygulama (TOTP) kaydı ve doğrulaması açık olmalı. Cihaz listesi, tekil uzaktan çıkış ve hesap silme için Data API üzerinden `public` şemasındaki üç RPC işlevine erişim gerekir. `auth` ve `metis` şemalarını dışarı açma.
 4. API ve uygulamayı yeni kodla yeniden başlat. Eski kurulum paketi bu özellikleri içermez.
-
-```html
-<p>Metis parola sıfırlama kodun</p>
-<p><strong>{{ .Token }}</strong></p>
-<p>Bu isteği sen yapmadıysan kodu paylaşma ve bu e-postayı yok say.</p>
-```
 
 [Supabase e-posta şablonları](https://supabase.com/docs/guides/auth/auth-email-templates) · [Doğrulayıcı uygulama kurulumu](https://supabase.com/docs/guides/auth/auth-mfa/totp)
 

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-posta doğrulama · Metis</title>
+  <script nonce="__NONCE__">
+    // Keep only a display state. Never persist the session or render URL text.
+    const state = (() => {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const query = new URLSearchParams(location.search);
+      if (location.hash || location.search) history.replaceState(null, '', location.pathname);
+      if ([fragment, query].some(p => p.has('error') || p.has('error_code') || p.has('error_description'))) {
+        return 'error';
+      }
+      if (fragment.get('type') === 'signup' && fragment.get('access_token')) return 'signup';
+      if (fragment.get('type') === 'email_change') return 'change';
+      return 'default';
+    })();
+  </script>
+  <style nonce="__NONCE__">
+    :root { color-scheme: light dark; --bg:#fafaf9; --fg:#202020; --muted:#57575c; --ok:#167555; --warn:#a04a17 }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#19191b; --fg:#f4f4f5; --muted:#b6b6bf; --ok:#75dbb3; --warn:#ffb384 }
+    }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; min-height:100svh; display:grid; place-items:center;
+      background:var(--bg); color:var(--fg); font:17px/1.6 system-ui,sans-serif }
+    main { text-align:center; width:min(100%,34rem); padding:40px 24px }
+    header { display:flex; justify-content:center; align-items:center; gap:9px; font-size:24px;
+      font-weight:700; letter-spacing:-1px; margin-bottom:48px }
+    svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+    #status { color:var(--muted) }
+    [data-state="signup"] #status { color:var(--ok) }
+    [data-state="error"] #status { color:var(--warn) }
+    h1 { font-size:clamp(25px,5vw,34px); line-height:1.2; letter-spacing:-.035em; margin:16px 0 12px }
+    p { color:var(--muted); margin:0 auto; max-width:42ch }
+  </style>
+</head>
+<body>
+  <main>
+    <header><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+    </svg>Metis</header>
+    <svg id="status" width="52" height="52" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M3 8h26v16H3zM3 8l13 10L29 8"/>
+    </svg>
+    <h1>E-posta doğrulama</h1>
+    <p>Hesabını doğrulamak için e-postandaki bağlantıyı aç. Daha önce doğruladıysan Metis’e dönüp giriş yapabilirsin.</p>
+  </main>
+  <script nonce="__NONCE__">
+    const messages = {
+      signup: ['E-posta adresin doğrulandı', 'Bu sekmeyi kapatıp Metis uygulamasında e-posta adresin ve parolanla giriş yapabilirsin.', 'M16 2a14 14 0 1 0 0 28a14 14 0 1 0 0-28M9 16l5 5 9-10'],
+      error: ['Bağlantı kullanılamıyor', 'Bağlantının süresi dolmuş veya bağlantı daha önce kullanılmış olabilir. Metis’te giriş yapmayı dene. Gerekirse “Parolamı unuttum · Doğrulama e-postası” bölümünden yeni bir bağlantı iste.', 'M16 2a14 14 0 1 0 0 28a14 14 0 1 0 0-28M16 9v9m0 5v.1'],
+      change: ['E-posta değişikliği', 'Diğer e-posta adresine de bir onay gönderildiyse o bağlantıyı da aç. Ardından Metis’e dön.']
+    };
+    document.body.dataset.state = state;
+    if (messages[state]) {
+      const [title, detail, icon] = messages[state];
+      document.querySelector('h1').textContent = title;
+      document.querySelector('p').textContent = detail;
+      if (icon) document.querySelector('#status path').setAttribute('d', icon);
+    }
+  </script>
+</body>
+</html>
